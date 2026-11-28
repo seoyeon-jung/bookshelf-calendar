@@ -1,0 +1,21 @@
+# secrets
+.env
+**/.env
+**/.env.local
+.claude/settings.local.json
+
+# backend
+**/build/
+**/.gradle/
+**/out/
+
+# frontend
+**/node_modules/
+**/dist/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.log
