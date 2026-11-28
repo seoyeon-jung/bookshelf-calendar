@@ -1,0 +1,5 @@
+spring:
+  application:
+    name: bookshelf-calendar
+  config:
+    import: optional:file:.env[.properties]
