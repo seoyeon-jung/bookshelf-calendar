@@ -1,0 +1,35 @@
+:root {
+  /* 배경·표면 */
+  --color-bg: #f1f4ef; /* 세이지 */
+  --color-surface: #ffffff;
+  --color-border: #dce3d8;
+  /* 글자 */
+  --color-ink: #24201b;
+  --color-ink-sub: #5e554a;
+  --color-ink-muted: #6e6458;
+  /* 원목 */
+  --color-wood: #6b4a2e;
+  --color-wood-light: #9a6e4b;
+  --color-wood-dark: #4b3322;
+  --color-shelf-inner: #e9dfcf;
+  /* 강조 */
+  --color-accent: #b8862f; /* 머스터드, "잉" */
+  --color-accent-soft: #f3e6c8;
+  --color-sunday: #a2392f;
+  /* 장르 기본 책등 색 (책등 이미지가 없을 때) */
+  --spine-1: #7a2e3a;
+  --spine-2: #2f5d4e;
+  --spine-3: #26395c;
+  --spine-4: #b8862f;
+  --spine-5: #5e3b5c;
+  --spine-6: #4a6a86;
+  /* 폰트 */
+  --font-logo: "Jua", sans-serif;
+  --font-title: "Gowun Batang", serif;
+  --font-body: "Noto Sans KR", sans-serif;
+  /* 크기 */
+  --radius-card: 14px;
+  --radius-pill: 999px;
+  --app-max-width: 430px;
+  --tap-min: 44px;
+}
