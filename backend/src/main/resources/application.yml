@@ -3,3 +3,10 @@ spring:
     name: bookshelf-calendar
   config:
     import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://localhost:${DB_PORT:3306}/${DB_NAME:bookshelf}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: none

@@ -1,0 +1,25 @@
+# 로컬 개발용 MySQL 8
+# 사용: cd backend && docker compose up -d
+# 같은 폴더의 .env에서 DB_* 값을 읽는다 (.env.example 참고)
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: bookshelf-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?backend/.env에 DB_ROOT_PASSWORD가 필요합니다}
+      MYSQL_DATABASE: ${DB_NAME:-bookshelf}
+      MYSQL_USER: ${DB_USERNAME:?backend/.env에 DB_USERNAME이 필요합니다}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?backend/.env에 DB_PASSWORD가 필요합니다}
+      TZ: Asia/Seoul
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql-data:
