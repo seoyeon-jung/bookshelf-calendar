@@ -8,10 +8,10 @@
 
 ## 구조
 
-- backend/: Java 21, Spring Boot 3, Spring Data JPA, MySQL 8, Spring Security + 카카오 OAuth2, Caffeine
+- backend/: Java 21, Spring Boot 4, Spring Data JPA, MySQL 8, Spring Security + 카카오 OAuth2, Caffeine
 - frontend/: Vite + React + TypeScript, React Router, TanStack Query, CSS 변수 + CSS Modules
 - docs/: erd.dbml, ai-workflow.md
-- 변경 금지 (에러 해결을 위해서도 바꾸지 말고 질문): Java 21, Spring Boot 3, MySQL 8, React + TypeScript + Vite
+- 변경 금지 (에러 해결을 위해서도 바꾸지 말고 질문): Java 21, Spring Boot 4, MySQL 8, React + TypeScript + Vite
 
 ## 명령어 (Windows + Git Bash, 경로는 /)
 
