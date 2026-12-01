@@ -14,7 +14,17 @@ public enum ErrorCode {
 	UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "로그인이 필요합니다."),
 	ACCESS_DENIED(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "접근 권한이 없습니다."),
 	/** CSRF 토큰이 없거나 맞지 않음. 권한 부족(ACCESS_DENIED)과 달리 새로고침(토큰 재발급) 후 재시도로 풀린다 */
-	INVALID_CSRF_TOKEN(HttpStatus.FORBIDDEN, "INVALID_CSRF_TOKEN", "요청이 만료되었습니다. 새로고침 후 다시 시도해 주세요.");
+	INVALID_CSRF_TOKEN(HttpStatus.FORBIDDEN, "INVALID_CSRF_TOKEN", "요청이 만료되었습니다. 새로고침 후 다시 시도해 주세요."),
+	/** 파라미터 누락·형식 오류·범위 밖 값. 어떤 값이 틀렸는지는 응답에 넣지 않는다 */
+	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "요청 값이 올바르지 않습니다."),
+	NOT_FOUND(HttpStatus.NOT_FOUND, "NOT_FOUND", "요청한 리소스를 찾을 수 없습니다."),
+	METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "지원하지 않는 요청 방식입니다."),
+	/** 외부 도서 API 호출 한도 초과. 사용자 잘못이 아니라 서버 쪽 예산 소진이라 429가 아니라 503 */
+	BOOK_SEARCH_RATE_LIMITED(HttpStatus.SERVICE_UNAVAILABLE, "BOOK_SEARCH_RATE_LIMITED", "도서 검색이 잠시 많습니다. 잠시 후 다시 시도해 주세요."),
+	/** 외부 도서 API 장애 (타임아웃·연결 실패·5xx) */
+	BOOK_SEARCH_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "BOOK_SEARCH_UNAVAILABLE", "도서 정보를 잠시 불러올 수 없습니다."),
+	/** 서버 내부 오류 (설정 오류 포함). 내부 원인은 응답에 넣지 않는다 */
+	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "일시적인 오류가 발생했습니다.");
 
 	private final HttpStatus status;
 	private final String code;
