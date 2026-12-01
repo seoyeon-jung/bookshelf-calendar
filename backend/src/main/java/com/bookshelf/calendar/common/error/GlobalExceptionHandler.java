@@ -6,6 +6,7 @@ import com.bookshelf.calendar.external.booksearch.BookSearchUnavailableException
 import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -36,6 +37,16 @@ public class GlobalExceptionHandler {
 	ResponseEntity<ErrorResponse> handleInvalidRequest(Exception exception) {
 		log.debug("잘못된 요청 exception={} parameters={}", exception.getClass().getSimpleName(),
 				parameterNames(exception));
+		return ErrorResponse.toResponseEntity(ErrorCode.INVALID_REQUEST);
+	}
+
+	/**
+	 * 쿼리 파라미터를 UTF-8로 해석할 수 없음 (예: 클라이언트가 CP949 바이트로 인코딩). Tomcat이 컨트롤러 인자를 읽을 때 던진다.
+	 * 클라이언트 잘못이라 400. 원인 메시지에 파라미터 이름·값이 들어 있어 예외 클래스 이름만 남긴다.
+	 */
+	@ExceptionHandler(InvalidParameterException.class)
+	ResponseEntity<ErrorResponse> handleUndecodableParameter(InvalidParameterException exception) {
+		log.debug("잘못된 요청 exception={}", exception.getClass().getSimpleName());
 		return ErrorResponse.toResponseEntity(ErrorCode.INVALID_REQUEST);
 	}
 
