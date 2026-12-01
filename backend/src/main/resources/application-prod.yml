@@ -1,0 +1,6 @@
+server:
+  servlet:
+    session:
+      cookie:
+        # 운영은 https에서만 세션 쿠키를 보낸다
+        secure: true
