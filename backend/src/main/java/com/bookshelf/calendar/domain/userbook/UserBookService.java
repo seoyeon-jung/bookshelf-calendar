@@ -1,0 +1,122 @@
+package com.bookshelf.calendar.domain.userbook;
+
+import com.bookshelf.calendar.common.error.BusinessException;
+import com.bookshelf.calendar.common.error.ErrorCode;
+import com.bookshelf.calendar.domain.book.Book;
+import com.bookshelf.calendar.domain.book.BookRepository;
+import com.bookshelf.calendar.domain.book.info.BookInfo;
+import com.bookshelf.calendar.domain.book.info.BookInfoService;
+import com.bookshelf.calendar.domain.member.MemberRepository;
+import com.bookshelf.calendar.external.booksearch.BookSummary;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * 서재에 YES24 책 담기. book에는 식별자(isbn13, yes24_item_id)만 저장하고 상품 정보는 저장하지 않는다.
+ * <p>
+ * 이 클래스에는 일부러 @Transactional을 걸지 않는다 (MemberService.findOrCreate와 같은 이유).
+ * <ul>
+ * <li>YES24 확인(최대 수 초)을 트랜잭션 밖에서 해서 외부 호출 동안 DB 커넥션을 잡지 않는다</li>
+ * <li>book INSERT, user_book INSERT는 각각 짧은 트랜잭션이다. UNIQUE 위반은 그 트랜잭션이 롤백된 뒤 밖에서 잡고,
+ * 새 트랜잭션에서 다시 읽어 상대가 커밋한 행을 본다. 같은 트랜잭션 안에서 잡으면 rollback-only라 커밋 때 실패한다</li>
+ * <li>user_book이 409로 끝나도 앞에서 만든 book 행은 남는다. 식별자만 있는 행이고 다음 요청에서 재사용된다</li>
+ * </ul>
+ */
+@Service
+public class UserBookService {
+
+	/** 일반 도서 ISBN13 (978/979). 달력·굿즈 제외 */
+	private static final Pattern BOOK_ISBN13 = Pattern.compile("97[89]\\d{10}");
+
+	private final BookRepository bookRepository;
+	private final UserBookRepository userBookRepository;
+	private final MemberRepository memberRepository;
+	private final BookInfoService bookInfoService;
+	private final TransactionTemplate transactionTemplate;
+
+	public UserBookService(BookRepository bookRepository, UserBookRepository userBookRepository,
+			MemberRepository memberRepository, BookInfoService bookInfoService,
+			PlatformTransactionManager transactionManager) {
+		this.bookRepository = bookRepository;
+		this.userBookRepository = userBookRepository;
+		this.memberRepository = memberRepository;
+		this.bookInfoService = bookInfoService;
+		this.transactionTemplate = new TransactionTemplate(transactionManager);
+	}
+
+	/** 담기 결과 (상품 정보 없음) */
+	public record Added(Long userBookId, Long bookId, long itemId, UserBookStatus status) {
+	}
+
+	/**
+	 * @param memberId 로그인 사용자 (요청 값이 아니라 세션에서)
+	 * @param status WISH 또는 READING
+	 * @throws BusinessException BOOK_NOT_FOUND(없는 상품·978/979 아님), ALREADY_IN_SHELF(이미 담음),
+	 * BOOK_SEARCH_RATE_LIMITED·BOOK_SEARCH_UNAVAILABLE(YES24 한도·장애)
+	 */
+	public Added addYes24Book(Long memberId, long itemId, UserBookStatus status) {
+		if (status != UserBookStatus.WISH && status != UserBookStatus.READING) {
+			throw new IllegalArgumentException("처음 담을 때 상태는 WISH 또는 READING입니다.");
+		}
+		Optional<Book> existing = bookRepository.findByYes24ItemId(itemId);
+		// 이미 담은 책이면 YES24를 부르지 않고 바로 409. 정확성은 아래 UNIQUE 제약이 보장하고 이것은 지름길이다
+		if (existing.isPresent() && userBookRepository.existsByUserIdAndBookId(memberId, existing.get().getId())) {
+			throw new BusinessException(ErrorCode.ALREADY_IN_SHELF);
+		}
+		Long bookId = existing.map(Book::getId).orElseGet(() -> findOrCreateBook(itemId, confirmIsbn13(itemId)));
+		UserBook userBook = createUserBook(memberId, bookId, status);
+		return new Added(userBook.getId(), bookId, itemId, userBook.getStatus());
+	}
+
+	/** 처음 보는 itemId를 YES24(캐시 경유)로 확인하고 서버가 isbn13을 정한다. 클라이언트가 보낸 isbn13은 쓰지 않는다 */
+	private String confirmIsbn13(long itemId) {
+		BookInfo info = bookInfoService.findAll(List.of(itemId)).get(itemId);
+		return switch (info) {
+			case BookInfo.Found(BookSummary book) when book.itemId() == itemId && book.isbn13() != null
+					&& BOOK_ISBN13.matcher(book.isbn13()).matches() -> book.isbn13();
+			case BookInfo.Found found -> throw new BusinessException(ErrorCode.BOOK_NOT_FOUND);
+			case BookInfo.Missing(BookInfo.MissingReason reason) -> throw new BusinessException(switch (reason) {
+				case NOT_FOUND -> ErrorCode.BOOK_NOT_FOUND;
+				case RATE_LIMITED -> ErrorCode.BOOK_SEARCH_RATE_LIMITED;
+				case UNAVAILABLE, TIMEOUT -> ErrorCode.BOOK_SEARCH_UNAVAILABLE;
+			});
+		};
+	}
+
+	/**
+	 * save는 리포지토리 자체 트랜잭션에서 끝난다. 같은 새 책을 동시에 넣으면 uk_book_yes24_item_id가 하나만 통과시키고,
+	 * 나머지는 상대 커밋 후 위반을 받아 새 트랜잭션에서 그 행을 다시 읽어 재사용한다.
+	 */
+	private Long findOrCreateBook(long itemId, String isbn13) {
+		try {
+			return bookRepository.save(Book.ofYes24(isbn13, itemId)).getId();
+		}
+		catch (DataIntegrityViolationException e) {
+			return bookRepository.findByYes24ItemId(itemId).map(Book::getId).orElseThrow(() -> e);
+		}
+	}
+
+	/**
+	 * user_book INSERT를 짧은 트랜잭션으로. 위반이 나면 그 트랜잭션은 롤백된 상태로 밖으로 나오고,
+	 * 새 트랜잭션에서 같은 (user, book)이 있는지 다시 확인해 있으면 409, 아니면(FK 위반 등) 그대로 던진다.
+	 * TransactionTemplate을 쓰는 이유: 같은 클래스의 @Transactional 메서드를 직접 부르면 프록시를 거치지 않아 적용되지 않는다.
+	 */
+	private UserBook createUserBook(Long memberId, Long bookId, UserBookStatus status) {
+		try {
+			return transactionTemplate.execute(tx -> userBookRepository.saveAndFlush(UserBook
+				.create(memberRepository.getReferenceById(memberId), bookRepository.getReferenceById(bookId), status)));
+		}
+		catch (DataIntegrityViolationException e) {
+			if (userBookRepository.existsByUserIdAndBookId(memberId, bookId)) {
+				throw new BusinessException(ErrorCode.ALREADY_IN_SHELF);
+			}
+			throw e;
+		}
+	}
+
+}
