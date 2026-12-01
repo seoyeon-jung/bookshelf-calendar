@@ -14,13 +14,13 @@ import org.springframework.web.client.RestClient;
  * RestClient.Builder와 요청 팩토리를 직접 만든다.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(Yes24Properties.class)
+@EnableConfigurationProperties({ Yes24Properties.class, Yes24LimitProperties.class })
 class Yes24ClientConfig {
 
 	@Bean
-	BookSearchClient bookSearchClient(Yes24Properties properties) {
+	BookSearchClient bookSearchClient(Yes24Properties properties, Yes24LimitProperties limitProperties) {
 		RestClient.Builder builder = RestClient.builder().requestFactory(requestFactory(properties));
-		return new Yes24BookSearchClient(builder, properties);
+		return new Yes24BookSearchClient(builder, properties, Yes24CallGuard.system(limitProperties));
 	}
 
 	/**

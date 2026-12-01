@@ -14,6 +14,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatusCode;
@@ -25,12 +26,13 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriBuilder;
 
 /**
- * YES24 Open API 상품 검색(GET /goods/itemList) 구현.
+ * YES24 Open API 상품 검색(GET /goods/itemList)과 상품 상세 단건 조회(GET /goods/itemDetail) 구현.
  * <ul>
- * <li>오류는 HTTP 상태보다 응답의 errorCode를 먼저 본다 (404 SEARCH_001은 장애가 아니라 "결과 없음")</li>
- * <li>로그에는 상태 코드·소요 시간·건수·errorCode만 남긴다. 키·검색어·응답 본문·상품 정보는 남기지 않는다</li>
+ * <li>오류는 HTTP 상태보다 응답의 errorCode를 먼저 본다 (404 SEARCH_001·GOODS_001/002는 장애가 아니라 "없음")</li>
+ * <li>모든 HTTP 요청 직전에 {@link Yes24CallGuard}로 초당 제한·일일 한도 차단을 거친다</li>
+ * <li>로그에는 상태 코드·소요 시간·건수·errorCode만 남긴다. 키·검색어·itemId·응답 본문·상품 정보는 남기지 않는다</li>
  * </ul>
- * 응답 해석(readBody), errorCode 분기(toException), 항목 변환(toSummary)은 다음 카드의 상품 상세 조회(itemDetail)에서 재사용한다.
+ * 응답 해석(readBody), errorCode 분기(toException), 항목 필터·변환(toBooks)은 검색과 상세 조회가 함께 쓴다.
  */
 @Slf4j
 class Yes24BookSearchClient implements BookSearchClient {
@@ -41,11 +43,18 @@ class Yes24BookSearchClient implements BookSearchClient {
 
 	private final RestClient restClient;
 	private final boolean hasApiKey;
+	private final Yes24CallGuard guard;
 
 	/**
+	 * 기본 한도 설정(초당 10건, 실제 시간)의 보호기를 쓴다.
 	 * @param builder 요청 팩토리(타임아웃)가 설정된 빌더. 테스트에서는 MockRestServiceServer가 묶인 빌더
 	 */
 	Yes24BookSearchClient(RestClient.Builder builder, Yes24Properties properties) {
+		this(builder, properties, Yes24CallGuard.system(Yes24LimitProperties.defaults()));
+	}
+
+	Yes24BookSearchClient(RestClient.Builder builder, Yes24Properties properties, Yes24CallGuard guard) {
+		this.guard = guard;
 		this.hasApiKey = properties.hasApiKey();
 		if (hasApiKey) {
 			builder.defaultHeader(API_KEY_HEADER, properties.apiKey());
@@ -57,6 +66,7 @@ class Yes24BookSearchClient implements BookSearchClient {
 	public BookSearchResult search(String query, int page, int pageSize) {
 		validate(query, page, pageSize);
 		requireApiKey();
+		guard.acquire();
 
 		long start = System.nanoTime();
 		RawResponse response = execute(uriBuilder -> uriBuilder.path("/goods/itemList")
@@ -78,6 +88,40 @@ class Yes24BookSearchClient implements BookSearchClient {
 		if (body != null && "SEARCH_001".equals(body.errorCode())) {
 			log.debug("YES24 검색 결과 없음 status={} elapsedMs={}", response.status().value(), elapsedMillis);
 			return BookSearchResult.empty(page, pageSize);
+		}
+		throw toException(response, elapsedMillis);
+	}
+
+	@Override
+	public Optional<BookSummary> findByItemId(long itemId) {
+		if (itemId < 1) {
+			throw new IllegalArgumentException("itemId는 1 이상이어야 합니다.");
+		}
+		requireApiKey();
+		guard.acquire();
+
+		long start = System.nanoTime();
+		RawResponse response = execute(uriBuilder -> uriBuilder.path("/goods/itemDetail")
+			.queryParam("searchType", "ItemId")
+			.queryParam("query", "{itemId}")
+			.queryParam("detail", "Y")
+			.build(itemId));
+		long elapsedMillis = elapsedMillis(start);
+
+		Yes24SearchResponse body = response.body();
+		if (isSuccess(response)) {
+			// 단건 API인데 다른 상품이 섞여 오면 잘못 표시하지 않도록 요청한 itemId와 같은 것만 쓴다
+			Optional<BookSummary> book = toBooks(body.data().items()).stream()
+				.filter(summary -> summary.itemId() == itemId)
+				.findFirst();
+			log.debug("YES24 상세 조회 성공 status={} elapsedMs={} received={} found={}", response.status().value(),
+					elapsedMillis, sizeOf(body.data().items()), book.isPresent());
+			return book;
+		}
+		if (body != null && ("GOODS_001".equals(body.errorCode()) || "GOODS_002".equals(body.errorCode()))) {
+			log.debug("YES24 상세 조회 상품 없음 status={} errorCode={} elapsedMs={}", response.status().value(),
+					body.errorCode(), elapsedMillis);
+			return Optional.empty();
 		}
 		throw toException(response, elapsedMillis);
 	}
@@ -142,12 +186,15 @@ class Yes24BookSearchClient implements BookSearchClient {
 	}
 
 	/** errorCode 우선, 모르는 코드거나 본문이 없으면 HTTP 상태로 분기 */
-	private static BookSearchException toException(RawResponse response, long elapsedMillis) {
+	private BookSearchException toException(RawResponse response, long elapsedMillis) {
 		HttpStatusCode status = response.status();
 		String errorCode = (response.body() == null) ? null : response.body().errorCode();
 		BookSearchException exception = mapErrorCode(errorCode);
 		if (exception == null) {
 			exception = mapStatus(status, errorCode);
+		}
+		if (exception instanceof BookSearchRateLimitException rateLimit) {
+			guard.onRateLimited(rateLimit.getScope());
 		}
 		if (exception instanceof BookSearchRequestRejectedException) {
 			log.error("YES24 요청 거부 status={} errorCode={} elapsedMs={}", status.value(), errorCode, elapsedMillis);
@@ -191,16 +238,22 @@ class Yes24BookSearchClient implements BookSearchClient {
 	}
 
 	private static BookSearchResult toSearchResult(Yes24SearchResponse.Data data, int page, int pageSize) {
-		List<BookSummary> items = (data.items() == null) ? List.of()
-				: data.items()
-					.stream()
-					.filter(Objects::nonNull)
-					.filter(item -> item.itemId() != null && isBookIsbn(item.isbn13()))
-					.map(Yes24BookSearchClient::toSummary)
-					.toList();
+		List<BookSummary> items = toBooks(data.items());
 		int currentPage = (data.currentPage() != null) ? data.currentPage() : page;
 		int totalCount = (data.totalCount() != null) ? data.totalCount() : 0;
 		return new BookSearchResult(items, currentPage, pageSize, totalCount);
+	}
+
+	/** itemId가 있고 ISBN13이 978/979인 항목만 BookSummary로 바꾼다 */
+	private static List<BookSummary> toBooks(List<Yes24SearchResponse.Item> items) {
+		if (items == null) {
+			return List.of();
+		}
+		return items.stream()
+			.filter(Objects::nonNull)
+			.filter(item -> item.itemId() != null && isBookIsbn(item.isbn13()))
+			.map(Yes24BookSearchClient::toSummary)
+			.toList();
 	}
 
 	/** 978/979로 시작하는 13자리만 도서로 본다 (880 등은 달력·굿즈) */
