@@ -42,3 +42,9 @@ server:
 app:
   # 로그인 성공·실패 후 돌아갈 프론트 주소 (외부 redirect 파라미터는 받지 않는다)
   frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  yes24:
+    # 상품 검색: {base-url}/goods/itemList. 키는 backend/.env의 YES24_API_KEY (없으면 빈 값 → 호출하지 않고 거부)
+    base-url: https://apis.yes24.com/v1
+    api-key: ${YES24_API_KEY:}
+    connect-timeout: 2s
+    read-timeout: 3s
