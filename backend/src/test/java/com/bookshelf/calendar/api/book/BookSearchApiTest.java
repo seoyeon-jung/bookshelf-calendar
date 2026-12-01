@@ -7,7 +7,6 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -24,6 +23,7 @@ import com.bookshelf.calendar.external.booksearch.BookSearchResult;
 import com.bookshelf.calendar.external.booksearch.BookSearchUnavailableException;
 import com.bookshelf.calendar.external.booksearch.BookSummary;
 import com.bookshelf.calendar.external.booksearch.RateLimitScope;
+import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
@@ -312,7 +312,12 @@ class BookSearchApiTest {
 
 	@Test
 	void 지원하지_않는_메서드는_405_METHOD_NOT_ALLOWED() throws Exception {
-		mockMvc.perform(post(PATH).param("query", "데미안").with(login()).with(csrf()))
+		// csrf() 헬퍼는 공유 컨텍스트의 CsrfFilter 저장소를 바꾸고 되돌리지 않아 다른 테스트의 쿠키 CSRF를 깨뜨린다.
+		// 브라우저와 같이 GET으로 XSRF-TOKEN 쿠키를 받아 같은 값을 헤더로 보낸다 (CsrfLogoutTest와 같은 흐름)
+		Cookie xsrf = mockMvc.perform(get("/api/me")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+		assertThat(xsrf).isNotNull();
+
+		mockMvc.perform(post(PATH).param("query", "데미안").with(login()).cookie(xsrf).header("X-XSRF-TOKEN", xsrf.getValue()))
 			.andExpect(status().isMethodNotAllowed())
 			.andExpect(jsonPath("$.status").value(405))
 			.andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));

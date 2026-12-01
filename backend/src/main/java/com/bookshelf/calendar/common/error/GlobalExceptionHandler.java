@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -50,6 +51,16 @@ public class GlobalExceptionHandler {
 		return ErrorResponse.toResponseEntity(ErrorCode.INVALID_REQUEST);
 	}
 
+	/**
+	 * 요청 본문을 읽을 수 없음: 깨진 JSON, 빈 본문, 없는 enum 값, 숫자 자리에 문자열 등. 클라이언트 잘못이라 400.
+	 * 원인 메시지에 입력값이 들어 있어 예외 클래스 이름만 남긴다.
+	 */
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception) {
+		log.debug("잘못된 요청 exception={}", exception.getClass().getSimpleName());
+		return ErrorResponse.toResponseEntity(ErrorCode.INVALID_REQUEST);
+	}
+
 	@ExceptionHandler(NoResourceFoundException.class)
 	ResponseEntity<ErrorResponse> handleNotFound(NoResourceFoundException exception) {
 		return ErrorResponse.toResponseEntity(ErrorCode.NOT_FOUND);
@@ -58,6 +69,12 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(HttpRequestMethodNotSupportedException.class)
 	ResponseEntity<ErrorResponse> handleMethodNotAllowed(HttpRequestMethodNotSupportedException exception) {
 		return ErrorResponse.toResponseEntity(ErrorCode.METHOD_NOT_ALLOWED);
+	}
+
+	@ExceptionHandler(BusinessException.class)
+	ResponseEntity<ErrorResponse> handleBusiness(BusinessException exception) {
+		log.debug("요청 처리 실패 code={}", exception.getErrorCode().getCode());
+		return ErrorResponse.toResponseEntity(exception.getErrorCode());
 	}
 
 	@ExceptionHandler(BookSearchRateLimitException.class)
