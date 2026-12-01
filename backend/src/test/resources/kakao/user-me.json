@@ -1,0 +1,14 @@
+{
+  "id": 1234567890,
+  "connected_at": "2026-12-01T00:00:00Z",
+  "properties": {
+    "nickname": "테스트독자"
+  },
+  "kakao_account": {
+    "profile_nickname_needs_agreement": false,
+    "profile": {
+      "nickname": "테스트독자",
+      "is_default_nickname": false
+    }
+  }
+}
