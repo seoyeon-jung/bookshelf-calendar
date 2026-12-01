@@ -62,3 +62,7 @@ app:
     # 여러 권 조회 시 화면 응답을 기다리는 최대 시간 (넘으면 그 책만 "정보 없음", 로딩은 계속되어 캐시를 채움)
     lookup-timeout: 4s
     max-items: 100
+  book-search:
+    # 검색 결과(검색어·page·size별)도 메모리에만 짧게. 랭킹·판매 상태가 바뀌므로 TTL은 짧게
+    cache-ttl: 10m
+    cache-max-size: 1000
