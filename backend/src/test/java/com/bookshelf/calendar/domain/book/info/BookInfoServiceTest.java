@@ -139,7 +139,10 @@ class BookInfoServiceTest {
 	@Test
 	void TTL_1시간이_지나면_다시_조회한다() {
 		FakeBookSearchClient client = FakeBookSearchClient.allFound();
-		BookInfoService service = service(client);
+		// Caffeine은 로딩 future가 끝난 뒤 완료 콜백에서 Ticker를 읽어 쓰기 시각(만료 기준)을 기록한다.
+		// 실제 executor면 이 콜백이 findAll 반환 뒤 늦게 돌 수 있고, 그사이 FakeTime을 옮기면 만료 기준이 밀린다(느린 CI에서 실패).
+		// 호출 스레드에서 바로 실행하는 executor로 로딩·쓰기 시각 기록을 findAll 안에서 끝내 결정적으로 만든다
+		BookInfoService service = new BookInfoService(client, PROPERTIES, Runnable::run, time::nanoTime);
 		service.findAll(List.of(1L));
 
 		time.advance(TTL.minusSeconds(1));
