@@ -52,4 +52,14 @@ public class MyBookController {
 			.from(userBookStatusService.changeStatus(loginMember.memberId(), userBookId, request.status()));
 	}
 
+	/**
+	 * 재독 (기획서 4.2, #20). DONE일 때만 READING으로 바꾸고 새 회독을 만든다. 없는 id와 남의 id는 모두 404.
+	 * 주된 효과가 서재 항목의 상태 변경이고 회독은 따로 조회할 URL이 없어 201이 아니라 200으로 응답한다.
+	 */
+	@PostMapping("/api/me/books/{userBookId}/reread")
+	public ChangeStatusResponse reread(@AuthenticationPrincipal LoginMember loginMember,
+			@PathVariable Long userBookId) {
+		return ChangeStatusResponse.from(userBookStatusService.reread(loginMember.memberId(), userBookId));
+	}
+
 }
