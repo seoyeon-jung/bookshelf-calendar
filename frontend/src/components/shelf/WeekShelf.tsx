@@ -15,6 +15,7 @@ type WeekShelfProps = {
   spinesByDate: Map<string, CalendarSpine[]>;
   today: string;
   selected: string | null;
+  /** 날짜를 누르면 호출. 이웃 달 날짜면 부모가 그 달로 이동한다 */
   onSelect: (date: string) => void;
 };
 
@@ -31,7 +32,8 @@ export function WeekShelf({ cells, spinesByDate, today, selected, onSelect }: We
       <div className={styles.days}>
         {days.map((d, i) => {
           const future = d.date > today;
-          const disabled = !d.inMonth || future;
+          // 이웃 달 날짜도 누를 수 있다 (누르면 그 달로 이동). 미래 날짜만 막는다
+          const disabled = future;
           const classes = [
             styles.cell,
             !d.inMonth ? styles.outside : future ? styles.future : "",

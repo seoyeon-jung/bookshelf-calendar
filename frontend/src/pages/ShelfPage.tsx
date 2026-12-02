@@ -99,7 +99,12 @@ export function ShelfPage() {
             spinesByDate={spinesByDate}
             today={today}
             selected={selected}
-            onSelect={(date) => setPicked({ month, date })}
+            onSelect={(date) => {
+              // 이웃 달 날짜를 누르면 그 달로 넘어가면서 그 날을 선택한다
+              const target = monthOf(date);
+              if (target !== month) setMonth(target);
+              setPicked({ month: target, date });
+            }}
           />
         ))}
       </div>
