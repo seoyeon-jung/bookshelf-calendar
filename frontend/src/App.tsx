@@ -2,6 +2,7 @@ import { Routes, Route, NavLink } from "react-router-dom";
 import { Logo } from "./components/Logo";
 import { SearchPage } from "./pages/SearchPage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { ShelfPage } from "./pages/ShelfPage";
 
 const Page = ({ title }: { title: string }) => (
   <main style={{ flex: 1, padding: 20 }}>
@@ -26,7 +27,7 @@ export default function App() {
         <Logo />
       </header>
       <Routes>
-        <Route path="/" element={<Page title="책장" />} />
+        <Route path="/" element={<ShelfPage />} />
         <Route path="/year" element={<Page title="나의 2026 책장" />} />
         <Route path="/add" element={<Page title="올해 읽은 책 꽂기" />} />
         <Route path="/search" element={<SearchPage />} />

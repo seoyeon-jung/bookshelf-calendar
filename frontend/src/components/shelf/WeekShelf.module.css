@@ -1,0 +1,94 @@
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: 80px;
+}
+
+/* 날짜 칸 = 버튼. 390px에서 약 52 × 80px (터치 44px 이상) */
+.cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 4px 2px 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--color-shelf-divider);
+  border-radius: 6px 6px 0 0;
+  cursor: pointer;
+}
+
+.cell:first-child {
+  border-left: none;
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.selected {
+  background: var(--color-selected);
+}
+
+.outside {
+  opacity: 0.3;
+}
+
+.future {
+  opacity: 0.45;
+}
+
+.num {
+  align-self: flex-start;
+  min-width: 18px;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--color-ink-sub);
+  border-radius: 9px;
+}
+
+.sunday {
+  color: var(--color-sunday);
+}
+
+.today {
+  font-weight: 700;
+  color: var(--color-bg);
+  background: var(--color-ink);
+}
+
+/* 책등은 아래쪽 정렬, 가운데 모음 */
+.spines {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 58px;
+  min-width: 0;
+}
+
+.dense {
+  gap: 1px;
+}
+
+.board {
+  height: 9px;
+  border-radius: 2px;
+  background: linear-gradient(var(--color-wood-light), var(--color-wood));
+  box-shadow: var(--shadow-shelf);
+}
+
+.lanes {
+  position: relative;
+}
+
+.ribbon {
+  position: absolute;
+  height: 3px;
+  border-radius: 2px;
+}

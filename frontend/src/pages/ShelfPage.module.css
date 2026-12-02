@@ -1,0 +1,101 @@
+/* 아래쪽 여백: + 버튼이 선택한 날 카드를 가리지 않게 */
+.page {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 96px;
+}
+
+.monthNav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 0;
+}
+
+.navButton {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.navButton:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.todayButton {
+  flex: none;
+  min-height: var(--tap-min);
+  margin-left: auto;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.monthTitle {
+  margin: 0 4px;
+  font-family: var(--font-title);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.summary {
+  margin: 10px 20px 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 20px 12px 4px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.sunday {
+  color: var(--color-sunday);
+}
+
+.weeks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 12px;
+}
+
+.legend {
+  margin: 6px 20px 0;
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+
+/* 오늘 읽은 책 꽂기 (동작은 다음 이슈). 앱 너비(최대 430px) 안쪽 오른쪽 아래, 하단 nav 위 */
+.fab {
+  position: fixed;
+  right: max(16px, calc((100vw - var(--app-max-width)) / 2 + 16px));
+  bottom: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  color: var(--color-bg);
+  background: var(--color-ink);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-fab);
+}
