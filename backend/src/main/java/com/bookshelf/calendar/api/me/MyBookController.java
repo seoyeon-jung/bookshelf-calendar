@@ -4,12 +4,15 @@ import com.bookshelf.calendar.auth.LoginMember;
 import com.bookshelf.calendar.domain.userbook.ShelfQueryService;
 import com.bookshelf.calendar.domain.userbook.UserBookService;
 import com.bookshelf.calendar.domain.userbook.UserBookStatus;
+import com.bookshelf.calendar.domain.userbook.UserBookStatusService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,6 +27,7 @@ public class MyBookController {
 
 	private final UserBookService userBookService;
 	private final ShelfQueryService shelfQueryService;
+	private final UserBookStatusService userBookStatusService;
 
 	/** 내 서재 목록. status를 생략하면 전체, 최근 담은 순 최대 100권 */
 	@GetMapping("/api/me/books")
@@ -38,6 +42,14 @@ public class MyBookController {
 		UserBookService.Added added = userBookService.addYes24Book(loginMember.memberId(), request.itemId(),
 				request.resolvedStatus());
 		return ResponseEntity.status(HttpStatus.CREATED).body(AddBookResponse.from(added));
+	}
+
+	/** 상태 변경 (기획서 4.2). 없는 id와 남의 id는 모두 404 */
+	@PatchMapping("/api/me/books/{userBookId}")
+	public ChangeStatusResponse changeStatus(@AuthenticationPrincipal LoginMember loginMember,
+			@PathVariable Long userBookId, @Valid @RequestBody ChangeStatusRequest request) {
+		return ChangeStatusResponse
+			.from(userBookStatusService.changeStatus(loginMember.memberId(), userBookId, request.status()));
 	}
 
 }

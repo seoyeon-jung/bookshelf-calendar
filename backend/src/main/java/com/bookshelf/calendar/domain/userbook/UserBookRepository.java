@@ -1,8 +1,11 @@
 package com.bookshelf.calendar.domain.userbook;
 
 import java.util.List;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,5 +25,14 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 			order by ub.createdAt desc, ub.id desc
 			""")
 	List<ShelfRow> findShelf(@Param("userId") Long userId, @Param("status") UserBookStatus status, Limit limit);
+
+	/**
+	 * 로그인 사용자의 서재 항목을 쓰기 잠금으로 읽는다 (SELECT ... FOR UPDATE). 같은 항목의 상태 변경을 한 줄로 세워,
+	 * 뒤 요청은 앞 요청의 커밋을 기다린 뒤 최신 상태를 보고 전이를 판단한다.
+	 * 없는 id와 남의 id를 구분하지 않는다 (둘 다 empty → 404).
+	 * 참고: InnoDB(REPEATABLE READ)는 PK로 찾은 행을 user_id 조건과 관계없이 트랜잭션 끝까지 잠글 수 있다. 짧은 트랜잭션이라 영향은 작다.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	Optional<UserBook> findByIdAndUserId(Long id, Long userId);
 
 }
