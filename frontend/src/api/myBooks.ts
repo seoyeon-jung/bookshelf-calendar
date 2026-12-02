@@ -1,0 +1,62 @@
+import { api } from "./client";
+import type { BookSearchAttribution } from "./books";
+
+/** 서재 상태 (기획서 4.2) */
+export type UserBookStatus = "READING" | "PAUSED" | "DONE" | "WISH";
+
+/** 현재 회독 요약. 날짜는 yyyy-MM-dd */
+export type MyBookCycle = {
+  cycleNo: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  finishedPrecision: "DAY" | "MONTH" | null;
+};
+
+/** 화면 표시용 도서 정보. 예스24에서 조회한 값이라 저장하지 않고 표시만 한다 */
+export type MyBookInfo = {
+  title: string | null;
+  subTitle: string | null;
+  author: string | null;
+  publisher: string | null;
+  coverUrl: string | null;
+  spineUrl: string | null;
+  pages: number | null;
+  width: number | null;
+  length: number | null;
+  height: number | null;
+};
+
+/** NOT_FOUND: 상품 없음, TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음 */
+export type BookInfoUnavailableReason = "NOT_FOUND" | "TEMPORARY";
+
+export type MyBookItem = {
+  userBookId: number;
+  status: UserBookStatus;
+  addedAt: string;
+  source: "YES24" | "CUSTOM";
+  /** CUSTOM 책은 null */
+  itemId: number | null;
+  /** 예스24 상품 상세 링크. 도서 정보 조회가 실패해도 있다. CUSTOM 책은 null */
+  detailUrl: string | null;
+  /** WISH는 null */
+  currentCycle: MyBookCycle | null;
+  /** 조회 실패·CUSTOM 책이면 null */
+  bookInfo: MyBookInfo | null;
+  /** YES24 책인데 bookInfo가 null일 때만 값이 있다 */
+  bookInfoUnavailableReason: BookInfoUnavailableReason | null;
+};
+
+export type MyBookListResponse = {
+  items: MyBookItem[];
+  /** 목록 하단 출처 표기 (검색 응답과 같은 형태) */
+  attribution: BookSearchAttribution;
+};
+
+/** GET /api/me/books. status를 생략하면 전체 (로그인 사용자 기준, 최근 담은 순) */
+export function getMyBooks(
+  status?: UserBookStatus,
+  signal?: AbortSignal,
+): Promise<MyBookListResponse> {
+  const query = status ? `?${new URLSearchParams({ status })}` : "";
+  return api<MyBookListResponse>(`/me/books${query}`, { signal });
+}
