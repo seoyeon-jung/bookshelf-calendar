@@ -31,6 +31,20 @@
   cursor: default;
 }
 
+.todayButton {
+  flex: none;
+  min-height: var(--tap-min);
+  margin-left: auto;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
 .monthTitle {
   margin: 0 4px;
   font-family: var(--font-title);

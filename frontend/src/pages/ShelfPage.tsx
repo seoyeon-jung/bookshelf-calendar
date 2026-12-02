@@ -39,6 +39,8 @@ export function ShelfPage() {
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
   const isCurrentMonth = month === currentMonth;
+  // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반). 기록은 미래 날짜가 금지라 없다
+  const isFutureMonth = month > currentMonth;
 
   const recordDays = data?.days.length ?? 0;
   const bookCount = new Set(
@@ -61,17 +63,30 @@ export function ShelfPage() {
           type="button"
           className={styles.navButton}
           aria-label="다음 달"
-          disabled={month >= currentMonth}
           onClick={() => moveMonth(1)}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M9 6l6 6-6 6" />
           </svg>
         </button>
+        {!isCurrentMonth && (
+          <button
+            type="button"
+            className={styles.todayButton}
+            onClick={() => {
+              setMonth(currentMonth);
+              setPicked(null);
+            }}
+          >
+            오늘
+          </button>
+        )}
       </section>
 
       <p className={styles.summary}>
-        {recordDays === 0 ? (
+        {isFutureMonth ? (
+          "아직 오지 않은 달입니다."
+        ) : recordDays === 0 ? (
           `${isCurrentMonth ? "이번 달에는 아직" : `${Number(month.slice(5))}월에는`} 기록이 없습니다.`
         ) : (
           <>
@@ -111,7 +126,7 @@ export function ShelfPage() {
 
       <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
 
-      <SelectedDayCard date={selected} spines={spinesByDate.get(selected) ?? []} authorOf={mockAuthorOf} />
+      <SelectedDayCard date={selected} future={selected > today} spines={spinesByDate.get(selected) ?? []} authorOf={mockAuthorOf} />
 
       <Link to="/add" className={styles.fab} aria-label="오늘 읽은 책 꽂기">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">

@@ -5,13 +5,15 @@ import styles from "./SelectedDayCard.module.css";
 
 type SelectedDayCardProps = {
   date: string;
+  /** 오늘 이후 날짜 (미래 달로 넘겼을 때) */
+  future?: boolean;
   spines: CalendarSpine[];
   /** 저자 표시용. 지금은 mock, API 연결 때 도서 정보 조회 결과로 바꾼다 */
   authorOf: (userBookId: number) => string | null;
 };
 
 /** 선택한 날 카드: 그날 펼친 책 목록, 기록이 없으면 안내 문구 */
-export function SelectedDayCard({ date, spines, authorOf }: SelectedDayCardProps) {
+export function SelectedDayCard({ date, future = false, spines, authorOf }: SelectedDayCardProps) {
   return (
     <section className={styles.card} aria-live="polite">
       <div className={styles.head}>
@@ -21,7 +23,7 @@ export function SelectedDayCard({ date, spines, authorOf }: SelectedDayCardProps
         {spines.length > 0 && <span className={styles.count}>{spines.length}권을 펼쳤습니다</span>}
       </div>
       {spines.length === 0 ? (
-        <p className={styles.empty}>이날은 기록이 없습니다.</p>
+        <p className={styles.empty}>{future ? "아직 오지 않은 날입니다." : "이날은 기록이 없습니다."}</p>
       ) : (
         <ul className={styles.list}>
           {spines.map((s) => (
