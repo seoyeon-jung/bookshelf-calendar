@@ -1,14 +1,18 @@
 package com.bookshelf.calendar.api.me;
 
 import com.bookshelf.calendar.auth.LoginMember;
+import com.bookshelf.calendar.domain.userbook.ShelfQueryService;
 import com.bookshelf.calendar.domain.userbook.UserBookService;
+import com.bookshelf.calendar.domain.userbook.UserBookStatus;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -19,6 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class MyBookController {
 
 	private final UserBookService userBookService;
+	private final ShelfQueryService shelfQueryService;
+
+	/** 내 서재 목록. status를 생략하면 전체, 최근 담은 순 최대 100권 */
+	@GetMapping("/api/me/books")
+	public MyBookListResponse list(@AuthenticationPrincipal LoginMember loginMember,
+			@RequestParam(required = false) UserBookStatus status) {
+		return MyBookListResponse.from(shelfQueryService.findMyShelf(loginMember.memberId(), status));
+	}
 
 	@PostMapping("/api/me/books")
 	public ResponseEntity<AddBookResponse> add(@AuthenticationPrincipal LoginMember loginMember,
