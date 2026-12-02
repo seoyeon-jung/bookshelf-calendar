@@ -7,7 +7,11 @@ import com.bookshelf.calendar.domain.book.BookRepository;
 import com.bookshelf.calendar.domain.book.info.BookInfo;
 import com.bookshelf.calendar.domain.book.info.BookInfoService;
 import com.bookshelf.calendar.domain.member.MemberRepository;
+import com.bookshelf.calendar.domain.reading.ReadingCycle;
+import com.bookshelf.calendar.domain.reading.ReadingCycleRepository;
 import com.bookshelf.calendar.external.booksearch.BookSummary;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -25,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <li>book INSERT, user_book INSERT는 각각 짧은 트랜잭션이다. UNIQUE 위반은 그 트랜잭션이 롤백된 뒤 밖에서 잡고,
  * 새 트랜잭션에서 다시 읽어 상대가 커밋한 행을 본다. 같은 트랜잭션 안에서 잡으면 rollback-only라 커밋 때 실패한다</li>
  * <li>user_book이 409로 끝나도 앞에서 만든 book 행은 남는다. 식별자만 있는 행이고 다음 요청에서 재사용된다</li>
+ * <li>READING으로 담으면 같은 트랜잭션에서 회독 1(started_at = 오늘 KST)도 만든다 (#16)</li>
  * </ul>
  */
 @Service
@@ -37,15 +42,19 @@ public class UserBookService {
 	private final UserBookRepository userBookRepository;
 	private final MemberRepository memberRepository;
 	private final BookInfoService bookInfoService;
+	private final ReadingCycleRepository readingCycleRepository;
+	private final Clock clock;
 	private final TransactionTemplate transactionTemplate;
 
 	public UserBookService(BookRepository bookRepository, UserBookRepository userBookRepository,
 			MemberRepository memberRepository, BookInfoService bookInfoService,
-			PlatformTransactionManager transactionManager) {
+			ReadingCycleRepository readingCycleRepository, Clock clock, PlatformTransactionManager transactionManager) {
 		this.bookRepository = bookRepository;
 		this.userBookRepository = userBookRepository;
 		this.memberRepository = memberRepository;
 		this.bookInfoService = bookInfoService;
+		this.readingCycleRepository = readingCycleRepository;
+		this.clock = clock;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
 
@@ -105,11 +114,18 @@ public class UserBookService {
 	 * user_book INSERT를 짧은 트랜잭션으로. 위반이 나면 그 트랜잭션은 롤백된 상태로 밖으로 나오고,
 	 * 새 트랜잭션에서 같은 (user, book)이 있는지 다시 확인해 있으면 409, 아니면(FK 위반 등) 그대로 던진다.
 	 * TransactionTemplate을 쓰는 이유: 같은 클래스의 @Transactional 메서드를 직접 부르면 프록시를 거치지 않아 적용되지 않는다.
+	 * READING이면 회독 1도 같은 트랜잭션에서 만든다 (user_book만 남고 회독이 없는 READING이 생기지 않게).
 	 */
 	private UserBook createUserBook(Long memberId, Long bookId, UserBookStatus status) {
 		try {
-			return transactionTemplate.execute(tx -> userBookRepository.saveAndFlush(UserBook
-				.create(memberRepository.getReferenceById(memberId), bookRepository.getReferenceById(bookId), status)));
+			return transactionTemplate.execute(tx -> {
+				UserBook userBook = userBookRepository.saveAndFlush(UserBook.create(
+						memberRepository.getReferenceById(memberId), bookRepository.getReferenceById(bookId), status));
+				if (status == UserBookStatus.READING) {
+					readingCycleRepository.save(ReadingCycle.start(userBook, 1, LocalDate.now(clock)));
+				}
+				return userBook;
+			});
 		}
 		catch (DataIntegrityViolationException e) {
 			if (userBookRepository.existsByUserIdAndBookId(memberId, bookId)) {

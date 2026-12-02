@@ -1,5 +1,7 @@
 package com.bookshelf.calendar.domain.userbook;
 
+import com.bookshelf.calendar.common.error.BusinessException;
+import com.bookshelf.calendar.common.error.ErrorCode;
 import com.bookshelf.calendar.domain.book.Book;
 import com.bookshelf.calendar.domain.common.BaseTimeEntity;
 import com.bookshelf.calendar.domain.member.Member;
@@ -49,6 +51,18 @@ public class UserBook extends BaseTimeEntity {
 		userBook.book = book;
 		userBook.status = status;
 		return userBook;
+	}
+
+	/**
+	 * 상태 전이. 허용 여부는 {@link UserBookStatus#canTransitionTo}의 전이표로 정한다.
+	 * 회독 생성·완독일 기록 같은 부수효과는 서비스가 맡는다 (이 엔티티는 회독 컬렉션을 갖지 않는다).
+	 * @throws BusinessException INVALID_STATUS_TRANSITION
+	 */
+	public void changeStatus(UserBookStatus target) {
+		if (!status.canTransitionTo(target)) {
+			throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+		}
+		this.status = target;
 	}
 
 }

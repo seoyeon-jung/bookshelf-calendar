@@ -23,6 +23,8 @@ public enum ErrorCode {
 	BOOK_NOT_FOUND(HttpStatus.NOT_FOUND, "BOOK_NOT_FOUND", "도서 정보를 찾을 수 없습니다."),
 	/** 같은 사용자가 같은 책을 이미 서재에 담음 (UNIQUE(user_id, book_id)) */
 	ALREADY_IN_SHELF(HttpStatus.CONFLICT, "ALREADY_IN_SHELF", "이미 서재에 있는 책입니다."),
+	/** 기획서 4.2에서 허용하지 않는 상태 전이 (같은 상태로의 전이, 재독, WISH로 되돌리기 등) */
+	INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT, "INVALID_STATUS_TRANSITION", "지금 상태에서는 바꿀 수 없는 상태입니다."),
 	/** 외부 도서 API 호출 한도 초과. 사용자 잘못이 아니라 서버 쪽 예산 소진이라 429가 아니라 503 */
 	BOOK_SEARCH_RATE_LIMITED(HttpStatus.SERVICE_UNAVAILABLE, "BOOK_SEARCH_RATE_LIMITED", "도서 검색이 잠시 많습니다. 잠시 후 다시 시도해 주세요."),
 	/** 외부 도서 API 장애 (타임아웃·연결 실패·5xx) */

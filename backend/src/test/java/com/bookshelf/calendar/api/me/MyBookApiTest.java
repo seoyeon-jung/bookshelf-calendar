@@ -76,7 +76,8 @@ class MyBookApiTest {
 
 	@AfterEach
 	void cleanUp() {
-		// FK 순서: user_book -> book -> users
+		// FK 순서: reading_cycle -> user_book -> book -> users (READING으로 담으면 회독 1이 생긴다, #16)
+		jdbcTemplate.update("DELETE FROM reading_cycle");
 		jdbcTemplate.update("DELETE FROM user_book");
 		jdbcTemplate.update("DELETE FROM book");
 		memberRepository.deleteAllInBatch();
