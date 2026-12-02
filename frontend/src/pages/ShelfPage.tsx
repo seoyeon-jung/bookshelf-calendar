@@ -1,0 +1,118 @@
+import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import type { CalendarMonth, CalendarSpine } from "../api/calendar";
+import { useCalendarMonth } from "../api/useCalendarMonth";
+import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
+import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
+import { WeekShelf } from "../components/shelf/WeekShelf";
+import { mockAuthorOf } from "../mocks/calendar";
+import { MOCK_READING_NOW, READING_LIMIT } from "../mocks/readingNow";
+import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
+import styles from "./ShelfPage.module.css";
+
+/** 처음 선택된 날: 이번 달이면 오늘, 지난 달이면 마지막 기록일, 기록이 없으면 1일 */
+function defaultSelected(month: string, today: string, data: CalendarMonth | undefined): string {
+  if (month === monthOf(today)) return today;
+  const last = data?.days.at(-1);
+  return last ? last.date : `${month}-01`;
+}
+
+/** 월별 책장 (시안 A안: 주간 선반). 지금은 mock 데이터 */
+export function ShelfPage() {
+  // 오늘은 화면을 연 시점 기준 (KST)
+  const [today] = useState(todayKst);
+  const currentMonth = monthOf(today);
+  const [month, setMonth] = useState(currentMonth);
+  // 사용자가 고른 날. 다른 달로 가면 무시하고 그 달의 기본값을 쓴다 (effect로 초기화하지 않기 위해)
+  const [picked, setPicked] = useState<{ month: string; date: string } | null>(null);
+
+  const { data } = useCalendarMonth(month);
+
+  const spinesByDate = useMemo(
+    () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
+    [data],
+  );
+  const weeks = useMemo(() => {
+    const grid = monthGrid(month);
+    return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7));
+  }, [month]);
+
+  const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
+  const isCurrentMonth = month === currentMonth;
+
+  const recordDays = data?.days.length ?? 0;
+  const bookCount = new Set(
+    data?.days.flatMap((d) => d.spines.map((s) => `${s.userBookId}-${s.cycleNo}`)) ?? [],
+  ).size;
+  const monthLabel = isCurrentMonth ? "이번 달" : `${Number(month.slice(5))}월에는`;
+
+  const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
+
+  return (
+    <main className={styles.page}>
+      <section className={styles.monthNav}>
+        <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        <h1 className={styles.monthTitle}>{formatMonthTitle(month)}</h1>
+        <button
+          type="button"
+          className={styles.navButton}
+          aria-label="다음 달"
+          disabled={month >= currentMonth}
+          onClick={() => moveMonth(1)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+      </section>
+
+      <p className={styles.summary}>
+        {recordDays === 0 ? (
+          `${isCurrentMonth ? "이번 달에는 아직" : `${Number(month.slice(5))}월에는`} 기록이 없습니다.`
+        ) : (
+          <>
+            {monthLabel} <b>{recordDays}일</b> 동안 <b>{bookCount}권</b>을 펼쳤습니다
+          </>
+        )}
+      </p>
+
+      {/* API 연결 때 useMyBooks("READING")으로 바꾼다 */}
+      <ReadingNowCard items={MOCK_READING_NOW} limit={READING_LIMIT} />
+
+      <div className={styles.weekdays} aria-hidden="true">
+        {DAY_NAMES.map((name, i) => (
+          <span key={name} className={i === 0 ? styles.sunday : undefined}>
+            {name}
+          </span>
+        ))}
+      </div>
+
+      <div className={styles.weeks}>
+        {weeks.map((cells) => (
+          <WeekShelf
+            key={cells[0].date}
+            cells={cells}
+            spinesByDate={spinesByDate}
+            today={today}
+            selected={selected}
+            onSelect={(date) => setPicked({ month, date })}
+          />
+        ))}
+      </div>
+
+      <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
+
+      <SelectedDayCard date={selected} spines={spinesByDate.get(selected) ?? []} authorOf={mockAuthorOf} />
+
+      <Link to="/add" className={styles.fab} aria-label="오늘 읽은 책 꽂기">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </Link>
+    </main>
+  );
+}
