@@ -65,4 +65,16 @@ public class UserBook extends BaseTimeEntity {
 		this.status = target;
 	}
 
+	/**
+	 * 재독 (#20): DONE → READING. 전이표에는 넣지 않고 이 메서드로만 허용한다 (PATCH로 상태를 바꾸다 실수로 회독이 생기지 않게).
+	 * 새 회독 생성과 10권 제한은 서비스가 맡는다.
+	 * @throws BusinessException INVALID_STATUS_TRANSITION (DONE이 아님)
+	 */
+	public void reread() {
+		if (status != UserBookStatus.DONE) {
+			throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+		}
+		this.status = UserBookStatus.READING;
+	}
+
 }

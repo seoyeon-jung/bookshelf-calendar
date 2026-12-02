@@ -4,7 +4,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 서재 상태. 허용 전이표는 기획서 4.2의 4가지만 둔다 (재독 DONE→READING 등은 필요해지면 표에 추가).
+ * 서재 상태. 허용 전이표는 기획서 4.2의 4가지만 둔다. 재독(DONE→READING)은 표에 넣지 않고 재독 엔드포인트
+ * (UserBook.reread)로만 허용한다 (#20).
  */
 public enum UserBookStatus {
 
