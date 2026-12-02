@@ -67,4 +67,17 @@ public class ReadingCycle {
 		return cycle;
 	}
 
+	/** 읽기 시작한 회독 (READING이 될 때) */
+	public static ReadingCycle start(UserBook userBook, int cycleNo, LocalDate startedAt) {
+		ReadingCycle cycle = create(userBook, cycleNo);
+		cycle.startedAt = startedAt;
+		return cycle;
+	}
+
+	/** 그날 완독 (READING → DONE). 날짜까지 아는 완독이라 DAY */
+	public void finish(LocalDate finishedAt) {
+		this.finishedAt = finishedAt;
+		this.finishedPrecision = FinishedPrecision.DAY;
+	}
+
 }
