@@ -80,4 +80,42 @@ public class UserBookStatusService {
 		return new Changed(userBook.getId(), userBook.getStatus(), CurrentCycle.from(cycle));
 	}
 
+	/**
+	 * 재독 (기획서 4.2, #20): DONE → READING, 새 회독(cycle_no = 이전 최대 + 1, started_at = 오늘 KST). 이전 회독은 건드리지 않는다.
+	 * <p>
+	 * 락: 항상 READING이 되므로 users 행을 이 트랜잭션의 첫 쿼리로 잠근 뒤 user_book을 잠근다 (users → user_book).
+	 * 기존 user_book에 회독을 INSERT하는 경로(WISH→READING, 재독)는 모두 그 user_book의 쓰기 락 아래에서 실행되므로
+	 * 락을 잡은 뒤 읽은 최대 cycle_no + 1은 다른 트랜잭션과 겹치지 않는다. uk(user_book_id, cycle_no)는 마지막 안전망이다.
+	 * 회독 조회가 이 트랜잭션의 첫 일반 읽기라서, 앞 요청이 커밋한 회독도 보인다 (REPEATABLE READ 스냅샷이 락 뒤에 만들어진다).
+	 * @param memberId 로그인 사용자 (세션에서)
+	 * @throws BusinessException NOT_FOUND(없는 id·남의 id), INVALID_STATUS_TRANSITION(DONE 아님),
+	 * READING_LIMIT_EXCEEDED(READING 10권). 판단 순서는 404 → 전이 → 10권
+	 * @throws IllegalStateException DONE인데 회독이 없거나 최신 회독이 끝나지 않음 (데이터 불일치, 500)
+	 */
+	@Transactional
+	public Changed reread(Long memberId, Long userBookId) {
+		ReadingLimitGuard.LockedMember locked = readingLimitGuard.lock(memberId);
+		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (userBook.getStatus() != UserBookStatus.DONE) {
+			throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+		}
+		ReadingCycle last = readingCycleRepository.findTopByUserBookIdOrderByCycleNoDesc(userBook.getId())
+			.orElseThrow(() -> {
+				log.error("회독 없는 DONE 서재 항목 userBookId={}", userBook.getId());
+				return new IllegalStateException("회독 없는 DONE 서재 항목입니다.");
+			});
+		if (last.getFinishedAt() == null) {
+			log.error("최신 회독이 끝나지 않은 DONE 서재 항목 userBookId={} cycleNo={}", userBook.getId(), last.getCycleNo());
+			throw new IllegalStateException("최신 회독이 끝나지 않은 DONE 서재 항목입니다.");
+		}
+		// reread()보다 먼저 센다 (바꾼 뒤 세면 자동 flush로 자기 자신이 포함된다)
+		locked.checkReadingLimit();
+		userBook.reread();
+
+		ReadingCycle cycle = readingCycleRepository
+			.save(ReadingCycle.start(userBook, last.getCycleNo() + 1, LocalDate.now(clock)));
+		return new Changed(userBook.getId(), userBook.getStatus(), CurrentCycle.from(cycle));
+	}
+
 }
