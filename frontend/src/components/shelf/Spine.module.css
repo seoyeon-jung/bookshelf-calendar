@@ -1,0 +1,32 @@
+.spine {
+  display: block;
+  /* flex-basis는 inline style(쪽수 두께). 많으면 basis 비율대로 줄고 2px 아래로는 안 줄어든다 */
+  flex-grow: 0;
+  flex-shrink: 1;
+  min-width: 2px;
+  border-radius: 2px 2px 1px 1px;
+  box-shadow: var(--shadow-spine);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 5px,
+    var(--spine-band) 5px,
+    var(--spine-band) 6px,
+    transparent 6px,
+    transparent calc(100% - 7px),
+    var(--spine-band) calc(100% - 7px),
+    var(--spine-band) calc(100% - 6px),
+    transparent calc(100% - 6px)
+  );
+}
+
+.mini {
+  display: block;
+  flex: none;
+  width: 8px;
+  height: 24px;
+  border-radius: 2px;
+}
+
+.reread {
+  border-top: 3px solid var(--spine-reread);
+}

@@ -1,0 +1,63 @@
+.card {
+  margin: 16px 20px 0;
+  padding: 14px 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.count {
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.empty {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bookTitle {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  flex: none;
+  padding: 1px 4px;
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--color-badge-ink);
+  background: var(--color-accent-soft);
+  border-radius: 4px;
+}
