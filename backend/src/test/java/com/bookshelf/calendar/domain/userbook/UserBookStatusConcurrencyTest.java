@@ -133,8 +133,9 @@ class UserBookStatusConcurrencyTest {
 
 	@Test
 	void WISH에서_READING으로_동시에_2번_바꾸면_하나만_성공하고_회독은_1개다() throws Exception {
-		Long memberId = memberRepository.save(Member.create("독자", "KAKAO", "conc-wish")).getId();
 		for (int round = 0; round < ROUNDS; round++) {
+			// 라운드마다 새 사용자: 한 사용자로 돌리면 앞 라운드의 READING이 쌓여 11번째 라운드부터 10권 제한(#18)에 걸린다
+			Long memberId = memberRepository.save(Member.create("독자", "KAKAO", "conc-wish-" + round)).getId();
 			long id = userBook(memberId, 918000000L + round, "WISH");
 
 			List<Object> results = runConcurrently(memberId, id, List.of(UserBookStatus.READING, UserBookStatus.READING));

@@ -30,6 +30,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 새 트랜잭션에서 다시 읽어 상대가 커밋한 행을 본다. 같은 트랜잭션 안에서 잡으면 rollback-only라 커밋 때 실패한다</li>
  * <li>user_book이 409로 끝나도 앞에서 만든 book 행은 남는다. 식별자만 있는 행이고 다음 요청에서 재사용된다</li>
  * <li>READING으로 담으면 같은 트랜잭션에서 회독 1(started_at = 오늘 KST)도 만든다 (#16)</li>
+ * <li>READING으로 담을 때는 그 트랜잭션의 첫 쿼리로 users 행을 잠그고(ReadingLimitGuard) 10권 제한을 확인한다 (#18).
+ * YES24 확인과 book 단계는 락 밖이다</li>
  * </ul>
  */
 @Service
@@ -43,17 +45,20 @@ public class UserBookService {
 	private final MemberRepository memberRepository;
 	private final BookInfoService bookInfoService;
 	private final ReadingCycleRepository readingCycleRepository;
+	private final ReadingLimitGuard readingLimitGuard;
 	private final Clock clock;
 	private final TransactionTemplate transactionTemplate;
 
 	public UserBookService(BookRepository bookRepository, UserBookRepository userBookRepository,
 			MemberRepository memberRepository, BookInfoService bookInfoService,
-			ReadingCycleRepository readingCycleRepository, Clock clock, PlatformTransactionManager transactionManager) {
+			ReadingCycleRepository readingCycleRepository, ReadingLimitGuard readingLimitGuard, Clock clock,
+			PlatformTransactionManager transactionManager) {
 		this.bookRepository = bookRepository;
 		this.userBookRepository = userBookRepository;
 		this.memberRepository = memberRepository;
 		this.bookInfoService = bookInfoService;
 		this.readingCycleRepository = readingCycleRepository;
+		this.readingLimitGuard = readingLimitGuard;
 		this.clock = clock;
 		this.transactionTemplate = new TransactionTemplate(transactionManager);
 	}
@@ -66,7 +71,7 @@ public class UserBookService {
 	 * @param memberId 로그인 사용자 (요청 값이 아니라 세션에서)
 	 * @param status WISH 또는 READING
 	 * @throws BusinessException BOOK_NOT_FOUND(없는 상품·978/979 아님), ALREADY_IN_SHELF(이미 담음),
-	 * BOOK_SEARCH_RATE_LIMITED·BOOK_SEARCH_UNAVAILABLE(YES24 한도·장애)
+	 * READING_LIMIT_EXCEEDED(READING 10권. 이미 담은 책이면 ALREADY_IN_SHELF가 우선), BOOK_SEARCH_RATE_LIMITED·BOOK_SEARCH_UNAVAILABLE(YES24 한도·장애)
 	 */
 	public Added addYes24Book(Long memberId, long itemId, UserBookStatus status) {
 		if (status != UserBookStatus.WISH && status != UserBookStatus.READING) {
@@ -115,10 +120,20 @@ public class UserBookService {
 	 * 새 트랜잭션에서 같은 (user, book)이 있는지 다시 확인해 있으면 409, 아니면(FK 위반 등) 그대로 던진다.
 	 * TransactionTemplate을 쓰는 이유: 같은 클래스의 @Transactional 메서드를 직접 부르면 프록시를 거치지 않아 적용되지 않는다.
 	 * READING이면 회독 1도 같은 트랜잭션에서 만든다 (user_book만 남고 회독이 없는 READING이 생기지 않게).
+	 * <p>
+	 * READING이면 먼저 users 행을 잠근다 (트랜잭션의 첫 쿼리, INSERT의 FK 공유락보다 먼저). 그다음 이미 담은 책인지 확인해
+	 * ALREADY_IN_SHELF를 10권 초과보다 우선한다: 이미 담은 책은 한 권을 멈춰도 담을 수 없어 "멈춤으로 바꿔주세요"는 틀린 안내다.
 	 */
 	private UserBook createUserBook(Long memberId, Long bookId, UserBookStatus status) {
 		try {
 			return transactionTemplate.execute(tx -> {
+				if (status == UserBookStatus.READING) {
+					ReadingLimitGuard.LockedMember locked = readingLimitGuard.lock(memberId);
+					if (userBookRepository.existsByUserIdAndBookId(memberId, bookId)) {
+						throw new BusinessException(ErrorCode.ALREADY_IN_SHELF);
+					}
+					locked.checkReadingLimit();
+				}
 				UserBook userBook = userBookRepository.saveAndFlush(UserBook.create(
 						memberRepository.getReferenceById(memberId), bookRepository.getReferenceById(bookId), status));
 				if (status == UserBookStatus.READING) {

@@ -25,8 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
  * 각자 써서 상태와 회독이 어긋난다 (예: DONE과 PAUSED가 둘 다 성공해 PAUSED인데 완독일이 있음).
  * uk(user_book_id, cycle_no)는 회독 중복만 막고, 이런 덮어쓰기는 막지 못한다.
  * <p>
- * 락 순서 규칙: 한 트랜잭션에서 여러 행을 잠글 때는 항상 users → user_book 순서로 잠근다 (10권 제한 카드에서 users 행을
- * 잠그게 되면 그 락을 이 메서드의 user_book 락보다 먼저 잡아야 데드락이 나지 않는다).
+ * 락 순서 규칙: 한 트랜잭션에서 여러 행을 잠글 때는 항상 users → user_book 순서로 잠근다. READING으로 바꿀 때는
+ * 10권 제한(#18)을 위해 users 행을 이 트랜잭션의 첫 쿼리로 잠근 뒤 user_book을 잠근다. 다른 상태로 바꿀 때는 users를
+ * 잠그지 않는다 (그 트랜잭션은 이후에도 users 쓰기 락을 원하지 않아 순환 대기가 생기지 않는다).
+ * users 락은 세션의 memberId로만 잡으므로 남의 userBookId를 보내도 자기 행만 잠기고, 응답은 똑같이 404다.
  */
 @Slf4j
 @Service
@@ -35,6 +37,7 @@ public class UserBookStatusService {
 
 	private final UserBookRepository userBookRepository;
 	private final ReadingCycleRepository readingCycleRepository;
+	private final ReadingLimitGuard readingLimitGuard;
 	private final Clock clock;
 
 	/** 변경 결과 (상품 정보 없음) */
@@ -43,14 +46,21 @@ public class UserBookStatusService {
 
 	/**
 	 * @param memberId 로그인 사용자 (세션에서)
-	 * @throws BusinessException NOT_FOUND(없는 id·남의 id), INVALID_STATUS_TRANSITION(허용 안 된 전이)
+	 * @throws BusinessException NOT_FOUND(없는 id·남의 id), INVALID_STATUS_TRANSITION(허용 안 된 전이),
+	 * READING_LIMIT_EXCEEDED(READING 10권). 판단 순서는 404 → 전이 → 10권
 	 * @throws IllegalStateException READING·PAUSED인데 회독이 없음 (데이터 불일치, 500)
 	 */
 	@Transactional
 	public Changed changeStatus(Long memberId, Long userBookId, UserBookStatus target) {
+		ReadingLimitGuard.LockedMember locked = (target == UserBookStatus.READING) ? readingLimitGuard.lock(memberId)
+				: null;
 		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		UserBookStatus from = userBook.getStatus();
+		if (locked != null && from.canTransitionTo(target)) {
+			// changeStatus보다 먼저 센다 (바꾼 뒤 세면 자동 flush로 자기 자신이 포함된다)
+			locked.checkReadingLimit();
+		}
 		userBook.changeStatus(target);
 
 		LocalDate today = LocalDate.now(clock);

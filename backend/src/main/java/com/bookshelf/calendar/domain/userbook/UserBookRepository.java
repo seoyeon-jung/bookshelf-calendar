@@ -13,6 +13,9 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 
 	boolean existsByUserIdAndBookId(Long userId, Long bookId);
 
+	/** 상태별 개수. idx_user_book_user_id_status (user_id, status)만 읽는다 */
+	long countByUserIdAndStatus(Long userId, UserBookStatus status);
+
 	/**
 	 * 내 서재 목록 (user_book + book 식별자만 DTO로). 최근 담은 순, created_at은 초 단위라 같은 초는 id로 정한다.
 	 * @param status null이면 전체
