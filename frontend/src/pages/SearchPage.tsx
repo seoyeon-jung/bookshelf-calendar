@@ -39,7 +39,7 @@ export function SearchPage() {
       />
 
       {query.length === 0 ? (
-        <p className={styles.message}>검색어를 입력하면 결과가 나와요.</p>
+        <p className={styles.message}>검색어를 입력하면 결과가 표시됩니다.</p>
       ) : error ? (
         <div className={styles.message} role="alert">
           <p>{errorMessage(error)}</p>
@@ -54,7 +54,7 @@ export function SearchPage() {
           검색 중…
         </p>
       ) : data.items.length === 0 ? (
-        <p className={styles.message}>검색 결과가 없어요.</p>
+        <p className={styles.message}>검색 결과가 없습니다.</p>
       ) : (
         <section
           className={styles.results}

@@ -75,7 +75,7 @@ export function LibraryPage() {
         <div className={styles.message} role="alert">
           {isUnauthorized(error) ? (
             <>
-              <p>로그인하면 내 서재를 볼 수 있어요.</p>
+              <p>로그인하면 내 서재를 볼 수 있습니다.</p>
               <a className={styles.loginButton} href={LOGIN_URL}>
                 로그인하기
               </a>
@@ -90,7 +90,7 @@ export function LibraryPage() {
         </p>
       ) : data.items.length === 0 ? (
         <p className={styles.message}>
-          {status ? "이 상태의 책이 없어요." : "서재에 담은 책이 없어요."}
+          {status ? "이 상태의 책이 없습니다." : "서재에 담은 책이 없습니다."}
         </p>
       ) : (
         <section aria-busy={isFetching}>
