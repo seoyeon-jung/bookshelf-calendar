@@ -30,7 +30,7 @@ function parseStatus(value: string | null): UserBookStatus | undefined {
 function fallbackText(book: MyBookItem): string {
   if (book.source === "CUSTOM") return "직접 등록한 책";
   if (book.bookInfoUnavailableReason === "TEMPORARY") {
-    return "책 정보를 잠시 불러올 수 없어요. 잠시 후 다시 확인해 주세요.";
+    return "책 정보를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.";
   }
   return "책 정보 없음";
 }
