@@ -1,14 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { buildMockMonth } from "../mocks/calendar";
 import type { CalendarMonth } from "./calendar";
+import { api } from "./client";
 
-/**
- * 월별 캘린더 쿼리. 지금은 mock을 돌려준다.
- * 실제 월별 캘린더 API(기획서 6장)를 연결할 때는 queryFn만 바꾸면 된다.
- */
+/** 월별 캘린더 쿼리. 달마다 캐시 키가 달라서 이전 달로 돌아오면 캐시를 쓴다 */
 export function useCalendarMonth(month: string) {
   return useQuery({
     queryKey: ["me", "calendar", month],
-    queryFn: (): Promise<CalendarMonth> => Promise.resolve(buildMockMonth(month)),
+    queryFn: () => api<CalendarMonth>(`/api/me/calendar?month=${encodeURIComponent(month)}`),
   });
 }

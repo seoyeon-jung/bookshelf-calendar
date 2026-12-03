@@ -1,7 +1,9 @@
 /**
  * 월별 캘린더 응답 (기획서 6장 캘린더 응답 예시).
- * 지금은 src/mocks/calendar.ts가 이 모양으로 만들어 주고, API를 연결하면 서버 응답으로 바뀐다.
+ * GET /api/me/calendar?month=yyyy-MM 응답. 도서 정보(제목)는 서버가 표시할 때 예스24에서 조회한 값이다.
  */
+import type { BookSearchAttribution } from "./books";
+import type { BookInfoUnavailableReason } from "./myBooks";
 
 /** 책 분량 단계. 1이 가장 얇은 책, 4가 가장 두꺼운 책 (책등 높이) */
 export type HeightLevel = 1 | 2 | 3 | 4;
@@ -10,7 +12,8 @@ export type HeightLevel = 1 | 2 | 3 | 4;
 export type CalendarSpine = {
   userBookId: number;
   cycleNo: number;
-  title: string;
+  /** 도서 정보 조회에 실패하면 null (기록·책등은 그대로 보여 준다) */
+  title: string | null;
   /** 책등 색 토큰 키. 예: "spine-3" → var(--spine-3) */
   color: string;
   /** 그날 읽은 쪽수. 입력하지 않았으면 null */
@@ -20,6 +23,10 @@ export type CalendarSpine = {
   continuesFromPrevDay: boolean;
   /** 다음 날에도 같은 책을 읽었는지 */
   continuesToNextDay: boolean;
+  /** title이 null인 이유. 정상이면 null */
+  bookInfoUnavailableReason: BookInfoUnavailableReason | null;
+  /** 예스24 상품 상세 링크. CUSTOM 책은 null */
+  detailUrl: string | null;
 };
 
 export type CalendarDay = {
@@ -33,4 +40,6 @@ export type CalendarMonth = {
   month: string;
   /** 기록이 있는 날만 들어 있다 */
   days: CalendarDay[];
+  /** 출처 표기 (도서 정보 제공: 예스24) */
+  attribution: BookSearchAttribution;
 };

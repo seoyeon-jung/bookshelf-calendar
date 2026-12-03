@@ -116,11 +116,13 @@ export function buildMockMonth(month: string, today: string = todayKst()): Calen
         heightLevel: b.heightLevel,
         continuesFromPrevDay: readOn(addDays(date, -1), userBookId, today),
         continuesToNextDay: readOn(addDays(date, 1), userBookId, today),
+        bookInfoUnavailableReason: null,
+        detailUrl: null,
       };
     });
     days.push({ date, spines });
   }
-  return { month, days };
+  return { month, days, attribution: { text: "도서 정보 제공: 예스24", url: "https://www.yes24.com" } };
 }
 
 /** 선택한 날 카드의 저자 표시용. API를 연결하면 도서 정보 조회 결과로 바꾼다 */

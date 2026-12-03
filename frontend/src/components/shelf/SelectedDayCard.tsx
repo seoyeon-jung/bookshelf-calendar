@@ -30,7 +30,7 @@ export function SelectedDayCard({ date, future = false, spines, authorOf }: Sele
             <li key={`${s.userBookId}-${s.cycleNo}`} className={styles.item}>
               <MiniSpine color={s.color} reread={s.cycleNo >= 2} />
               <div className={styles.body}>
-                <span className={styles.bookTitle}>{s.title}</span>
+                <span className={styles.bookTitle}>{s.title ?? "도서 정보를 불러오지 못했습니다"}</span>
                 <span className={styles.sub}>
                   {[authorOf(s.userBookId), s.pagesRead !== null ? `${s.pagesRead}쪽` : null]
                     .filter(Boolean)

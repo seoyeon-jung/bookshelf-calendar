@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
+import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf } from "../components/shelf/WeekShelf";
-import { mockAuthorOf } from "../mocks/calendar";
 import { MOCK_READING_NOW, READING_LIMIT } from "../mocks/readingNow";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import styles from "./ShelfPage.module.css";
@@ -17,7 +17,7 @@ function defaultSelected(month: string, today: string, data: CalendarMonth | und
   return last ? last.date : `${month}-01`;
 }
 
-/** 월별 책장 (시안 A안: 주간 선반). 지금은 mock 데이터 */
+/** 월별 책장 (시안 A안: 주간 선반). 기록은 실제 캘린더 API, 지금 읽는 책은 아직 mock */
 export function ShelfPage() {
   // 오늘은 화면을 연 시점 기준 (KST)
   const [today] = useState(todayKst);
@@ -26,7 +26,7 @@ export function ShelfPage() {
   // 사용자가 고른 날. 다른 달로 가면 무시하고 그 달의 기본값을 쓴다 (effect로 초기화하지 않기 위해)
   const [picked, setPicked] = useState<{ month: string; date: string } | null>(null);
 
-  const { data } = useCalendarMonth(month);
+  const { data, isPending, isError, error } = useCalendarMonth(month);
 
   const spinesByDate = useMemo(
     () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
@@ -84,7 +84,17 @@ export function ShelfPage() {
       </section>
 
       <p className={styles.summary}>
-        {isFutureMonth ? (
+        {isError ? (
+          isUnauthorized(error) ? (
+            <>
+              로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
+            </>
+          ) : (
+            errorMessage(error)
+          )
+        ) : isPending ? (
+          "책장을 불러오는 중입니다."
+        ) : isFutureMonth ? (
           "아직 오지 않은 달입니다."
         ) : recordDays === 0 ? (
           `${isCurrentMonth ? "이번 달에는 아직" : `${Number(month.slice(5))}월에는`} 기록이 없습니다.`
@@ -126,7 +136,7 @@ export function ShelfPage() {
 
       <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
 
-      <SelectedDayCard date={selected} future={selected > today} spines={spinesByDate.get(selected) ?? []} authorOf={mockAuthorOf} />
+      <SelectedDayCard date={selected} future={selected > today} spines={spinesByDate.get(selected) ?? []} authorOf={() => null} />
 
       <Link to="/add" className={styles.fab} aria-label="오늘 읽은 책 꽂기">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
