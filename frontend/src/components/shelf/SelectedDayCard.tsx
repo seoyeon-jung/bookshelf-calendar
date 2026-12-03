@@ -1,4 +1,6 @@
+import type { BookSearchAttribution } from "../../api/books";
 import type { CalendarSpine } from "../../api/calendar";
+import { Attribution } from "../Attribution";
 import { DAY_NAMES, dayOfWeek, formatMonthDay } from "../../shelf/date";
 import { MiniSpine } from "./Spine";
 import styles from "./SelectedDayCard.module.css";
@@ -8,12 +10,12 @@ type SelectedDayCardProps = {
   /** 오늘 이후 날짜 (미래 달로 넘겼을 때) */
   future?: boolean;
   spines: CalendarSpine[];
-  /** 저자 표시용. 지금은 mock, API 연결 때 도서 정보 조회 결과로 바꾼다 */
-  authorOf: (userBookId: number) => string | null;
+  /** 출처 표기 (캘린더 응답). 책이 있는 날에만 카드 하단에 보여 준다 */
+  attribution?: BookSearchAttribution;
 };
 
 /** 선택한 날 카드: 그날 펼친 책 목록, 기록이 없으면 안내 문구 */
-export function SelectedDayCard({ date, future = false, spines, authorOf }: SelectedDayCardProps) {
+export function SelectedDayCard({ date, future = false, spines, attribution }: SelectedDayCardProps) {
   return (
     <section className={styles.card} aria-live="polite">
       <div className={styles.head}>
@@ -31,17 +33,19 @@ export function SelectedDayCard({ date, future = false, spines, authorOf }: Sele
               <MiniSpine color={s.color} reread={s.cycleNo >= 2} />
               <div className={styles.body}>
                 <span className={styles.bookTitle}>{s.title ?? "도서 정보를 불러오지 못했습니다"}</span>
-                <span className={styles.sub}>
-                  {[authorOf(s.userBookId), s.pagesRead !== null ? `${s.pagesRead}쪽` : null]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
+                {s.pagesRead !== null && <span className={styles.sub}>{s.pagesRead}쪽</span>}
               </div>
+              {s.detailUrl && (
+                <a className={styles.link} href={s.detailUrl} target="_blank" rel="noopener noreferrer">
+                  예스24에서 보기
+                </a>
+              )}
               {s.cycleNo >= 2 && <span className={styles.badge}>{s.cycleNo}회독</span>}
             </li>
           ))}
         </ul>
       )}
+      {spines.length > 0 && attribution && <Attribution attribution={attribution} />}
     </section>
   );
 }
