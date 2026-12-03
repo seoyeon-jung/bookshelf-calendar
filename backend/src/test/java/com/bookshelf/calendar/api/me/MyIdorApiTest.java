@@ -73,7 +73,7 @@ class MyIdorApiTest {
 
 	/** 경로 변수도 본문 id도 없는 /api/me 엔드포인트 (세션 사용자 기준). 소유권 대상이 아니라 가드에서만 쓴다 */
 	private static final Set<String> NO_ID_ENDPOINTS = Set.of("GET /api/me", "GET /api/me/books",
-			"POST /api/me/books", "GET /api/me/calendar");
+			"POST /api/me/books", "POST /api/me/books/quick-done", "GET /api/me/calendar");
 
 	private static final List<String> TABLES = List.of("users", "book", "user_book", "reading_cycle", "reading_log");
 

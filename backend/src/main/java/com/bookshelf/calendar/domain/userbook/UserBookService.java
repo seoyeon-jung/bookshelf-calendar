@@ -7,6 +7,8 @@ import com.bookshelf.calendar.domain.book.BookRepository;
 import com.bookshelf.calendar.domain.book.info.BookInfo;
 import com.bookshelf.calendar.domain.book.info.BookInfoService;
 import com.bookshelf.calendar.domain.member.MemberRepository;
+import com.bookshelf.calendar.domain.reading.CurrentCycle;
+import com.bookshelf.calendar.domain.reading.FinishedOn;
 import com.bookshelf.calendar.domain.reading.ReadingCycle;
 import com.bookshelf.calendar.domain.reading.ReadingCycleRepository;
 import com.bookshelf.calendar.external.booksearch.BookSummary;
@@ -39,6 +41,9 @@ public class UserBookService {
 
 	/** 일반 도서 ISBN13 (978/979). 달력·굿즈 제외 */
 	private static final Pattern BOOK_ISBN13 = Pattern.compile("97[89]\\d{10}");
+
+	/** 빠른 등록에서 받는 가장 이른 완독 시점 (2000-01) */
+	static final LocalDate QUICK_DONE_MIN_DATE = LocalDate.of(2000, 1, 1);
 
 	private final BookRepository bookRepository;
 	private final UserBookRepository userBookRepository;
@@ -85,6 +90,69 @@ public class UserBookService {
 		Long bookId = existing.map(Book::getId).orElseGet(() -> findOrCreateBook(itemId, confirmIsbn13(itemId)));
 		UserBook userBook = createUserBook(memberId, bookId, status);
 		return new Added(userBook.getId(), bookId, itemId, userBook.getStatus());
+	}
+
+	/** 빠른 등록 결과 (상품 정보 없음). fromWish: 위시리스트에 있던 책을 전환했는지 */
+	public record QuickDone(Long userBookId, Long bookId, long itemId, UserBookStatus status, CurrentCycle currentCycle,
+			boolean fromWish) {
+	}
+
+	/**
+	 * 올해 읽은 책 빠른 등록 (기획서 4.8, #37): DONE + 회독 1(started_at 없음, 완독 시점 = finishedOn). 하루 기록은 만들지 않는다.
+	 * 서재에 없으면 새로 담고, WISH면 DONE으로 전환한다. READING·PAUSED·DONE이면 409 (상태 변경·재독은 기존 API로).
+	 * READING이 되지 않으므로 10권 제한과 관계없다.
+	 * <p>
+	 * book 단계(YES24 확인, insert-or-get)는 담기와 같은 경로로 트랜잭션 밖에서 한다.
+	 * @param memberId 로그인 사용자 (세션에서)
+	 * @throws BusinessException INVALID_REQUEST(완독 시점이 2000-01-01 이전이거나 오늘(KST) 이후. 이 검사는 YES24·DB보다 먼저),
+	 * ALREADY_IN_SHELF(WISH 아닌 상태로 이미 담음), BOOK_NOT_FOUND·BOOK_SEARCH_RATE_LIMITED·BOOK_SEARCH_UNAVAILABLE(담기와 같음)
+	 */
+	public QuickDone quickDone(Long memberId, long itemId, FinishedOn finishedOn) {
+		if (finishedOn.date().isBefore(QUICK_DONE_MIN_DATE) || finishedOn.date().isAfter(LocalDate.now(clock))) {
+			// MONTH는 date가 그 달 1일이라, "그 달 1일 > 오늘"이 곧 "미래 달"이다
+			throw new BusinessException(ErrorCode.INVALID_REQUEST);
+		}
+		Long bookId = bookRepository.findByYes24ItemId(itemId)
+			.map(Book::getId)
+			.orElseGet(() -> findOrCreateBook(itemId, confirmIsbn13(itemId)));
+		try {
+			return transactionTemplate.execute(tx -> quickDoneInTransaction(memberId, bookId, itemId, finishedOn));
+		}
+		catch (DataIntegrityViolationException e) {
+			// 트랜잭션은 이미 롤백됐다. 상대가 커밋한 같은 (user, book)이 있으면 409, 아니면(FK 위반 등) 그대로
+			if (userBookRepository.existsByUserIdAndBookId(memberId, bookId)) {
+				throw new BusinessException(ErrorCode.ALREADY_IN_SHELF);
+			}
+			throw e;
+		}
+	}
+
+	/**
+	 * 락: users 행을 이 트랜잭션의 첫 쿼리로 잠근 뒤(10권 확인은 하지 않고 락만) user_book을 잠근다 (users → user_book 순서 규칙).
+	 * 상태 변경·재독·삭제·기록하기도 users를 먼저 잠그므로 같은 사용자의 요청은 users에서 한 줄로 선다. 락 없이 측정하면
+	 * WISH 동시 빠른 등록은 회독 INSERT의 FK 공유락 순환으로 데드락(500), 삭제와 겹치면 지워진 user_book을 가리키는 회독 INSERT로
+	 * FK 위반(500), 먼저 커밋된 WISH 담기를 못 보고 INSERT하다 409가 났다 (#37 재현).
+	 * WISH 담기(락 없음)도 user_book INSERT의 FK 검사로 users에 공유락을 걸어, 이 쓰기 락과 순서가 정해진다.
+	 */
+	private QuickDone quickDoneInTransaction(Long memberId, Long bookId, long itemId, FinishedOn finishedOn) {
+		readingLimitGuard.lock(memberId);
+		Optional<UserBook> existing = userBookRepository.findByUserIdAndBookId(memberId, bookId);
+		UserBook userBook;
+		boolean fromWish = existing.isPresent();
+		if (fromWish) {
+			userBook = existing.get();
+			if (userBook.getStatus() != UserBookStatus.WISH) {
+				throw new BusinessException(ErrorCode.ALREADY_IN_SHELF);
+			}
+			userBook.completeFromWish();
+		}
+		else {
+			userBook = userBookRepository.saveAndFlush(UserBook.create(memberRepository.getReferenceById(memberId),
+					bookRepository.getReferenceById(bookId), UserBookStatus.DONE));
+		}
+		ReadingCycle cycle = readingCycleRepository.saveAndFlush(ReadingCycle.finished(userBook, 1, finishedOn));
+		return new QuickDone(userBook.getId(), bookId, itemId, userBook.getStatus(), CurrentCycle.from(cycle),
+				fromWish);
 	}
 
 	/** 처음 보는 itemId를 YES24(캐시 경유)로 확인하고 서버가 isbn13을 정한다. 클라이언트가 보낸 isbn13은 쓰지 않는다 */

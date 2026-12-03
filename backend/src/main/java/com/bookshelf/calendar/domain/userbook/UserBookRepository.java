@@ -39,6 +39,14 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<UserBook> findByIdAndUserId(Long id, Long userId);
 
+	/**
+	 * 로그인 사용자의 서재에 있는 그 책을 쓰기 잠금으로 읽는다 (빠른 등록, #37). users 행 락 다음에 부른다 (users → user_book).
+	 * 행이 없으면 InnoDB(REPEATABLE READ)가 uk_user_book_user_id_book_id의 그 자리에 gap 락을 건다. 같은 사용자의 쓰기는 이미
+	 * users 락에서 한 줄로 서 있어 이 gap 락끼리 순환하지 않는다.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	Optional<UserBook> findByUserIdAndBookId(Long userId, Long bookId);
+
 	/** 로그인 사용자의 서재 항목인지 (락 없음, 삭제 미리보기용). 없는 id와 남의 id를 구분하지 않는다 */
 	boolean existsByIdAndUserId(Long id, Long userId);
 

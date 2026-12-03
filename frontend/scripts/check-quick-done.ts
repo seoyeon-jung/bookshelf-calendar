@@ -1,0 +1,46 @@
+/**
+ * 빠른 등록 달 계산 확인 스크립트 (테스트 도구 없이 Node 내장 assert만 사용)
+ * 실행: cd frontend && node scripts/check-quick-done.ts
+ * 실패하면 assert 에러로 종료 코드 1이 된다.
+ */
+import assert from "node:assert/strict";
+import { monthLabel, selectableMonths } from "../src/shelf/quickDone.ts";
+import { todayKst } from "../src/shelf/date.ts";
+
+let passed = 0;
+function check(name: string, fn: () => void) {
+  fn();
+  passed++;
+  console.log(`ok - ${name}`);
+}
+
+check("12월이면 1월~12월 12개", () => {
+  const months = selectableMonths("2026-12-03");
+  assert.equal(months.length, 12);
+  assert.equal(months[0], "2026-01");
+  assert.equal(months[11], "2026-12");
+});
+
+check("1월이면 1월 하나", () => {
+  assert.deepEqual(selectableMonths("2026-01-15"), ["2026-01"]);
+});
+
+check("3월 말이면 1~3월, 미래 달 없음", () => {
+  assert.deepEqual(selectableMonths("2026-03-31"), ["2026-01", "2026-02", "2026-03"]);
+});
+
+check("해가 바뀌면 새해 1월부터", () => {
+  assert.deepEqual(selectableMonths("2027-02-01"), ["2027-01", "2027-02"]);
+});
+
+check("KST 기준: UTC 2026-12-31 15:00은 KST 2027-01-01이라 2027년 1월만", () => {
+  assert.deepEqual(selectableMonths(todayKst(new Date("2026-12-31T15:00:00Z"))), ["2027-01"]);
+  assert.equal(selectableMonths(todayKst(new Date("2026-12-31T14:59:59Z"))).length, 12);
+});
+
+check("달 이름", () => {
+  assert.equal(monthLabel("2026-03"), "3월");
+  assert.equal(monthLabel("2026-12"), "12월");
+});
+
+console.log(`\n${passed}개 통과`);

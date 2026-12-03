@@ -60,3 +60,27 @@ export function getMyBooks(
   const query = status ? `?${new URLSearchParams({ status })}` : "";
   return api<MyBookListResponse>(`/me/books${query}`, { signal });
 }
+
+/** 빠른 등록 요청. finishedMonth("yyyy-MM")와 finishedDate("yyyy-MM-dd") 중 정확히 하나만 보낸다 */
+export type QuickDoneRequest =
+  | { itemId: number; finishedMonth: string; finishedDate?: never }
+  | { itemId: number; finishedDate: string; finishedMonth?: never };
+
+/** 빠른 등록 응답. 도서 정보는 없다 */
+export type QuickDoneResponse = {
+  userBookId: number;
+  bookId: number;
+  itemId: number;
+  status: UserBookStatus;
+  currentCycle: MyBookCycle;
+  /** 위시리스트에 있던 책을 완독으로 옮겼으면 true */
+  fromWish: boolean;
+};
+
+/** POST /api/me/books/quick-done: 올해 읽은 책 빠른 등록 (완독 + 회독 1, 로그인 사용자 기준) */
+export function quickDone(body: QuickDoneRequest): Promise<QuickDoneResponse> {
+  return api<QuickDoneResponse>("/me/books/quick-done", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
