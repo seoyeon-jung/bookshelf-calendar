@@ -77,4 +77,16 @@ public class UserBook extends BaseTimeEntity {
 		this.status = UserBookStatus.READING;
 	}
 
+	/**
+	 * 빠른 등록 (#37): WISH → DONE. 완독 회독이 함께 생겨야 하므로 전이표에는 넣지 않고 이 메서드로만 허용한다
+	 * (PATCH로 WISH → DONE을 보내면 회독 없는 DONE이 생기므로 계속 409). 회독 생성은 서비스가 맡는다.
+	 * @throws BusinessException INVALID_STATUS_TRANSITION (WISH가 아님)
+	 */
+	public void completeFromWish() {
+		if (status != UserBookStatus.WISH) {
+			throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
+		}
+		this.status = UserBookStatus.DONE;
+	}
+
 }

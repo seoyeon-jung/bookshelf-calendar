@@ -47,6 +47,18 @@ public class MyBookController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(AddBookResponse.from(added));
 	}
 
+	/**
+	 * 올해 읽은 책 빠른 등록 (기획서 4.8, #37). 새로 담거나 WISH를 전환하면 모두 201 (둘 다 완독 회독이 새로 생긴다).
+	 * 경로에 id가 없고 사용자는 세션으로만 정한다.
+	 */
+	@PostMapping("/api/me/books/quick-done")
+	public ResponseEntity<QuickDoneResponse> quickDone(@AuthenticationPrincipal LoginMember loginMember,
+			@Valid @RequestBody QuickDoneRequest request) {
+		UserBookService.QuickDone done = userBookService.quickDone(loginMember.memberId(), request.itemId(),
+				request.finishedOn());
+		return ResponseEntity.status(HttpStatus.CREATED).body(QuickDoneResponse.from(done));
+	}
+
 	/** 상태 변경 (기획서 4.2). 없는 id와 남의 id는 모두 404 */
 	@PatchMapping("/api/me/books/{userBookId}")
 	public ChangeStatusResponse changeStatus(@AuthenticationPrincipal LoginMember loginMember,

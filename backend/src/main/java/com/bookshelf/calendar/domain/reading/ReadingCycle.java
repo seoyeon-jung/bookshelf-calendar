@@ -79,6 +79,16 @@ public class ReadingCycle {
 		return cycle;
 	}
 
+	/**
+	 * 이미 끝난 회독 (빠른 등록, #37). 언제 시작했는지 모르므로 started_at은 비워 둔다.
+	 */
+	public static ReadingCycle finished(UserBook userBook, int cycleNo, FinishedOn finishedOn) {
+		ReadingCycle cycle = create(userBook, cycleNo);
+		cycle.finishedAt = finishedOn.date();
+		cycle.finishedPrecision = finishedOn.precision();
+		return cycle;
+	}
+
 	/** 그날 완독 (READING → DONE). 날짜까지 아는 완독이라 DAY */
 	public void finish(LocalDate finishedAt) {
 		this.finishedAt = finishedAt;
