@@ -6,6 +6,6 @@ import { api } from "./client";
 export function useCalendarMonth(month: string) {
   return useQuery({
     queryKey: ["me", "calendar", month],
-    queryFn: () => api<CalendarMonth>(`/api/me/calendar?month=${encodeURIComponent(month)}`),
+    queryFn: () => api<CalendarMonth>(`/me/calendar?month=${encodeURIComponent(month)}`),
   });
 }
