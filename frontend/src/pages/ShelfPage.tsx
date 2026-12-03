@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
@@ -8,6 +8,7 @@ import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf } from "../components/shelf/WeekShelf";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
+import { parseReadDateParam } from "../shelf/logForm";
 import styles from "./ShelfPage.module.css";
 
 /** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
@@ -25,9 +26,14 @@ export function ShelfPage() {
   // 오늘은 화면을 연 시점 기준 (KST)
   const [today] = useState(todayKst);
   const currentMonth = monthOf(today);
-  const [month, setMonth] = useState(currentMonth);
+  // 하루 기록 화면에서 꽂고 돌아오면 ?date=기록한날로 온다. 그 날의 달을 열고 그 날을 선택한다 (첫 화면 상태로만 읽는다)
+  const [searchParams] = useSearchParams();
+  const [initialDate] = useState(() => parseReadDateParam(searchParams.get("date"), today));
+  const [month, setMonth] = useState(initialDate ? monthOf(initialDate) : currentMonth);
   // 사용자가 고른 날. 다른 달로 가면 무시하고 그 달의 기본값을 쓴다 (effect로 초기화하지 않기 위해)
-  const [picked, setPicked] = useState<{ month: string; date: string } | null>(null);
+  const [picked, setPicked] = useState<{ month: string; date: string } | null>(
+    initialDate ? { month: monthOf(initialDate), date: initialDate } : null,
+  );
 
   const { data, isPending, isError, error } = useCalendarMonth(month);
   // 실패하면 카드를 숨긴다 (비로그인·오류 안내는 위 요약 줄에서 한 번만)
@@ -142,7 +148,8 @@ export function ShelfPage() {
 
       <SelectedDayCard date={selected} future={selected > today} spines={spinesByDate.get(selected) ?? []} attribution={data?.attribution} />
 
-      <Link to="/add" className={styles.fab} aria-label="오늘 읽은 책 꽂기">
+      {/* 선택한 날이 오늘보다 앞이면 그 날로 기록을 시작한다. 오늘·미래면 기본값(오늘) */}
+      <Link to={selected < today ? `/add?date=${selected}` : "/add"} className={styles.fab} aria-label="오늘 읽은 책 꽂기">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
           <path d="M12 5v14M5 12h14" />
         </svg>
