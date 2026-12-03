@@ -67,7 +67,7 @@ export function WeekShelf({ cells, spinesByDate, today, selected, onSelect }: We
       <div className={styles.lanes} style={{ height: 6 + laneCount * 6 }}>
         {ribbons.map((r) => (
           <span
-            key={`${r.userBookId}-${r.startCol}`}
+            key={`${r.userBookId}-${r.cycleNo}-${r.startCol}`}
             className={styles.ribbon}
             style={{
               top: 4 + r.lane * 6,

@@ -1,14 +1,17 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
+import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
+import { useMyBooks } from "../api/useMyBooks";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf } from "../components/shelf/WeekShelf";
-import { mockAuthorOf } from "../mocks/calendar";
-import { MOCK_READING_NOW, READING_LIMIT } from "../mocks/readingNow";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import styles from "./ShelfPage.module.css";
+
+/** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
+const READING_LIMIT = 10;
 
 /** 처음 선택된 날: 이번 달이면 오늘, 지난 달이면 마지막 기록일, 기록이 없으면 1일 */
 function defaultSelected(month: string, today: string, data: CalendarMonth | undefined): string {
@@ -17,7 +20,7 @@ function defaultSelected(month: string, today: string, data: CalendarMonth | und
   return last ? last.date : `${month}-01`;
 }
 
-/** 월별 책장 (시안 A안: 주간 선반). 지금은 mock 데이터 */
+/** 월별 책장 (시안 A안: 주간 선반). 기록은 캘린더 API, 지금 펼쳐둔 책은 서재 API(READING) */
 export function ShelfPage() {
   // 오늘은 화면을 연 시점 기준 (KST)
   const [today] = useState(todayKst);
@@ -26,7 +29,9 @@ export function ShelfPage() {
   // 사용자가 고른 날. 다른 달로 가면 무시하고 그 달의 기본값을 쓴다 (effect로 초기화하지 않기 위해)
   const [picked, setPicked] = useState<{ month: string; date: string } | null>(null);
 
-  const { data } = useCalendarMonth(month);
+  const { data, isPending, isError, error } = useCalendarMonth(month);
+  // 실패하면 카드를 숨긴다 (비로그인·오류 안내는 위 요약 줄에서 한 번만)
+  const readingNow = useMyBooks("READING");
 
   const spinesByDate = useMemo(
     () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
@@ -84,7 +89,17 @@ export function ShelfPage() {
       </section>
 
       <p className={styles.summary}>
-        {isFutureMonth ? (
+        {isError ? (
+          isUnauthorized(error) ? (
+            <>
+              로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
+            </>
+          ) : (
+            errorMessage(error)
+          )
+        ) : isPending ? (
+          "책장을 불러오는 중입니다."
+        ) : isFutureMonth ? (
           "아직 오지 않은 달입니다."
         ) : recordDays === 0 ? (
           `${isCurrentMonth ? "이번 달에는 아직" : `${Number(month.slice(5))}월에는`} 기록이 없습니다.`
@@ -95,8 +110,7 @@ export function ShelfPage() {
         )}
       </p>
 
-      {/* API 연결 때 useMyBooks("READING")으로 바꾼다 */}
-      <ReadingNowCard items={MOCK_READING_NOW} limit={READING_LIMIT} />
+      {readingNow.data && <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} />}
 
       <div className={styles.weekdays} aria-hidden="true">
         {DAY_NAMES.map((name, i) => (
@@ -126,7 +140,7 @@ export function ShelfPage() {
 
       <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
 
-      <SelectedDayCard date={selected} future={selected > today} spines={spinesByDate.get(selected) ?? []} authorOf={mockAuthorOf} />
+      <SelectedDayCard date={selected} future={selected > today} spines={spinesByDate.get(selected) ?? []} attribution={data?.attribution} />
 
       <Link to="/add" className={styles.fab} aria-label="오늘 읽은 책 꽂기">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
