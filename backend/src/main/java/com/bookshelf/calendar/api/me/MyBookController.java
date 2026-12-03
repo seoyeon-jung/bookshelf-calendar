@@ -2,6 +2,7 @@ package com.bookshelf.calendar.api.me;
 
 import com.bookshelf.calendar.auth.LoginMember;
 import com.bookshelf.calendar.domain.userbook.ShelfQueryService;
+import com.bookshelf.calendar.domain.userbook.UserBookDeleteService;
 import com.bookshelf.calendar.domain.userbook.UserBookService;
 import com.bookshelf.calendar.domain.userbook.UserBookStatus;
 import com.bookshelf.calendar.domain.userbook.UserBookStatusService;
@@ -10,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,6 +30,7 @@ public class MyBookController {
 	private final UserBookService userBookService;
 	private final ShelfQueryService shelfQueryService;
 	private final UserBookStatusService userBookStatusService;
+	private final UserBookDeleteService userBookDeleteService;
 
 	/** 내 서재 목록. status를 생략하면 전체, 최근 담은 순 최대 100권 */
 	@GetMapping("/api/me/books")
@@ -60,6 +63,21 @@ public class MyBookController {
 	public ChangeStatusResponse reread(@AuthenticationPrincipal LoginMember loginMember,
 			@PathVariable Long userBookId) {
 		return ChangeStatusResponse.from(userBookStatusService.reread(loginMember.memberId(), userBookId));
+	}
+
+	/** 삭제 미리보기 (기획서 4.2, #28): 함께 지워질 기록·회독 수. 없는 id와 남의 id는 모두 404 */
+	@GetMapping("/api/me/books/{userBookId}/delete-preview")
+	public DeletePreviewResponse deletePreview(@AuthenticationPrincipal LoginMember loginMember,
+			@PathVariable Long userBookId) {
+		return DeletePreviewResponse.from(userBookDeleteService.preview(loginMember.memberId(), userBookId));
+	}
+
+	/** 서재에서 삭제 (하드 삭제, #28). 회독·하루 기록도 함께 지우고 book 행은 남긴다. 없는 id·남의 id·이미 지운 id는 404 */
+	@DeleteMapping("/api/me/books/{userBookId}")
+	public ResponseEntity<Void> delete(@AuthenticationPrincipal LoginMember loginMember,
+			@PathVariable Long userBookId) {
+		userBookDeleteService.delete(loginMember.memberId(), userBookId);
+		return ResponseEntity.noContent().build();
 	}
 
 }

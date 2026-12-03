@@ -48,4 +48,16 @@ public interface ReadingCycleRepository extends JpaRepository<ReadingCycle, Long
 			""")
 	List<CurrentCycle> findCurrentCycles(@Param("userBookIds") Collection<Long> userBookIds);
 
+	/** 서재 항목의 회독 id 목록 (#28 삭제). 일반 읽기라 락을 걸지 않는다 */
+	@Query("select rc.id from ReadingCycle rc where rc.userBook.id = :userBookId")
+	List<Long> findIdsByUserBookId(@Param("userBookId") Long userBookId);
+
+	/** 서재 항목의 회독 수 (#28 삭제 미리보기) */
+	long countByUserBookId(Long userBookId);
+
+	/** 서재 항목의 회독을 벌크 DELETE 한 문장으로 지운다 (#28). 기록을 먼저 지운 뒤 부른다 (FK RESTRICT) */
+	@Modifying(flushAutomatically = true)
+	@Query("delete from ReadingCycle rc where rc.userBook.id = :userBookId")
+	int bulkDeleteByUserBookId(@Param("userBookId") Long userBookId);
+
 }

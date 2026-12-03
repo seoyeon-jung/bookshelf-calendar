@@ -32,6 +32,11 @@ import org.springframework.transaction.support.TransactionTemplate;
  * </ul>
  * 수정(PATCH)·삭제(DELETE)는 기록 행만 다루고 상태를 보지 않는다 (끝난 회독의 기록도 고칠 수 있다). 서재 항목 락을 잡지 않으므로
  * current_page는 원자적 UPDATE로 "더 클 때만" 올린다. 줄이거나 지워도 current_page는 내리지 않는다.
+ * <p>
+ * 수정(PATCH)도 트랜잭션의 첫 쿼리로 users 행을 잠근다 (#28). 서재 삭제가 users → user_book을 잠그고 기록을 지우는데, 락 없는 수정은
+ * 일반 읽기로 기록을 본 뒤 삭제가 커밋하면 UPDATE가 0행이 되어 Hibernate가 StaleStateException(500)을 던졌다. users를 먼저
+ * 잠그면 삭제와 한 줄로 서고, 락 뒤의 첫 일반 읽기라 삭제가 커밋한 결과를 보고 404가 된다. 기록 삭제(DELETE)는 한 문장이라
+ * 0행이면 그대로 404여서 락이 필요 없다.
  */
 @Slf4j
 @Service
@@ -103,10 +108,7 @@ public class ReadingLogService {
 	}
 
 	private Saved createLocked(Long memberId, Long userBookId, LocalDate readDate, Content content, Long[] cycleId) {
-		memberRepository.findByIdForUpdate(memberId).orElseThrow(() -> {
-			log.error("잠글 사용자 행이 없음 memberId={}", memberId);
-			return new IllegalStateException("사용자 행이 없습니다.");
-		});
+		lockMember(memberId);
 		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		UserBookStatus status = userBook.getStatus();
@@ -132,6 +134,14 @@ public class ReadingLogService {
 		ReadingLog saved = readingLogRepository.saveAndFlush(
 				ReadingLog.create(cycle, readDate, content.startPage(), content.endPage(), content.memo()));
 		return Saved.from(saved);
+	}
+
+	/** users 행을 쓰기 잠금한다 (트랜잭션의 첫 쿼리로 부른다) */
+	private void lockMember(Long memberId) {
+		memberRepository.findByIdForUpdate(memberId).orElseThrow(() -> {
+			log.error("잠글 사용자 행이 없음 memberId={}", memberId);
+			return new IllegalStateException("사용자 행이 없습니다.");
+		});
 	}
 
 	/**
@@ -164,6 +174,8 @@ public class ReadingLogService {
 	@Transactional
 	public Saved update(Long memberId, Long logId, Content content) {
 		Content normalized = content.normalized();
+		// users 행 락 (첫 쿼리, #28). 서재 삭제와 한 줄로 서고, 아래 기록 조회의 스냅샷이 락 뒤에 만들어진다
+		lockMember(memberId);
 		ReadingLog readingLog = readingLogRepository.findWithCycleByIdAndUserId(logId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		readingLog.update(normalized.startPage(), normalized.endPage(), normalized.memo());
