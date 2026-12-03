@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -37,5 +38,17 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<UserBook> findByIdAndUserId(Long id, Long userId);
+
+	/** 로그인 사용자의 서재 항목인지 (락 없음, 삭제 미리보기용). 없는 id와 남의 id를 구분하지 않는다 */
+	boolean existsByIdAndUserId(Long id, Long userId);
+
+	/**
+	 * 서재 항목 하나를 벌크 DELETE로 지운다 (#28). 회독·기록을 먼저 지운 뒤 부른다 (FK RESTRICT).
+	 * 파생 메서드 deleteBy...는 엔티티를 읽어 한 건씩 remove하므로 쓰지 않는다.
+	 * clearAutomatically: 앞에서 락으로 읽어 둔 UserBook 엔티티가 영속성 컨텍스트에 남지 않게 비운다
+	 */
+	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	@Query("delete from UserBook ub where ub.id = :id")
+	int bulkDeleteById(@Param("id") Long id);
 
 }
