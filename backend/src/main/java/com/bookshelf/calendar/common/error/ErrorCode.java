@@ -27,6 +27,14 @@ public enum ErrorCode {
 	INVALID_STATUS_TRANSITION(HttpStatus.CONFLICT, "INVALID_STATUS_TRANSITION", "지금 상태에서는 바꿀 수 없는 상태입니다."),
 	/** 동시에 읽는 책(READING)이 이미 10권 (기획서 4.3). 담기·상태 변경 두 경로 모두 */
 	READING_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "READING_LIMIT_EXCEEDED", "지금 10권을 읽고 있어요. 한 권을 잠시 멈춤으로 바꿔주세요"),
+	/** 하루 기록은 READING·PAUSED 책에만 (기획서 4.4). WISH·DONE은 거절 */
+	INVALID_LOG_STATUS(HttpStatus.CONFLICT, "INVALID_LOG_STATUS", "읽는 중이거나 잠시 멈춘 책에만 기록할 수 있어요."),
+	/** 같은 회독·같은 날 기록이 이미 있음 (UNIQUE(cycle_id, read_date)). 합치지 않고 PATCH로 고친다 */
+	LOG_ALREADY_EXISTS(HttpStatus.CONFLICT, "LOG_ALREADY_EXISTS", "이 날짜에는 이미 기록이 있어요. 기존 기록을 수정해 주세요."),
+	/** 기록 날짜가 오늘(KST) 이후 */
+	FUTURE_READ_DATE(HttpStatus.BAD_REQUEST, "FUTURE_READ_DATE", "오늘 이후 날짜에는 기록할 수 없어요."),
+	/** 회독 2 이상에서 기록 날짜가 이전 회독 완독일보다 앞섬 (회독 기간이 겹치지 않게) */
+	READ_DATE_BEFORE_PREVIOUS_CYCLE(HttpStatus.BAD_REQUEST, "READ_DATE_BEFORE_PREVIOUS_CYCLE", "이전 회독을 마친 날보다 앞선 날짜에는 기록할 수 없어요."),
 	/** 외부 도서 API 호출 한도 초과. 사용자 잘못이 아니라 서버 쪽 예산 소진이라 429가 아니라 503 */
 	BOOK_SEARCH_RATE_LIMITED(HttpStatus.SERVICE_UNAVAILABLE, "BOOK_SEARCH_RATE_LIMITED", "도서 검색이 잠시 많습니다. 잠시 후 다시 시도해 주세요."),
 	/** 외부 도서 API 장애 (타임아웃·연결 실패·5xx) */

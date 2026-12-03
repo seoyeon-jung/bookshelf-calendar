@@ -56,4 +56,19 @@ public class ReadingLog {
 		return log;
 	}
 
+	/** 쪽수·메모를 함께 기록. 값 검증(1 이상, start ≤ end, 메모 길이)은 요청 단계에서 끝났다고 본다 */
+	public static ReadingLog create(ReadingCycle cycle, LocalDate readDate, Integer startPage, Integer endPage,
+			String memo) {
+		ReadingLog log = create(cycle, readDate);
+		log.update(startPage, endPage, memo);
+		return log;
+	}
+
+	/** 쪽수·메모 전체 교체 (null이면 지움). 날짜와 회독은 바꾸지 않는다 */
+	public void update(Integer startPage, Integer endPage, String memo) {
+		this.startPage = startPage;
+		this.endPage = endPage;
+		this.memo = memo;
+	}
+
 }
