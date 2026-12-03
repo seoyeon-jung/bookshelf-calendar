@@ -25,9 +25,14 @@ import org.springframework.transaction.annotation.Transactional;
  * 각자 써서 상태와 회독이 어긋난다 (예: DONE과 PAUSED가 둘 다 성공해 PAUSED인데 완독일이 있음).
  * uk(user_book_id, cycle_no)는 회독 중복만 막고, 이런 덮어쓰기는 막지 못한다.
  * <p>
- * 락 순서 규칙: 한 트랜잭션에서 여러 행을 잠글 때는 항상 users → user_book 순서로 잠근다. READING으로 바꿀 때는
- * 10권 제한(#18)을 위해 users 행을 이 트랜잭션의 첫 쿼리로 잠근 뒤 user_book을 잠근다. 다른 상태로 바꿀 때는 users를
- * 잠그지 않는다 (그 트랜잭션은 이후에도 users 쓰기 락을 원하지 않아 순환 대기가 생기지 않는다).
+ * 락 순서 규칙: 한 트랜잭션에서 여러 행을 잠글 때는 항상 users → user_book 순서로 잠근다. 어떤 상태로 바꾸든 users 행을
+ * 이 트랜잭션의 첫 쿼리로 잠근 뒤 user_book을 잠근다. 10권 제한(#18) 확인은 READING으로 바꿀 때만 한다.
+ * <p>
+ * DONE·PAUSED로 바꿀 때도 users를 먼저 잠그는 이유 (#27에서 발견): 완독은 회독의 finished_at을 쓰는데, 이 컬럼이
+ * FK(user_id)로 시작하는 인덱스 idx_reading_cycle_user_id_finished_at에 들어 있어 InnoDB가 FK 검사로 users 행에
+ * 공유락을 건다. 예전처럼 user_book만 잠그면 "user_book 쓰기 락 → users 공유락"이 되어, users를 먼저 잠그고 같은
+ * user_book을 기다리는 READING 요청·재독·하루 기록과 서로를 기다려 데드락(500)이 났다. 쓰기 락을 원하지 않아도 공유락만으로
+ * 순환 대기가 생긴다. 모든 경로를 users → user_book으로 맞추면 같은 사용자의 요청은 users에서 한 줄로 서서 순환이 없다.
  * users 락은 세션의 memberId로만 잡으므로 남의 userBookId를 보내도 자기 행만 잠기고, 응답은 똑같이 404다.
  */
 @Slf4j
@@ -52,12 +57,12 @@ public class UserBookStatusService {
 	 */
 	@Transactional
 	public Changed changeStatus(Long memberId, Long userBookId, UserBookStatus target) {
-		ReadingLimitGuard.LockedMember locked = (target == UserBookStatus.READING) ? readingLimitGuard.lock(memberId)
-				: null;
+		// 어떤 상태로 바꾸든 users를 첫 쿼리로 잠근다 (클래스 주석의 락 순서 규칙)
+		ReadingLimitGuard.LockedMember locked = readingLimitGuard.lock(memberId);
 		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		UserBookStatus from = userBook.getStatus();
-		if (locked != null && from.canTransitionTo(target)) {
+		if (target == UserBookStatus.READING && from.canTransitionTo(target)) {
 			// changeStatus보다 먼저 센다 (바꾼 뒤 세면 자동 flush로 자기 자신이 포함된다)
 			locked.checkReadingLimit();
 		}

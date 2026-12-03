@@ -174,4 +174,36 @@ class UserBookStatusConcurrencyTest {
 		}
 	}
 
+	/**
+	 * 회귀 (#27에서 발견): 완독(DONE)이 회독의 finished_at을 쓰면, 그 컬럼이 FK(user_id)로 시작하는 인덱스
+	 * idx_reading_cycle_user_id_finished_at에 들어 있어 InnoDB가 users 행에 공유락을 건다. DONE이 users를 잠그지 않고
+	 * user_book만 잠그면, users를 먼저 잠근 READING 요청과 서로를 기다려 데드락(500)이 났다 (수정 전 측정: 100라운드 중 100번).
+	 */
+	@Test
+	void READING에서_DONE과_READING이_동시에_오면_데드락_없이_하나만_성공한다() throws Exception {
+		for (int round = 0; round < ROUNDS; round++) {
+			Long memberId = memberRepository.save(Member.create("독자", "KAKAO", "conc-done-reading-" + round)).getId();
+			long id = userBook(memberId, 918200000L + round, "READING");
+			cycle(id, memberId);
+
+			List<Object> results = runConcurrently(memberId, id, List.of(UserBookStatus.DONE, UserBookStatus.READING));
+			System.out.printf("[status] scenario=done+reading round=%d results=%s%n", round, results.stream()
+				.map(r -> (r instanceof UserBookStatusService.Changed) ? "OK"
+						: (r instanceof BusinessException be) ? be.getErrorCode().getCode() : r.getClass().getSimpleName())
+				.toList());
+
+			assertThat(results).as("round %d: 데드락 등 예상하지 못한 예외(500)가 없어야 한다", round)
+				.allMatch(r -> r instanceof UserBookStatusService.Changed || isInvalidTransition(r));
+			// READING → READING은 허용 전이가 아니고, DONE → READING은 재독으로만 가능하므로 READING 요청은 항상 409
+			assertThat(results.get(0)).as("round %d: DONE 성공", round).isInstanceOf(UserBookStatusService.Changed.class);
+			assertThat(isInvalidTransition(results.get(1))).as("round %d: READING은 409", round).isTrue();
+			assertThat(jdbcTemplate.queryForObject("SELECT status FROM user_book WHERE id = ?", String.class, id))
+				.as("round %d", round)
+				.isEqualTo("DONE");
+			assertThat(count("SELECT COUNT(*) FROM reading_cycle WHERE user_book_id = ? AND finished_at IS NOT NULL", id))
+				.as("round %d", round)
+				.isEqualTo(1);
+		}
+	}
+
 }

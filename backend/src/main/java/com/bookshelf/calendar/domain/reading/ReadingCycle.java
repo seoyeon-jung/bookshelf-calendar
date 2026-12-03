@@ -17,12 +17,17 @@ import java.time.LocalDate;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * 회독. user는 연간 책장 조회용 비정규화 컬럼으로, 요청 값이 아니라 user_book의 소유자로 채운다.
+ * <p>
+ * {@code @DynamicUpdate}: 바뀐 컬럼만 UPDATE한다. 기본(모든 컬럼 UPDATE)이면 완독(finish)이 트랜잭션 앞에서 읽은 옛
+ * current_page를 그대로 다시 써서, 그 사이 기록 수정(PATCH)이 원자적 UPDATE로 올린 쪽수를 덮어쓴다 (#27에서 재현).
  */
 @Getter
 @Entity
+@DynamicUpdate
 @Table(name = "reading_cycle")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ReadingCycle {
