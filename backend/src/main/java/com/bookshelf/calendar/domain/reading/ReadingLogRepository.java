@@ -2,6 +2,7 @@ package com.bookshelf.calendar.domain.reading;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -26,6 +27,24 @@ public interface ReadingLogRepository extends JpaRepository<ReadingLog, Long> {
 	@Modifying
 	@Query("delete from ReadingLog l where l.id = :id and l.user.id = :userId")
 	int deleteByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);
+
+	/**
+	 * 월별 캘린더 (#29): 기간 안의 로그인 사용자 기록을 회독·서재 항목·책 식별자와 함께 DTO로 한 번에 읽는다.
+	 * idx_reading_log_user_id_read_date (user_id, read_date) 범위 조건이라 책 수와 관계없이 SQL은 하나다.
+	 * ub.user.id 조건은 비정규화 컬럼(reading_log.user_id)이 어긋나도 남의 서재 항목이 섞이지 않게 하는 방어선이다.
+	 * 정렬: 날짜, 서재 항목, 회독 순 (같은 날 책등 순서가 날마다 같게)
+	 */
+	@Query("""
+			select new com.bookshelf.calendar.domain.reading.CalendarLogRow(
+			    l.readDate, l.startPage, l.endPage, c.cycleNo, ub.id, b.id, b.source, b.yes24ItemId,
+			    b.customTitle, b.customPageCount)
+			from ReadingLog l join l.cycle c join c.userBook ub join ub.book b
+			where l.user.id = :userId and ub.user.id = :userId
+			  and l.readDate between :from and :to
+			order by l.readDate, ub.id, c.cycleNo
+			""")
+	List<CalendarLogRow> findCalendarRows(@Param("userId") Long userId, @Param("from") LocalDate from,
+			@Param("to") LocalDate to);
 
 	/** 서재 항목의 모든 회독에 붙은 기록 수 (#28 삭제 미리보기) */
 	@Query("select count(l) from ReadingLog l where l.cycle.userBook.id = :userBookId")
