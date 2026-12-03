@@ -80,8 +80,9 @@ check("색: 토큰 키만 CSS 변수로, 모르는 값은 spine-1", () => {
 });
 
 // ---- 색 실 ----
-const sp = (id: number, from: boolean, to: boolean) => ({
+const sp = (id: number, from: boolean, to: boolean, cycleNo = 1) => ({
   userBookId: id,
+  cycleNo,
   color: `spine-${id}`,
   continuesFromPrevDay: from,
   continuesToNextDay: to,
@@ -130,6 +131,20 @@ check("색 실: 이웃 달 칸에서 끊김", () => {
     empty(), empty(), empty(), empty(),
   ]);
   assert.equal(r.ribbons.length, 0);
+});
+
+check("색 실: 재독한 날 회독 1·2가 같은 칸에 있어도 회독별로 따로 이음 (칸 안 순서와 무관)", () => {
+  const r = weekRibbons([
+    cell(sp(1, false, true, 1)),
+    // 회독 1을 끝낸 날 바로 회독 2 시작. 회독 2를 먼저 넣어 책 id만 보면 회독 1 실이 셋째 칸까지 늘어나는 경우
+    cell(sp(1, false, true, 2), sp(1, true, false, 1)),
+    cell(sp(1, true, false, 2)),
+    empty(), empty(), empty(), empty(),
+  ]);
+  assert.deepEqual(
+    r.ribbons.map((x) => [x.cycleNo, x.startCol, x.span, x.lane]),
+    [[1, 0, 2, 0], [2, 1, 2, 1]],
+  );
 });
 
 // ---- mock ----
