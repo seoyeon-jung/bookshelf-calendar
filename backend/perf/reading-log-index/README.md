@@ -12,13 +12,18 @@
 ```bash
 ./perf-db.sh up        # 컨테이너 시작 (buffer pool 128M 고정)
 ./perf-db.sh schema    # V1__init.sql
-./perf-db.sh seed      # 더미 데이터 약 300만 행 (수 분)
+./perf-db.sh seed      # 더미 데이터 약 317만 행 (로컬 약 1분)
 
-./measure.sh C         # 인덱스를 바꾸고 EXPLAIN / EXPLAIN ANALYZE / Handler_read / warm 10회 중앙값·p90
-./measure.sh B
-./measure.sh A
-./measure.sh D
-./measure.sh C cold    # (참고) 현재 인덱스 그대로, 사용자마다 재시작 직후 1회. warm 측정 바로 뒤에 같은 안으로 실행
+# 측정 순서: 안마다 warm 다음에 같은 안으로 cold (cold는 인덱스를 바꾸지 않는다)
+./measure.sh C && ./measure.sh C cold
+./measure.sh B && ./measure.sh B cold
+./measure.sh A && ./measure.sh A cold
+./measure.sh D && ./measure.sh D cold
+#   warm : 인덱스를 바꾸고 EXPLAIN / EXPLAIN ANALYZE / Handler_read / 워밍업 2회 뒤 10회 중앙값·p90
+#   cold : (참고) 사용자마다 컨테이너 재시작 직후 1회
+
+# (보조) 조인 없이 reading_log만 user_id + 날짜로 읽는 쿼리
+./measure.sh A single; ./measure.sh B single; ./measure.sh D single; ./measure.sh C single
 
 ./perf-db.sh down      # 컨테이너와 익명 볼륨 삭제 (이미지는 남김)
 ```
