@@ -49,3 +49,27 @@ export function quickDoneErrorMessage(error: unknown): string {
       return errorMessage(error);
   }
 }
+
+/**
+ * 하루 기록(오늘 읽은 책 꽂기) 실패 문구. 서버 문구(해요체)를 쓰지 않고 code별로 합니다체 문구를 정한다.
+ * 이 화면에서 뜻이 다른 코드만 여기서 정하고 나머지는 quickDoneErrorMessage(네트워크·CSRF)와 errorMessage로 넘긴다.
+ */
+export function logErrorMessage(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : undefined;
+  switch (code) {
+    case "LOG_ALREADY_EXISTS":
+      return "이 날에 이미 기록한 책입니다. 책장의 그 날에서 고쳐 주세요.";
+    case "FUTURE_READ_DATE":
+      return "오늘 이후 날짜에는 기록할 수 없습니다.";
+    case "READ_DATE_BEFORE_PREVIOUS_CYCLE":
+      return "이전 회독을 마친 날보다 앞선 날짜입니다. 날짜를 확인해 주세요.";
+    case "INVALID_LOG_STATUS":
+      return "읽는 중이거나 잠시 멈춘 책에만 기록할 수 있습니다.";
+    case "NOT_FOUND":
+      return "서재에서 찾을 수 없는 책입니다. 새로고침해 주세요.";
+    case "INVALID_REQUEST":
+      return "쪽수와 메모를 확인해 주세요.";
+    default:
+      return quickDoneErrorMessage(error);
+  }
+}

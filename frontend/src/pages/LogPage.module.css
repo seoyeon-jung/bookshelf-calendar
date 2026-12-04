@@ -1,0 +1,249 @@
+.page {
+  flex: 1;
+  padding: 16px 16px 24px;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0 0 4px;
+  font-family: var(--font-title);
+  font-size: 22px;
+}
+
+.lead {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--color-ink-sub);
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.subheading {
+  margin: 8px 0 0;
+  font-family: var(--font-title);
+  font-size: 17px;
+}
+
+/* 날짜 입력 + 오늘·어제. 390px에서 한 줄에 들어간다 */
+.dateRow {
+  display: flex;
+  gap: 8px;
+}
+
+.dateInput,
+.input,
+.textarea {
+  min-width: 0;
+  font: inherit;
+  font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.dateInput {
+  flex: 1;
+  min-height: var(--tap-min);
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+}
+
+.chip {
+  flex: none;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  font-weight: 700;
+}
+
+.meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.message {
+  margin: 16px 0;
+  text-align: center;
+  color: var(--color-ink-sub);
+}
+
+.message p {
+  margin: 0 0 12px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.badge {
+  align-self: flex-start;
+  margin: 4px 0 0;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--color-badge-ink);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-pill);
+}
+
+.pick,
+.more {
+  align-self: flex-start;
+  min-height: var(--tap-min);
+  margin-top: 4px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-ink);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.pick {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.pick[aria-pressed="true"] {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  font-weight: 700;
+}
+
+.more {
+  background: transparent;
+  border: 1px dashed var(--color-border);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.pages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 12px;
+  border-radius: var(--radius-card);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 10px 12px;
+  resize: vertical;
+  border-radius: var(--radius-card);
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.notice {
+  min-height: 20px;
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--color-badge-ink);
+}
+
+.error {
+  margin: 4px 0 0;
+  color: var(--color-sunday);
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.button,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 15px;
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.button {
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.primary {
+  flex: 1;
+  color: var(--color-bg);
+  background: var(--color-ink);
+  border: 1px solid var(--color-ink);
+}
+
+.primary:disabled {
+  color: var(--color-ink-muted);
+  background: var(--color-shelf-inner);
+  border-color: var(--color-border);
+  cursor: default;
+}
+
+.dateInput:focus-visible,
+.chip:focus-visible,
+.pick:focus-visible,
+.more:focus-visible,
+.input:focus-visible,
+.textarea:focus-visible,
+.button:focus-visible,
+.primary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

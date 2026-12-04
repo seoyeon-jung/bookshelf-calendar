@@ -1,0 +1,110 @@
+/**
+ * 하루 기록(오늘 읽은 책 꽂기) 입력 계산. 날짜는 "yyyy-MM-dd", 오늘은 todayKst()로 받는다.
+ * 검증 기준은 서버 CreateLogRequest와 같다: 쪽수는 선택·1 이상 정수, 둘 다 있으면 시작 ≤ 끝, 메모 1000자(UTF-16) 이하.
+ * (Node 확인 스크립트에서도 import하므로 다른 파일을 import하지 않는다)
+ */
+
+/** 서버 LogContentRules.MEMO_MAX와 같은 값. JS string.length도 Java처럼 UTF-16 단위로 센다 */
+export const MEMO_MAX = 1000;
+
+/** Java Integer 최댓값. 넘으면 서버가 INVALID_REQUEST로 거절하므로 미리 막는다 */
+const INT_MAX = 2147483647;
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** 형식이 맞고 달력에 실제로 있는 날짜인지 (2026-02-30은 false) */
+function isRealDate(value: string): boolean {
+  const m = DATE_RE.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+
+/**
+ * URL의 ?date= 값을 기록 날짜로 쓸 수 있으면 그대로, 아니면 null.
+ * 실제 있는 날짜이고 오늘(KST) 이하일 때만 쓴다 (URL은 사용자가 고칠 수 있는 값이라 그대로 믿지 않는다).
+ */
+export function parseReadDateParam(raw: string | null, today: string): string | null {
+  if (!raw || !isRealDate(raw)) return null;
+  return raw <= today ? raw : null;
+}
+
+/** 쪽수 입력 한 칸. 빈 칸이면 null(입력 안 함), 1 이상 정수면 그 값, 아니면 undefined(오류) */
+export function parsePageInput(text: string): number | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  if (!/^\d+$/.test(trimmed)) return undefined;
+  const n = Number(trimmed);
+  return n >= 1 && n <= INT_MAX ? n : undefined;
+}
+
+/** 화면 입력값 (input은 문자열) */
+export type LogDraft = { startPage: string; endPage: string; memo: string };
+
+/** 서버로 보낼 쪽수·메모. 입력하지 않은 값은 null */
+export type LogContent = { startPage: number | null; endPage: number | null; memo: string | null };
+
+export type LogDraftError = "START_PAGE" | "END_PAGE" | "PAGE_RANGE" | "MEMO_TOO_LONG";
+
+export type LogDraftResult = { ok: true; content: LogContent } | { ok: false; error: LogDraftError };
+
+export function validateLogDraft(draft: LogDraft): LogDraftResult {
+  const startPage = parsePageInput(draft.startPage);
+  if (startPage === undefined) return { ok: false, error: "START_PAGE" };
+  const endPage = parsePageInput(draft.endPage);
+  if (endPage === undefined) return { ok: false, error: "END_PAGE" };
+  if (startPage !== null && endPage !== null && startPage > endPage) {
+    return { ok: false, error: "PAGE_RANGE" };
+  }
+  if (draft.memo.length > MEMO_MAX) return { ok: false, error: "MEMO_TOO_LONG" };
+  // 공백뿐인 메모는 서버도 null로 저장한다. 보내기 전에 같게 맞춘다
+  const memo = draft.memo.trim() === "" ? null : draft.memo;
+  return { ok: true, content: { startPage, endPage, memo } };
+}
+
+/** 입력 오류 문구 (합니다체) */
+export function logDraftErrorMessage(error: LogDraftError): string {
+  switch (error) {
+    case "START_PAGE":
+      return "시작 쪽은 1 이상의 숫자로 적어 주세요.";
+    case "END_PAGE":
+      return "끝 쪽은 1 이상의 숫자로 적어 주세요.";
+    case "PAGE_RANGE":
+      return "시작 쪽이 끝 쪽보다 클 수 없습니다.";
+    case "MEMO_TOO_LONG":
+      return `메모는 ${MEMO_MAX}자까지 적을 수 있습니다.`;
+  }
+}
+
+/** 기록할 수 있는 책 목록: READING 먼저, PAUSED 뒤. 같은 id는 한 번만 */
+export function orderLoggableBooks<T extends { userBookId: number }>(
+  reading: readonly T[] | undefined,
+  paused: readonly T[] | undefined,
+): T[] {
+  const seen = new Set<number>();
+  const result: T[] = [];
+  for (const book of [...(reading ?? []), ...(paused ?? [])]) {
+    if (seen.has(book.userBookId)) continue;
+    seen.add(book.userBookId);
+    result.push(book);
+  }
+  return result;
+}
+
+/** 책 한 권의 기록 요청 결과 */
+export type LogResult = { userBookId: number; ok: true } | { userBookId: number; ok: false; error: unknown };
+
+/** 여러 권 결과를 성공한 id와 실패(id·오류)로 나눈다. 실패한 책만 화면에 남겨 다시 보낸다 */
+export function splitResults(results: readonly LogResult[]): {
+  succeeded: number[];
+  failed: { userBookId: number; error: unknown }[];
+} {
+  const succeeded: number[] = [];
+  const failed: { userBookId: number; error: unknown }[] = [];
+  for (const r of results) {
+    if (r.ok) succeeded.push(r.userBookId);
+    else failed.push({ userBookId: r.userBookId, error: r.error });
+  }
+  return { succeeded, failed };
+}

@@ -3,6 +3,7 @@ import { Routes, Route, NavLink, Link } from "react-router-dom";
 import { Logo } from "./components/Logo";
 import { SearchPage } from "./pages/SearchPage";
 import { LibraryPage } from "./pages/LibraryPage";
+import { LogPage } from "./pages/LogPage";
 import { ShelfPage } from "./pages/ShelfPage";
 import { YearAddPage } from "./pages/YearAddPage";
 
@@ -54,7 +55,7 @@ export default function App() {
           }
         />
         <Route path="/year/add" element={<YearAddPage />} />
-        <Route path="/add" element={<Page title="올해 읽은 책 꽂기" />} />
+        <Route path="/add" element={<LogPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/library" element={<LibraryPage />} />
       </Routes>
