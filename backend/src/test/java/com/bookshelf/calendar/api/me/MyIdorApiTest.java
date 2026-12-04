@@ -73,7 +73,8 @@ class MyIdorApiTest {
 
 	/** 경로 변수도 본문 id도 없는 /api/me 엔드포인트 (세션 사용자 기준). 소유권 대상이 아니라 가드에서만 쓴다 */
 	private static final Set<String> NO_ID_ENDPOINTS = Set.of("GET /api/me", "GET /api/me/books",
-			"POST /api/me/books", "POST /api/me/books/quick-done", "GET /api/me/calendar");
+			"POST /api/me/books", "POST /api/me/books/quick-done", "GET /api/me/calendar",
+			"GET /api/me/year-shelf");
 
 	private static final List<String> TABLES = List.of("users", "book", "user_book", "reading_cycle", "reading_log");
 
@@ -431,6 +432,30 @@ class MyIdorApiTest {
 
 		List<Long> spineBooks = longs(json, "$.days[*].spines[*].userBookId");
 		assertThat(spineBooks).isNotEmpty().containsOnly(f.intruderBook());
+	}
+
+	@Test
+	void 연간_책장에는_userId를_위조해도_내_책만_나온다() throws Exception {
+		Fixture f = fixture("year-shelf-idor");
+		// 주인의 DONE 책은 fixture에서 오늘 - 40일에 완독
+		String year = String.valueOf(today().minusDays(40).getYear());
+
+		String forIntruder = body(mockMvc
+			.perform(get("/api/me/year-shelf").param("year", year)
+				.param("userId", String.valueOf(f.owner()))
+				.with(login(f.intruder())))
+			.andExpect(status().isOk()));
+		assertThat(longs(forIntruder, "$.months[*].books[*].userBookId")).isEmpty();
+		assertThat(longs(forIntruder, "$.reading[*].userBookId")).containsExactly(f.intruderBook());
+
+		// 같은 요청을 주인이 하면 주인의 책이 보인다 (위 검증이 빈 데이터로 통과한 것이 아님)
+		String forOwner = body(mockMvc
+			.perform(get("/api/me/year-shelf").param("year", year)
+				.param("userId", String.valueOf(f.intruder()))
+				.with(login(f.owner())))
+			.andExpect(status().isOk()));
+		assertThat(longs(forOwner, "$.months[*].books[*].userBookId")).containsExactly(f.doneBook());
+		assertThat(longs(forOwner, "$.reading[*].userBookId")).containsExactly(f.readingBook());
 	}
 
 }
