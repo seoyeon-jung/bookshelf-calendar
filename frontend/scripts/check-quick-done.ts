@@ -4,7 +4,7 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
-import { monthLabel, selectableMonths } from "../src/shelf/quickDone.ts";
+import { finishedLabel, monthLabel, selectableMonths, somewhereLabel } from "../src/shelf/quickDone.ts";
 import { todayKst } from "../src/shelf/date.ts";
 
 let passed = 0;
@@ -41,6 +41,17 @@ check("KST 기준: UTC 2026-12-31 15:00은 KST 2027-01-01이라 2027년 1월만"
 check("달 이름", () => {
   assert.equal(monthLabel("2026-03"), "3월");
   assert.equal(monthLabel("2026-12"), "12월");
+});
+
+check("달 모름 이름", () => {
+  assert.equal(somewhereLabel("2026"), "2026 어딘가");
+});
+
+check("완독 시점 표시: YEAR는 1월 1일로 보이지 않는다", () => {
+  assert.equal(finishedLabel("2026-03-14", "DAY"), "2026-03-14");
+  assert.equal(finishedLabel("2026-03-01", "MONTH"), "2026-03");
+  assert.equal(finishedLabel("2026-01-01", "YEAR"), "2026 어딘가");
+  assert.equal(finishedLabel("2026-11-15", null), "2026-11-15");
 });
 
 console.log(`\n${passed}개 통과`);

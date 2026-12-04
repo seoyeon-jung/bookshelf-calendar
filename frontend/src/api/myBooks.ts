@@ -9,7 +9,8 @@ export type MyBookCycle = {
   cycleNo: number;
   startedAt: string | null;
   finishedAt: string | null;
-  finishedPrecision: "DAY" | "MONTH" | null;
+  /** MONTH면 finishedAt은 그 달 1일, YEAR(달 모름)면 그 해 1월 1일이다. 실제 날짜가 아니므로 날짜로 표시하지 않는다 */
+  finishedPrecision: "DAY" | "MONTH" | "YEAR" | null;
 };
 
 /** 화면 표시용 도서 정보. 예스24에서 조회한 값이라 저장하지 않고 표시만 한다 */
@@ -61,10 +62,14 @@ export function getMyBooks(
   return api<MyBookListResponse>(`/me/books${query}`, { signal });
 }
 
-/** 빠른 등록 요청. finishedMonth("yyyy-MM")와 finishedDate("yyyy-MM-dd") 중 정확히 하나만 보낸다 */
+/**
+ * 빠른 등록 요청. finishedMonth("yyyy-MM"), finishedDate("yyyy-MM-dd"), finishedYear(예: 2026, 달을 모를 때) 중
+ * 정확히 하나만 보낸다
+ */
 export type QuickDoneRequest =
-  | { itemId: number; finishedMonth: string; finishedDate?: never }
-  | { itemId: number; finishedDate: string; finishedMonth?: never };
+  | { itemId: number; finishedMonth: string; finishedDate?: never; finishedYear?: never }
+  | { itemId: number; finishedDate: string; finishedMonth?: never; finishedYear?: never }
+  | { itemId: number; finishedYear: number; finishedMonth?: never; finishedDate?: never };
 
 /** 빠른 등록 응답. 도서 정보는 없다 */
 export type QuickDoneResponse = {

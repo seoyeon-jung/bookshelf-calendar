@@ -104,6 +104,11 @@
   cursor: pointer;
 }
 
+/* "기억 안 나요": 달 칩 아래 한 줄 전체 */
+.somewhere {
+  grid-column: 1 / -1;
+}
+
 .month[aria-pressed="true"] {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
