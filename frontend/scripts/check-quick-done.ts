@@ -50,7 +50,7 @@ check("달 모름 이름", () => {
 check("완독 시점 표시: YEAR는 1월 1일로 보이지 않는다", () => {
   assert.equal(finishedLabel("2026-03-14", "DAY"), "2026-03-14");
   assert.equal(finishedLabel("2026-03-01", "MONTH"), "2026-03");
-  assert.equal(finishedLabel("2026-01-01", "YEAR"), "2026 언젠가");
+  assert.equal(finishedLabel("2026-01-01", "YEAR"), "2026");
   assert.equal(finishedLabel("2026-11-15", null), "2026-11-15");
 });
 

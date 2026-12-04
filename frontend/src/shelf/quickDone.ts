@@ -22,14 +22,14 @@ export function somedayLabel(year: string): string {
 
 /**
  * 완독 시점 표시. MONTH·YEAR는 finishedAt이 그 달 1일·그 해 1월 1일로 저장된 값이라 날짜로 보여주지 않는다.
- * DAY "2026-03-14", MONTH "2026-03", YEAR "2026 언젠가"
+ * DAY "2026-03-14", MONTH "2026-03", YEAR "2026" (서재 목록 "1회독 · 2026 완독", #50)
  */
 export function finishedLabel(finishedAt: string, precision: "DAY" | "MONTH" | "YEAR" | null): string {
   switch (precision) {
     case "MONTH":
       return finishedAt.slice(0, 7);
     case "YEAR":
-      return somedayLabel(finishedAt.slice(0, 4));
+      return finishedAt.slice(0, 4);
     default:
       return finishedAt;
   }

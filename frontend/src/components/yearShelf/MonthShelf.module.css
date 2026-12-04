@@ -1,0 +1,108 @@
+/* 선반 한 칸 = 버튼. 390px에서 약 350 × 67px (터치 44px 이상) */
+.shelf {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.shelf:disabled {
+  cursor: default;
+}
+
+.selected .body {
+  background: var(--color-selected);
+}
+
+.label {
+  padding-bottom: 12px;
+  font-size: 12px;
+  color: var(--color-ink-sub);
+  text-align: right;
+}
+
+.body {
+  display: block;
+  min-width: 0;
+  padding-top: 4px;
+  background: var(--color-shelf-inner);
+  border-radius: 6px 6px 2px 2px;
+}
+
+/* 책등은 아래쪽 정렬, 왼쪽부터. 넘치는 일은 없지만(fitSpines) 계산이 어긋나도 가로 스크롤이 생기지 않게 자른다 */
+.spines {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 58px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.spine {
+  display: block;
+  flex: none;
+  border-radius: 2px 2px 1px 1px;
+  box-shadow: var(--shadow-spine);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 5px,
+    var(--spine-band) 5px,
+    var(--spine-band) 6px,
+    transparent 6px,
+    transparent calc(100% - 7px),
+    var(--spine-band) calc(100% - 7px),
+    var(--spine-band) calc(100% - 6px),
+    transparent calc(100% - 6px)
+  );
+}
+
+.reread {
+  border-top: 3px solid var(--spine-reread);
+}
+
+/* "+N" 표시 너비는 MORE_BADGE_WIDTH(24px)와 같다 */
+.more {
+  flex: none;
+  width: 24px;
+  padding-bottom: 2px;
+  font-size: 10px;
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+/* 지금 읽는 책: 선반 끝에 눕혀 쌓는다. 너비는 가장 긴 책.
+   책등과의 간격 = flex gap 2px + padding 4px = LYING_GAP(6px) */
+.lying {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  padding-left: 4px;
+  box-sizing: content-box;
+}
+
+.lyingBook {
+  display: block;
+  border-radius: 1px 2px 2px 1px;
+  box-shadow: var(--shadow-spine);
+}
+
+.board {
+  display: block;
+  height: 9px;
+  border-radius: 2px;
+  background: linear-gradient(var(--color-wood-light), var(--color-wood));
+  box-shadow: var(--shadow-shelf);
+}
