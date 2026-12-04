@@ -2,6 +2,7 @@
 # 이슈 #48 인덱스 구성별 캘린더 쿼리 측정
 # 사용: ./measure.sh <A|B|C|D>        인덱스를 바꾸고 EXPLAIN / EXPLAIN ANALYZE / Handler / warm 10회 측정
 #       ./measure.sh <A|B|C|D> cold   인덱스는 그대로 두고, 사용자마다 컨테이너 재시작 후 첫 실행 1회 (참고값)
+#       ./measure.sh <A|B|C|D> single (보조) 조인 없이 reading_log만 user_id + 날짜로 읽는 쿼리. user_book 경유 경로가 없을 때의 인덱스 효과
 # 결과: out/<안>-<사용자유형>.txt (원본), out/summary.tsv (안, 유형, 모드, 반환 행, 중앙값 ms, p90 ms)
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -25,6 +26,11 @@ RUNS=10
 # 운영 코드(ReadingLogRepository.findCalendarRows)가 Hibernate로 만드는 SQL 그대로. ?만 값으로 바꿨다
 query() {
 	echo "select rl1_0.read_date,rl1_0.start_page,rl1_0.end_page,c1_0.cycle_no,ub1_0.id,b1_0.id,b1_0.source,b1_0.yes24_item_id,b1_0.custom_title,b1_0.custom_page_count from reading_log rl1_0 join reading_cycle c1_0 on c1_0.id=rl1_0.cycle_id join user_book ub1_0 on ub1_0.id=c1_0.user_book_id join book b1_0 on b1_0.id=ub1_0.book_id where rl1_0.user_id=$1 and ub1_0.user_id=$1 and rl1_0.read_date between '$FROM' and '$TO' order by rl1_0.read_date,ub1_0.id,c1_0.cycle_no"
+}
+
+# 보조: 캘린더 쿼리에서 조인을 뺀 reading_log 단독 조회 (timing_sql이 고르도록 select rl1_0으로 시작한다)
+single_query() {
+	echo "select rl1_0.read_date,rl1_0.cycle_id,rl1_0.start_page,rl1_0.end_page from reading_log rl1_0 where rl1_0.user_id=$1 and rl1_0.read_date between '$FROM' and '$TO' order by rl1_0.read_date"
 }
 
 timing_sql() {
@@ -55,8 +61,13 @@ apply_variant() {
 
 measure_warm() {
 	local type=$1 user=$2 q file
-	q=$(query "$user")
-	file="$OUT/$VARIANT-$type.txt"
+	if [ "$MODE" = "single" ]; then
+		q=$(single_query "$user")
+		file="$OUT/$VARIANT-$type-single.txt"
+	else
+		q=$(query "$user")
+		file="$OUT/$VARIANT-$type.txt"
+	fi
 	{
 		echo "# 안 $VARIANT / $type (user_id=$user) / $FROM ~ $TO"
 		echo "## SHOW INDEX FROM reading_log"
@@ -85,7 +96,7 @@ measure_warm() {
 	local rows st
 	rows=$(echo "$timings" | head -1 | cut -f2)
 	st=$(echo "$timings" | cut -f1 | stats)
-	printf "%s\t%s\twarm\t%s\t%s\n" "$VARIANT" "$type" "$rows" "$st" | tee -a "$OUT/summary.tsv"
+	printf "%s\t%s\t%s\t%s\t%s\n" "$VARIANT" "$type" "$MODE" "$rows" "$st" | tee -a "$OUT/summary.tsv"
 }
 
 measure_cold() {
@@ -98,7 +109,7 @@ measure_cold() {
 	printf "%s\t%s\tcold\t%s\t%s\t-\n" "$VARIANT" "$type" "$(echo "$t" | cut -f2)" "$(echo "$t" | cut -f1)" | tee -a "$OUT/summary.tsv"
 }
 
-if [ "$MODE" = "warm" ]; then
+if [ "$MODE" != "cold" ]; then
 	apply_variant
 fi
 for pair in $USERS; do
