@@ -22,11 +22,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * 연간 책장 (#41, 기획서 4.8). 12개 선반에 그 달에 끝난 회독을 꽂고, 지금 읽는 책은 따로 돌려준다.
- * 달을 모르는 완독(YEAR, #47)은 1월 1일로 저장돼 있지만 1월 선반이 아니라 "어딘가"(somewhere) 목록에 둔다.
+ * 달을 모르는 완독(YEAR, #47)은 1월 1일로 저장돼 있지만 1월 선반이 아니라 "언젠가"(someday) 목록에 둔다.
  * 캘린더(#29)와 같은 구조로 DB 조회와 도서 정보(YES24) 조회를 나눈다.
  * <ul>
  * <li>짧은 읽기 전용 트랜잭션에서 쿼리 2번(그 해 완독 범위, 지금 읽는 책)으로 읽는다. 책 수와 관계없이 SQL 수는 같다</li>
- * <li>트랜잭션이 끝난 뒤 YES24 책을 1월 → 12월 → 어딘가 → 지금 읽는 책 순으로 모아 BookInfoService로 한 번 조회한다</li>
+ * <li>트랜잭션이 끝난 뒤 YES24 책을 1월 → 12월 → 언젠가 → 지금 읽는 책 순으로 모아 BookInfoService로 한 번 조회한다</li>
  * <li>조회가 실패한 책은 제목만 비우고 나머지(회독·완독일·색·링크)는 그대로 돌려준다</li>
  * <li>색·분량 단계는 캘린더와 같은 규칙(CalendarQueryService.colorKey, heightLevel)을 쓴다</li>
  * </ul>
@@ -44,8 +44,8 @@ public class YearShelfQueryService {
 		.thenComparing(YearShelfRow::userBookId)
 		.thenComparingInt(YearShelfRow::cycleNo);
 
-	/** 어딘가(YEAR) 안 순서: 날짜 정보가 없으므로 서재 항목, 회독 순 */
-	static final Comparator<YearShelfRow> SOMEWHERE_ORDER = Comparator.comparing(YearShelfRow::userBookId)
+	/** 언젠가(YEAR) 안 순서: 날짜 정보가 없으므로 서재 항목, 회독 순 */
+	static final Comparator<YearShelfRow> SOMEDAY_ORDER = Comparator.comparing(YearShelfRow::userBookId)
 		.thenComparingInt(YearShelfRow::cycleNo);
 
 	private final ReadingCycleRepository readingCycleRepository;
@@ -89,9 +89,9 @@ public class YearShelfQueryService {
 
 	/**
 	 * @param months 1~12월 12칸 (완독이 없는 달은 빈 목록)
-	 * @param somewhere 그 해 어딘가에 끝난 회독 (YEAR). 없으면 빈 목록
+	 * @param someday 그 해 언젠가 끝난 회독 (YEAR). 없으면 빈 목록
 	 */
-	public record YearShelf(int year, List<Month> months, List<ShelfBook> somewhere, List<ShelfBook> reading,
+	public record YearShelf(int year, List<Month> months, List<ShelfBook> someday, List<ShelfBook> reading,
 			Summary summary) {
 	}
 
@@ -113,30 +113,30 @@ public class YearShelfQueryService {
 		List<List<YearShelfRow>> byMonth = IntStream.range(0, 12)
 			.mapToObj(i -> (List<YearShelfRow>) new ArrayList<YearShelfRow>())
 			.toList();
-		List<YearShelfRow> somewhereRows = new ArrayList<>();
+		List<YearShelfRow> somedayRows = new ArrayList<>();
 		for (YearShelfRow row : rows.finished()) {
 			if (row.finishedPrecision() == FinishedPrecision.YEAR) {
-				somewhereRows.add(row);
+				somedayRows.add(row);
 			}
 			else {
 				byMonth.get(row.finishedAt().getMonthValue() - 1).add(row);
 			}
 		}
 		byMonth.forEach(shelf -> shelf.sort(SHELF_ORDER));
-		somewhereRows.sort(SOMEWHERE_ORDER);
+		somedayRows.sort(SOMEDAY_ORDER);
 
 		List<YearShelfRow> lookupOrder = new ArrayList<>();
 		byMonth.forEach(lookupOrder::addAll);
-		lookupOrder.addAll(somewhereRows);
+		lookupOrder.addAll(somedayRows);
 		lookupOrder.addAll(rows.reading());
 		Map<Long, BookInfo> infos = lookUpBookInfos(lookupOrder);
 
 		List<Month> months = IntStream.range(0, 12)
 			.mapToObj(i -> new Month(i + 1, byMonth.get(i).stream().map(row -> toShelfBook(row, infos)).toList()))
 			.toList();
-		List<ShelfBook> somewhere = somewhereRows.stream().map(row -> toShelfBook(row, infos)).toList();
+		List<ShelfBook> someday = somedayRows.stream().map(row -> toShelfBook(row, infos)).toList();
 		List<ShelfBook> reading = rows.reading().stream().map(row -> toShelfBook(row, infos)).toList();
-		return new YearShelf(year, months, somewhere, reading, summarize(rows.finished()));
+		return new YearShelf(year, months, someday, reading, summarize(rows.finished()));
 	}
 
 	/**
@@ -161,7 +161,7 @@ public class YearShelfQueryService {
 	}
 
 	/**
-	 * YES24 책을 보이는 순서(1월 → 12월 → 어딘가 → 지금 읽는 책)로 모아 한 번에 조회한다.
+	 * YES24 책을 보이는 순서(1월 → 12월 → 언젠가 → 지금 읽는 책)로 모아 한 번에 조회한다.
 	 * 서로 다른 책이 한 번 조회 한도(max-items)를 넘으면 앞의 책만 조회한다: 호출 예산(초당 10건)을 지키고, 나머지는 정보 없음으로 둔다
 	 * (캘린더와 같은 규칙).
 	 */

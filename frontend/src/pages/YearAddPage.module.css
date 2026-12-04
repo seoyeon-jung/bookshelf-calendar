@@ -105,7 +105,7 @@
 }
 
 /* "기억 안 나요": 달 칩 아래 한 줄 전체 */
-.somewhere {
+.someday {
   grid-column: 1 / -1;
 }
 

@@ -161,7 +161,7 @@ class MyYearShelfApiTest {
 		return new long[] { ub, bookId };
 	}
 
-	/** 그 해 어딘가에 완독한 YES24 책 (빠른 등록 "기억 안 나요"와 같게 1월 1일·YEAR로 저장). 반환: [userBookId, bookId] */
+	/** 그 해 언젠가에 완독한 YES24 책 (빠른 등록 "기억 안 나요"와 같게 1월 1일·YEAR로 저장). 반환: [userBookId, bookId] */
 	private long[] doneInYear(Long memberId, long itemId, int year) {
 		long bookId = yes24Book(itemId);
 		long ub = userBook(memberId, bookId, "DONE");
@@ -544,10 +544,10 @@ class MyYearShelfApiTest {
 		verify(bookSearchClient, never()).findByItemId(941001201L);
 	}
 
-	// --- 핵심: 달 모름(YEAR) 완독은 somewhere (#47) ---
+	// --- 핵심: 달 모름(YEAR) 완독은 someday (#47) ---
 
 	@Test
-	void 삼월_MONTH_1권과_YEAR_2권이면_3월_1권_1월에는_없고_somewhere_2권_요약은_3권과_3월() throws Exception {
+	void 삼월_MONTH_1권과_YEAR_2권이면_3월_1권_1월에는_없고_someday_2권_요약은_3권과_3월() throws Exception {
 		Long me = member("ys-year-mixed");
 		long[] march = doneInMonth(me, 941000201L, 2026, 3);
 		long[] yearA = doneInYear(me, 941000202L, 2026);
@@ -562,19 +562,19 @@ class MyYearShelfApiTest {
 			.andExpect(jsonPath("$.months[2].books[0].userBookId").value(march[0]))
 			// 1월 1일로 저장돼 있어도 1월 선반에는 없다
 			.andExpect(jsonPath("$.months[0].books.length()").value(0))
-			// somewhere: userBookId 순, 나머지 필드는 선반 책과 같은 모양
-			.andExpect(jsonPath("$.somewhere.length()").value(2))
-			.andExpect(jsonPath("$.somewhere[0].userBookId").value(yearA[0]))
-			.andExpect(jsonPath("$.somewhere[0].cycleNo").value(1))
-			.andExpect(jsonPath("$.somewhere[0].title").value("샘플 도서 941000202"))
-			.andExpect(jsonPath("$.somewhere[0].color").value(color(yearA[1])))
-			.andExpect(jsonPath("$.somewhere[0].heightLevel").value(4))
-			.andExpect(jsonPath("$.somewhere[0].finishedAt").value("2026-01-01"))
-			.andExpect(jsonPath("$.somewhere[0].finishedPrecision").value("YEAR"))
-			.andExpect(jsonPath("$.somewhere[0].bookInfoUnavailableReason").value(nullValue()))
-			.andExpect(jsonPath("$.somewhere[0].detailUrl").value("https://www.yes24.com/product/goods/941000202"))
-			.andExpect(jsonPath("$.somewhere[1].userBookId").value(yearB[0]))
-			.andExpect(jsonPath("$.somewhere[1].heightLevel").value(1))
+			// someday: userBookId 순, 나머지 필드는 선반 책과 같은 모양
+			.andExpect(jsonPath("$.someday.length()").value(2))
+			.andExpect(jsonPath("$.someday[0].userBookId").value(yearA[0]))
+			.andExpect(jsonPath("$.someday[0].cycleNo").value(1))
+			.andExpect(jsonPath("$.someday[0].title").value("샘플 도서 941000202"))
+			.andExpect(jsonPath("$.someday[0].color").value(color(yearA[1])))
+			.andExpect(jsonPath("$.someday[0].heightLevel").value(4))
+			.andExpect(jsonPath("$.someday[0].finishedAt").value("2026-01-01"))
+			.andExpect(jsonPath("$.someday[0].finishedPrecision").value("YEAR"))
+			.andExpect(jsonPath("$.someday[0].bookInfoUnavailableReason").value(nullValue()))
+			.andExpect(jsonPath("$.someday[0].detailUrl").value("https://www.yes24.com/product/goods/941000202"))
+			.andExpect(jsonPath("$.someday[1].userBookId").value(yearB[0]))
+			.andExpect(jsonPath("$.someday[1].heightLevel").value(1))
 			.andExpect(jsonPath("$.summary.totalFinished").value(3))
 			.andExpect(jsonPath("$.summary.mostReadMonths.length()").value(1))
 			.andExpect(jsonPath("$.summary.mostReadMonths[0]").value(3))
@@ -595,7 +595,7 @@ class MyYearShelfApiTest {
 		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
 
 		yearShelf(me, "2026").andExpect(status().isOk())
-			.andExpect(jsonPath("$.somewhere.length()").value(2))
+			.andExpect(jsonPath("$.someday.length()").value(2))
 			.andExpect(jsonPath("$.months[0].books.length()").value(0))
 			.andExpect(jsonPath("$.summary.totalFinished").value(2))
 			.andExpect(jsonPath("$.summary.mostReadMonths.length()").value(0))
@@ -603,13 +603,13 @@ class MyYearShelfApiTest {
 	}
 
 	@Test
-	void 지난해_YEAR_완독은_올해_책장에_없고_그해_책장의_somewhere에_있다() throws Exception {
+	void 지난해_YEAR_완독은_올해_책장에_없고_그해_책장의_someday에_있다() throws Exception {
 		Long me = member("ys-year-last");
 		long[] lastYear = doneInYear(me, 941000221L, 2025);
 		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
 
 		ResultActions result = yearShelf(me, "2026").andExpect(status().isOk())
-			.andExpect(jsonPath("$.somewhere.length()").value(0))
+			.andExpect(jsonPath("$.someday.length()").value(0))
 			.andExpect(jsonPath("$.summary.totalFinished").value(0));
 		for (int i = 0; i < 12; i++) {
 			result.andExpect(jsonPath("$.months[" + i + "].books.length()").value(0));
@@ -617,16 +617,16 @@ class MyYearShelfApiTest {
 		verify(bookSearchClient, never()).findByItemId(941000221L);
 
 		yearShelf(me, "2025").andExpect(status().isOk())
-			.andExpect(jsonPath("$.somewhere.length()").value(1))
-			.andExpect(jsonPath("$.somewhere[0].userBookId").value(lastYear[0]))
+			.andExpect(jsonPath("$.someday.length()").value(1))
+			.andExpect(jsonPath("$.someday[0].userBookId").value(lastYear[0]))
 			.andExpect(jsonPath("$.summary.totalFinished").value(1));
 	}
 
 	@Test
-	void 완독이_없으면_somewhere는_빈_배열() throws Exception {
+	void 완독이_없으면_someday는_빈_배열() throws Exception {
 		Long me = member("ys-year-empty");
 
-		yearShelf(me, "2026").andExpect(status().isOk()).andExpect(jsonPath("$.somewhere.length()").value(0));
+		yearShelf(me, "2026").andExpect(status().isOk()).andExpect(jsonPath("$.someday.length()").value(0));
 	}
 
 	@Test
@@ -650,12 +650,12 @@ class MyYearShelfApiTest {
 		statistics.setStatisticsEnabled(true);
 		try {
 			statistics.clear();
-			yearShelf(one, "2026").andExpect(status().isOk()).andExpect(jsonPath("$.somewhere.length()").value(1));
+			yearShelf(one, "2026").andExpect(status().isOk()).andExpect(jsonPath("$.someday.length()").value(1));
 			long forOne = statistics.getPrepareStatementCount();
 
 			statistics.clear();
 			yearShelf(twenty, "2026").andExpect(status().isOk())
-				.andExpect(jsonPath("$.somewhere.length()").value(10))
+				.andExpect(jsonPath("$.someday.length()").value(10))
 				.andExpect(jsonPath("$.summary.totalFinished").value(20));
 			long forTwenty = statistics.getPrepareStatementCount();
 

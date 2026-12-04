@@ -11,12 +11,12 @@ import java.util.List;
  * 연간 책장 응답 (#41, 기획서 4.8). 도서 정보는 응답에만 담고 저장하지 않는다.
  * @param year yyyy
  * @param months 1~12월 12칸. 완독이 없는 달은 books가 빈 배열
- * @param somewhere 그 해 어딘가에 끝난 회독 (달을 모르는 완독, finishedPrecision = YEAR, #47). userBookId·cycleNo 순.
+ * @param someday 그 해 언젠가 끝난 회독 (달을 모르는 완독, finishedPrecision = YEAR, #47). userBookId·cycleNo 순.
  * 없으면 빈 배열
  * @param reading 지금 읽는 책 (READING, 현재 회독). userBookId 오름차순. 12월 선반 끝에 눕혀 표시하는 용도
  * @param attribution 화면 하단 출처 표기 ("도서 정보 제공: 예스24"). 서재 목록 응답과 같은 값
  */
-public record YearShelfResponse(int year, List<Month> months, List<ShelfBook> somewhere, List<ReadingBook> reading,
+public record YearShelfResponse(int year, List<Month> months, List<ShelfBook> someday, List<ReadingBook> reading,
 		Summary summary, Attribution attribution) {
 
 	private static final String YES24_DETAIL_URL = "https://www.yes24.com/product/goods/";
@@ -36,7 +36,7 @@ public record YearShelfResponse(int year, List<Month> months, List<ShelfBook> so
 	 * @param color 책등 색 토큰 키 ("spine-1" ~ "spine-6"). 캘린더와 같은 규칙
 	 * @param heightLevel 책 분량 단계 1~4. 쪽수를 모르면 2
 	 * @param finishedAt 완독일 yyyy-MM-dd. finishedPrecision이 MONTH면 그 달 1일, YEAR면 그 해 1월 1일 (실제 날짜가 아님)
-	 * @param finishedPrecision DAY | MONTH | YEAR (YEAR는 somewhere에만 나온다)
+	 * @param finishedPrecision DAY | MONTH | YEAR (YEAR는 someday에만 나온다)
 	 * @param bookInfoUnavailableReason YES24 책인데 title이 null일 때 이유. 그 밖에는 null
 	 * @param detailUrl 예스24 상품 상세 링크. CUSTOM 책은 null
 	 */
@@ -64,8 +64,8 @@ public record YearShelfResponse(int year, List<Month> months, List<ShelfBook> so
 	}
 
 	/**
-	 * @param totalFinished 그 해에 끝난 회독 수 (재독하면 두 번 센다). somewhere 포함
-	 * @param mostReadMonths 완독이 가장 많은 달 모두 (오름차순). somewhere는 세지 않는다. 달을 아는 완독이 없으면 빈 배열
+	 * @param totalFinished 그 해에 끝난 회독 수 (재독하면 두 번 센다). someday 포함
+	 * @param mostReadMonths 완독이 가장 많은 달 모두 (오름차순). someday는 세지 않는다. 달을 아는 완독이 없으면 빈 배열
 	 * @param mostReadCount 그 달의 완독 수. 달을 아는 완독이 없으면 0
 	 * @param rereadBooks 그 해에 2회독 이상인 회독을 끝낸 서로 다른 책 수
 	 */
@@ -84,7 +84,7 @@ public record YearShelfResponse(int year, List<Month> months, List<ShelfBook> so
 
 	static YearShelfResponse from(YearShelfQueryService.YearShelf shelf) {
 		return new YearShelfResponse(shelf.year(), shelf.months().stream().map(Month::from).toList(),
-				shelf.somewhere().stream().map(ShelfBook::from).toList(), shelf.reading().stream().map(ReadingBook::from).toList(), Summary.from(shelf.summary()),
+				shelf.someday().stream().map(ShelfBook::from).toList(), shelf.reading().stream().map(ReadingBook::from).toList(), Summary.from(shelf.summary()),
 				MyBookListResponse.YES24_ATTRIBUTION);
 	}
 

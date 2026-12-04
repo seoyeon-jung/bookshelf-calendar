@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
  * <li>totalFinished: 회독 수 (재독하면 두 번 센다)</li>
  * <li>mostReadMonths: 완독이 가장 많은 달 모두(오름차순), 0권이면 빈 목록과 0</li>
  * <li>rereadBooks: 그 해에 cycleNo 2 이상인 회독을 끝낸 서로 다른 책 수</li>
- * <li>YEAR(달 모름, #47): totalFinished에는 포함, 월 카운트(mostReadMonths)에서는 제외. somewhere는 userBookId, cycleNo 순</li>
+ * <li>YEAR(달 모름, #47): totalFinished에는 포함, 월 카운트(mostReadMonths)에서는 제외. someday는 userBookId, cycleNo 순</li>
  * </ul>
  */
 class YearShelfRulesTest {
@@ -101,12 +101,12 @@ class YearShelfRulesTest {
 	}
 
 	@Test
-	void somewhere는_userBookId_cycleNo_순() {
+	void someday는_userBookId_cycleNo_순() {
 		List<YearShelfRow> rows = new ArrayList<>(List.of(row(3, 1, "2026-01-01", FinishedPrecision.YEAR),
 				row(1, 2, "2026-01-01", FinishedPrecision.YEAR), row(2, 1, "2026-01-01", FinishedPrecision.YEAR),
 				row(1, 1, "2026-01-01", FinishedPrecision.YEAR)));
 
-		rows.sort(YearShelfQueryService.SOMEWHERE_ORDER);
+		rows.sort(YearShelfQueryService.SOMEDAY_ORDER);
 
 		assertThat(rows).extracting(r -> r.userBookId() + "-" + r.cycleNo())
 			.containsExactly("1-1", "1-2", "2-1", "3-1");

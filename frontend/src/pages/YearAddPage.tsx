@@ -7,18 +7,18 @@ import { Attribution } from "../components/Attribution";
 import { BookCard } from "../components/BookCard";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { todayKst } from "../shelf/date";
-import { monthLabel, selectableMonths, somewhereLabel } from "../shelf/quickDone";
+import { monthLabel, selectableMonths, somedayLabel } from "../shelf/quickDone";
 import styles from "./YearAddPage.module.css";
 
 /** 고른 책. 출처 표기는 그 책을 받은 검색 응답의 것을 함께 들고 다닌다 */
 type Selected = { book: BookSearchItem; attribution: BookSearchAttribution };
 
-/** 고른 완독 시점: 달(yyyy-MM) 또는 "기억 안 나요"(올해 어딘가, yyyy) */
+/** 고른 완독 시점: 달(yyyy-MM) 또는 "기억 안 나요"(올해 언젠가, yyyy) */
 type FinishedPick = { kind: "month"; month: string } | { kind: "year"; year: string };
 
-/** "3월" 또는 "2026 어딘가" */
+/** "3월" 또는 "2026 언젠가" */
 function pickLabel(pick: FinishedPick): string {
-  return pick.kind === "month" ? monthLabel(pick.month) : somewhereLabel(pick.year);
+  return pick.kind === "month" ? monthLabel(pick.month) : somedayLabel(pick.year);
 }
 
 /** 이번 방문에서 꽂은 책 (화면 표시용, 저장하지 않는다) */
@@ -27,7 +27,7 @@ type AddedBook = {
   itemId: number;
   title: string | null;
   detailUrl: string;
-  /** 완독 시점 표시 ("3월", "2026 어딘가") */
+  /** 완독 시점 표시 ("3월", "2026 언젠가") */
   finishedLabel: string;
   fromWish: boolean;
   attribution: BookSearchAttribution;
@@ -35,7 +35,7 @@ type AddedBook = {
 
 /**
  * 올해 읽은 책 꽂기 (/year/add, 기획서 4.8). 검색 → 책 선택 → 완독한 달 선택 → 꽂기 → 검색창으로 돌아가 다음 책.
- * 달이 기억나지 않으면 "기억 안 나요"로 올해 어딘가(finishedYear)에 꽂는다 (#47).
+ * 달이 기억나지 않으면 "기억 안 나요"로 올해 언젠가(finishedYear)에 꽂는다 (#47).
  * 방금 꽂은 책은 이 화면 상태에만 둔다 (다른 화면에 다녀오면 비워진다).
  */
 export function YearAddPage() {
@@ -137,11 +137,11 @@ export function YearAddPage() {
             ))}
             <button
               type="button"
-              className={`${styles.month} ${styles.somewhere}`}
+              className={`${styles.month} ${styles.someday}`}
               aria-pressed={pick?.kind === "year"}
               onClick={() => setPick({ kind: "year", year: thisYear })}
             >
-              기억 안 나요 ({somewhereLabel(thisYear)})
+              기억 안 나요 ({somedayLabel(thisYear)})
             </button>
           </div>
 
