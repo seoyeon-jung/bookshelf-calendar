@@ -5,9 +5,10 @@ import java.time.YearMonth;
 import java.util.Objects;
 
 /**
- * 완독 시점과 그 정밀도 (빠른 등록, #37). 월만 아는 완독(MONTH)은 그 달 1일로 저장한다 (기획서 4.8).
+ * 완독 시점과 그 정밀도 (빠른 등록, #37). 월만 아는 완독(MONTH)은 그 달 1일, 해만 아는 완독(YEAR, #47)은 그 해 1월 1일로
+ * 저장한다 (기획서 4.8).
  * @param date finished_at에 저장할 날짜
- * @param precision DAY(그날) 또는 MONTH(그 달, date는 1일)
+ * @param precision DAY(그날), MONTH(그 달, date는 1일) 또는 YEAR(그 해, date는 1월 1일)
  */
 public record FinishedOn(LocalDate date, FinishedPrecision precision) {
 
@@ -19,6 +20,11 @@ public record FinishedOn(LocalDate date, FinishedPrecision precision) {
 	/** 그 달에 완독 (날짜는 모름): 그 달 1일, MONTH */
 	public static FinishedOn ofMonth(YearMonth month) {
 		return new FinishedOn(month.atDay(1), FinishedPrecision.MONTH);
+	}
+
+	/** 그 해에 완독 (달도 모름): 그 해 1월 1일, YEAR */
+	public static FinishedOn ofYear(int year) {
+		return new FinishedOn(LocalDate.of(year, 1, 1), FinishedPrecision.YEAR);
 	}
 
 	/** 그날 완독: DAY */

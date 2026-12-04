@@ -109,7 +109,7 @@ public class UserBookService {
 	 */
 	public QuickDone quickDone(Long memberId, long itemId, FinishedOn finishedOn) {
 		if (finishedOn.date().isBefore(QUICK_DONE_MIN_DATE) || finishedOn.date().isAfter(LocalDate.now(clock))) {
-			// MONTH는 date가 그 달 1일이라, "그 달 1일 > 오늘"이 곧 "미래 달"이다
+			// MONTH는 date가 그 달 1일이라 "그 달 1일 > 오늘"이 곧 "미래 달"이다. YEAR(1월 1일)도 같은 이유로 "미래 연도"다
 			throw new BusinessException(ErrorCode.INVALID_REQUEST);
 		}
 		Long bookId = bookRepository.findByYes24ItemId(itemId)
