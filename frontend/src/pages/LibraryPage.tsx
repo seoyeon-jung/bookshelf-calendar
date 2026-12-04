@@ -4,6 +4,7 @@ import { useMyBooks } from "../api/useMyBooks";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { Attribution } from "../components/Attribution";
 import { BookCard } from "../components/BookCard";
+import { finishedLabel } from "../shelf/quickDone";
 import styles from "./LibraryPage.module.css";
 
 const STATUS_LABEL: Record<UserBookStatus, string> = {
@@ -38,9 +39,7 @@ function fallbackText(book: MyBookItem): string {
 function cycleText(book: MyBookItem): string | null {
   const cycle = book.currentCycle;
   if (!cycle) return null;
-  const finished = cycle.finishedAt
-    ? ` · ${cycle.finishedPrecision === "MONTH" ? cycle.finishedAt.slice(0, 7) : cycle.finishedAt} 완독`
-    : "";
+  const finished = cycle.finishedAt ? ` · ${finishedLabel(cycle.finishedAt, cycle.finishedPrecision)} 완독` : "";
   return `${cycle.cycleNo}회독${finished}`;
 }
 

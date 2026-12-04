@@ -147,6 +147,7 @@ public class ReadingLogService {
 	/**
 	 * 회독 2 이상이면 기록 날짜는 이전 회독 완독일(같은 날 포함) 이후여야 한다. 회독 기간이 겹치면 달력에서 어느 회독의 기록인지
 	 * 흐려진다. 이전 회독이 월 단위 완독(MONTH, 빠른 등록)이면 실제 완독일을 모르므로 그 달 1일을 기준으로 해서 그 달의 기록은 허용한다.
+	 * 연 단위 완독(YEAR, #47)도 같은 이유로 그 해 1월 1일을 기준으로 한다.
 	 * 회독 1에는 하한이 없다 (시작일보다 이른 날이면 시작일을 앞당긴다).
 	 */
 	private void checkAfterPreviousCycle(Long userBookId, ReadingCycle cycle, LocalDate readDate) {
@@ -160,8 +161,15 @@ public class ReadingLogService {
 			log.warn("이전 회독 완독일 없음 userBookId={} cycleNo={}", userBookId, cycle.getCycleNo());
 			return;
 		}
-		LocalDate lowerBound = (previous.getFinishedPrecision() == FinishedPrecision.MONTH)
-				? previous.getFinishedAt().withDayOfMonth(1) : previous.getFinishedAt();
+		// enum switch 식: 정밀도가 늘면 여기서 컴파일 에러가 나서 하한 규칙을 빠뜨리지 않는다
+		LocalDate finishedAt = previous.getFinishedAt();
+		LocalDate lowerBound = switch (previous.getFinishedPrecision()) {
+			// null: 완독일은 있는데 정밀도가 없는 행 (정상 데이터에서는 오지 않는다). 예전처럼 DAY로 본다
+			case null -> finishedAt;
+			case DAY -> finishedAt;
+			case MONTH -> finishedAt.withDayOfMonth(1);
+			case YEAR -> finishedAt.withDayOfYear(1);
+		};
 		if (readDate.isBefore(lowerBound)) {
 			throw new BusinessException(ErrorCode.READ_DATE_BEFORE_PREVIOUS_CYCLE);
 		}

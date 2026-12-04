@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Year;
 import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
@@ -270,6 +271,44 @@ class MyBookQuickDoneApiTest {
 	}
 
 	@Test
+	void finishedYear면_201이고_그해_1월1일_YEAR_시작일없음으로_저장한다() throws Exception {
+		Long memberId = member("qd-year");
+		stubBook(937000003L);
+
+		String response = body(quickDone(memberId, "{\"itemId\":937000003,\"finishedYear\":2026}")
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.status").value("DONE"))
+			.andExpect(jsonPath("$.currentCycle.cycleNo").value(1))
+			.andExpect(jsonPath("$.currentCycle.startedAt").value(nullValue()))
+			.andExpect(jsonPath("$.currentCycle.finishedAt").value("2026-01-01"))
+			.andExpect(jsonPath("$.currentCycle.finishedPrecision").value("YEAR")));
+
+		long userBookId = userBookIdOf(response);
+		assertThat(statusOf(userBookId)).isEqualTo("DONE");
+		Map<String, Object> cycle = onlyCycle(userBookId);
+		assertThat(((Number) cycle.get("cycle_no")).intValue()).isEqualTo(1);
+		assertThat(cycle.get("started_at")).isNull();
+		assertThat(cycle.get("finished_at")).isEqualTo(java.sql.Date.valueOf("2026-01-01"));
+		assertThat(cycle.get("finished_precision")).isEqualTo("YEAR");
+		assertThat(rowCounts().get("reading_log")).isZero();
+	}
+
+	@Test
+	void finishedYear_경계값_올해와_2000년은_201() throws Exception {
+		Long memberId = member("qd-year-boundary");
+		stubBook(937000015L);
+		stubBook(937000016L);
+
+		quickDone(memberId, "{\"itemId\":937000015,\"finishedYear\":" + Year.now(clock) + "}")
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.currentCycle.finishedAt").value(Year.now(clock) + "-01-01"));
+		quickDone(memberId, "{\"itemId\":937000016,\"finishedYear\":2000}")
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.currentCycle.finishedAt").value("2000-01-01"))
+			.andExpect(jsonPath("$.currentCycle.finishedPrecision").value("YEAR"));
+	}
+
+	@Test
 	void 경계값_이번달_오늘_2000년1월_2000년1월1일은_201() throws Exception {
 		Long memberId = member("qd-boundary");
 		stubBook(937000011L);
@@ -298,7 +337,10 @@ class MyBookQuickDoneApiTest {
 				"{\"itemId\":937000021,\"finishedMonth\":\"" + YearMonth.now(clock).plusMonths(1) + "\"}",
 				"{\"itemId\":937000021,\"finishedDate\":\"" + today().plusDays(1) + "\"}",
 				"{\"itemId\":937000021,\"finishedMonth\":\"1999-12\"}",
-				"{\"itemId\":937000021,\"finishedDate\":\"1999-12-31\"}");
+				"{\"itemId\":937000021,\"finishedDate\":\"1999-12-31\"}",
+				// 내년 연도, 2000년 이전 연도
+				"{\"itemId\":937000021,\"finishedYear\":" + Year.now(clock).plusYears(1) + "}",
+				"{\"itemId\":937000021,\"finishedYear\":1999}");
 
 		for (String json : bodies) {
 			quickDone(memberId, json).andExpect(status().isBadRequest())
@@ -315,6 +357,14 @@ class MyBookQuickDoneApiTest {
 			// 둘 다 / 둘 다 없음
 			"{\"itemId\":937000031,\"finishedMonth\":\"2026-03\",\"finishedDate\":\"2026-03-14\"}",
 			"{\"itemId\":937000031}", "{\"itemId\":937000031,\"finishedMonth\":null,\"finishedDate\":null}",
+			// finishedYear와 다른 하나 / 셋 다 / 셋 다 null
+			"{\"itemId\":937000031,\"finishedYear\":2026,\"finishedMonth\":\"2026-03\"}",
+			"{\"itemId\":937000031,\"finishedYear\":2026,\"finishedDate\":\"2026-03-14\"}",
+			"{\"itemId\":937000031,\"finishedYear\":2026,\"finishedMonth\":\"2026-03\",\"finishedDate\":\"2026-03-14\"}",
+			"{\"itemId\":937000031,\"finishedYear\":null,\"finishedMonth\":null,\"finishedDate\":null}",
+			// 연도 범위 밖 (LocalDate로 만들 수 없는 값 포함) / 형식 오류
+			"{\"itemId\":937000031,\"finishedYear\":-1000000000}", "{\"itemId\":937000031,\"finishedYear\":10000}",
+			"{\"itemId\":937000031,\"finishedYear\":\"abc\"}",
 			// itemId 없음·범위 밖
 			"{\"finishedMonth\":\"2026-03\"}", "{\"itemId\":0,\"finishedMonth\":\"2026-03\"}",
 			"{\"itemId\":-1,\"finishedMonth\":\"2026-03\"}",
@@ -439,6 +489,20 @@ class MyBookQuickDoneApiTest {
 		log(memberId, id, LocalDate.of(2026, 2, 28)).andExpect(status().isBadRequest())
 			.andExpect(jsonPath("$.code").value("READ_DATE_BEFORE_PREVIOUS_CYCLE"));
 		log(memberId, id, LocalDate.of(2026, 3, 1)).andExpect(status().isCreated());
+	}
+
+	@Test
+	void YEAR_빠른_등록_후_재독하면_하루_기록_하한은_그해_1월1일이다() throws Exception {
+		Long memberId = member("qd-reread-year");
+		stubBook(937000123L);
+		long id = userBookIdOf(body(quickDone(memberId, "{\"itemId\":937000123,\"finishedYear\":2026}")
+			.andExpect(status().isCreated())));
+
+		reread(memberId, id).andExpect(status().isOk()).andExpect(jsonPath("$.currentCycle.cycleNo").value(2));
+
+		log(memberId, id, LocalDate.of(2025, 12, 31)).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("READ_DATE_BEFORE_PREVIOUS_CYCLE"));
+		log(memberId, id, LocalDate.of(2026, 1, 1)).andExpect(status().isCreated());
 	}
 
 	@Test

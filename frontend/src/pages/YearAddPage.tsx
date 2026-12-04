@@ -7,11 +7,19 @@ import { Attribution } from "../components/Attribution";
 import { BookCard } from "../components/BookCard";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { todayKst } from "../shelf/date";
-import { monthLabel, selectableMonths } from "../shelf/quickDone";
+import { monthLabel, selectableMonths, somedayLabel } from "../shelf/quickDone";
 import styles from "./YearAddPage.module.css";
 
 /** 고른 책. 출처 표기는 그 책을 받은 검색 응답의 것을 함께 들고 다닌다 */
 type Selected = { book: BookSearchItem; attribution: BookSearchAttribution };
+
+/** 고른 완독 시점: 달(yyyy-MM) 또는 "기억 안 나요"(올해 언젠가, yyyy) */
+type FinishedPick = { kind: "month"; month: string } | { kind: "year"; year: string };
+
+/** "3월" 또는 "2026 언젠가" */
+function pickLabel(pick: FinishedPick): string {
+  return pick.kind === "month" ? monthLabel(pick.month) : somedayLabel(pick.year);
+}
 
 /** 이번 방문에서 꽂은 책 (화면 표시용, 저장하지 않는다) */
 type AddedBook = {
@@ -19,20 +27,22 @@ type AddedBook = {
   itemId: number;
   title: string | null;
   detailUrl: string;
-  month: string;
+  /** 완독 시점 표시 ("3월", "2026 언젠가") */
+  finishedLabel: string;
   fromWish: boolean;
   attribution: BookSearchAttribution;
 };
 
 /**
  * 올해 읽은 책 꽂기 (/year/add, 기획서 4.8). 검색 → 책 선택 → 완독한 달 선택 → 꽂기 → 검색창으로 돌아가 다음 책.
+ * 달이 기억나지 않으면 "기억 안 나요"로 올해 언젠가(finishedYear)에 꽂는다 (#47).
  * 방금 꽂은 책은 이 화면 상태에만 둔다 (다른 화면에 다녀오면 비워진다).
  */
 export function YearAddPage() {
   const [input, setInput] = useState("");
   const query = useDebouncedValue(input).trim();
   const [selected, setSelected] = useState<Selected | null>(null);
-  const [month, setMonth] = useState<string | null>(null);
+  const [pick, setPick] = useState<FinishedPick | null>(null);
   const [added, setAdded] = useState<AddedBook[]>([]);
   const [notice, setNotice] = useState("");
   // 책을 꽂거나 선택을 취소하면 다시 나타나는 검색창에 포커스를 준다 (검색창은 그때 새로 마운트된다)
@@ -40,27 +50,32 @@ export function YearAddPage() {
 
   const search = useBookSearch(query);
   const mutation = useQuickDone();
-  const months = selectableMonths(todayKst());
+  const today = todayKst();
+  const months = selectableMonths(today);
+  const thisYear = today.slice(0, 4);
 
   const select = (book: BookSearchItem, attribution: BookSearchAttribution) => {
     setSelected({ book, attribution });
-    setMonth(null);
+    setPick(null);
     setNotice("");
     mutation.reset();
   };
 
   const cancel = () => {
     setSelected(null);
-    setMonth(null);
+    setPick(null);
     mutation.reset();
     setFocusSearch(true);
   };
 
   const submit = () => {
-    if (!selected || !month || mutation.isPending) return;
+    if (!selected || !pick || mutation.isPending) return;
     const { book, attribution } = selected;
+    const label = pickLabel(pick);
     mutation.mutate(
-      { itemId: book.itemId, finishedMonth: month },
+      pick.kind === "month"
+        ? { itemId: book.itemId, finishedMonth: pick.month }
+        : { itemId: book.itemId, finishedYear: Number(pick.year) },
       {
         onSuccess: (res) => {
           setAdded((prev) => [
@@ -69,15 +84,15 @@ export function YearAddPage() {
               itemId: book.itemId,
               title: book.title,
               detailUrl: book.detailUrl,
-              month,
+              finishedLabel: label,
               fromWish: res.fromWish,
               attribution,
             },
             ...prev,
           ]);
-          setNotice(`${monthLabel(month)}에 꽂았습니다. 다음 책을 검색해 주세요.`);
+          setNotice(`${label}에 꽂았습니다. 다음 책을 검색해 주세요.`);
           setSelected(null);
-          setMonth(null);
+          setPick(null);
           setInput("");
           setFocusSearch(true);
         },
@@ -114,12 +129,20 @@ export function YearAddPage() {
                 key={m}
                 type="button"
                 className={styles.month}
-                aria-pressed={m === month}
-                onClick={() => setMonth(m)}
+                aria-pressed={pick?.kind === "month" && pick.month === m}
+                onClick={() => setPick({ kind: "month", month: m })}
               >
                 {monthLabel(m)}
               </button>
             ))}
+            <button
+              type="button"
+              className={`${styles.month} ${styles.someday}`}
+              aria-pressed={pick?.kind === "year"}
+              onClick={() => setPick({ kind: "year", year: thisYear })}
+            >
+              기억 안 나요 ({somedayLabel(thisYear)})
+            </button>
           </div>
 
           {mutation.error && (
@@ -140,7 +163,7 @@ export function YearAddPage() {
             <button
               type="button"
               className={styles.primary}
-              disabled={!month || mutation.isPending}
+              disabled={!pick || mutation.isPending}
               onClick={submit}
             >
               {mutation.isPending ? "꽂는 중…" : "꽂기"}
@@ -224,7 +247,7 @@ export function YearAddPage() {
                   colorSeed={item.itemId}
                 >
                   <p className={styles.meta}>
-                    {monthLabel(item.month)} 완독{item.fromWish ? " · 위시리스트에서 옮김" : ""}
+                    {item.finishedLabel} 완독{item.fromWish ? " · 위시리스트에서 옮김" : ""}
                   </p>
                 </BookCard>
               </li>

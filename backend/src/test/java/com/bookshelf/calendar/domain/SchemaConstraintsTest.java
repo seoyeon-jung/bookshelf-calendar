@@ -195,7 +195,7 @@ class SchemaConstraintsTest {
 		"users, shelf_visibility, 'enum(''PRIVATE'',''LINK'',''PUBLIC'')'",
 		"book, source, 'enum(''YES24'',''CUSTOM'')'",
 		"user_book, status, 'enum(''READING'',''PAUSED'',''DONE'',''WISH'')'",
-		"reading_cycle, finished_precision, 'enum(''DAY'',''MONTH'')'",
+		"reading_cycle, finished_precision, 'enum(''DAY'',''MONTH'',''YEAR'')'",
 	})
 	void enum_컬럼은_MySQL_네이티브_ENUM이다(String table, String column, String columnType) {
 		String actual = jdbcTemplate.queryForObject("""

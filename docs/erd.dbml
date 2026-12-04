@@ -18,6 +18,7 @@ Enum user_book_status {
 Enum finished_precision {
   DAY
   MONTH [note: '2026 책장 빠른 등록: finished_at = 해당 월 1일']
+  YEAR [note: '2026 책장 빠른 등록 달 모름(#47): finished_at = 그 해 1월 1일']
 }
 
 Enum shelf_visibility {
@@ -83,7 +84,7 @@ Table reading_cycle {
   cycle_no int [not null, note: '1, 2, 3... 새 회독은 DONE에서만 생성']
   started_at date [null]
   finished_at date [null]
-  finished_precision finished_precision [null, note: 'finished_at이 있을 때 DAY | MONTH']
+  finished_precision finished_precision [null, note: 'finished_at이 있을 때 DAY | MONTH | YEAR']
   current_page int [null]
   rating tinyint [null, note: '사용자가 매긴 회독별 평점 (YES24 별점 아님)']
 

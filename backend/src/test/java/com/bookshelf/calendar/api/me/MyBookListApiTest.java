@@ -247,6 +247,29 @@ class MyBookListApiTest {
 	}
 
 	@Test
+	void 달_모름_YEAR_완독_책도_200이고_currentCycle은_1월1일과_YEAR다() throws Exception {
+		Long me = member("list-year");
+		long id = userBook(me, yes24Book(916000061L), "DONE", at(1));
+		Map<String, Object> values = new HashMap<>();
+		values.put("user_book_id", id);
+		values.put("user_id", me);
+		values.put("cycle_no", 1);
+		values.put("started_at", null);
+		values.put("finished_at", LocalDate.of(2026, 1, 1));
+		values.put("finished_precision", "YEAR");
+		insert("reading_cycle", values);
+		given(bookSearchClient.findByItemId(916000061L)).willReturn(Optional.of(book(916000061L)));
+
+		list(me, "?status=DONE").andExpect(status().isOk())
+			.andExpect(jsonPath("$.items.length()").value(1))
+			.andExpect(jsonPath("$.items[0].userBookId").value(id))
+			.andExpect(jsonPath("$.items[0].currentCycle.cycleNo").value(1))
+			.andExpect(jsonPath("$.items[0].currentCycle.startedAt").doesNotExist())
+			.andExpect(jsonPath("$.items[0].currentCycle.finishedAt").value("2026-01-01"))
+			.andExpect(jsonPath("$.items[0].currentCycle.finishedPrecision").value("YEAR"));
+	}
+
+	@Test
 	void 빈_서재는_빈_목록이고_YES24를_부르지_않는다() throws Exception {
 		Long me = member("list-empty");
 
