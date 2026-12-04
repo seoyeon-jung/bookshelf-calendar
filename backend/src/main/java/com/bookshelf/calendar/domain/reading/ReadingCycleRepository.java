@@ -1,5 +1,6 @@
 package com.bookshelf.calendar.domain.reading;
 
+import com.bookshelf.calendar.domain.userbook.UserBookStatus;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -47,6 +48,39 @@ public interface ReadingCycleRepository extends JpaRepository<ReadingCycle, Long
 			  and rc.cycleNo = (select max(rc2.cycleNo) from ReadingCycle rc2 where rc2.userBook = rc.userBook)
 			""")
 	List<CurrentCycle> findCurrentCycles(@Param("userBookIds") Collection<Long> userBookIds);
+
+	/**
+	 * 연간 책장 (#41): 기간 안에 끝난 로그인 사용자의 회독을 서재 항목·책 식별자와 함께 DTO로 한 번에 읽는다.
+	 * idx_reading_cycle_user_id_finished_at (user_id, finished_at) 범위 조건이라 책 수와 관계없이 SQL은 하나다.
+	 * 완독일이 없는 회독(읽는 중·쉬는 중)은 범위 조건에서 빠진다. MONTH 완독은 그 달 1일로 저장돼 있어 같은 범위로 잡힌다.
+	 * ub.user.id 조건은 비정규화 컬럼(reading_cycle.user_id)이 어긋나도 남의 서재 항목이 섞이지 않게 하는 방어선이다.
+	 */
+	@Query("""
+			select new com.bookshelf.calendar.domain.reading.YearShelfRow(
+			    c.finishedAt, c.finishedPrecision, c.cycleNo, ub.id, b.id, b.source, b.yes24ItemId,
+			    b.customTitle, b.customPageCount)
+			from ReadingCycle c join c.userBook ub join ub.book b
+			where c.user.id = :userId and ub.user.id = :userId
+			  and c.finishedAt between :from and :to
+			order by c.finishedAt, ub.id, c.cycleNo
+			""")
+	List<YearShelfRow> findYearShelfRows(@Param("userId") Long userId, @Param("from") LocalDate from,
+			@Param("to") LocalDate to);
+
+	/**
+	 * 연간 책장의 지금 읽는 책 (#41): 상태가 status인 로그인 사용자 서재 항목의 현재 회독(cycle_no 최대). userBookId 오름차순.
+	 * READING은 최대 10권이라 결과도 그만큼이다.
+	 */
+	@Query("""
+			select new com.bookshelf.calendar.domain.reading.YearShelfRow(
+			    c.finishedAt, c.finishedPrecision, c.cycleNo, ub.id, b.id, b.source, b.yes24ItemId,
+			    b.customTitle, b.customPageCount)
+			from ReadingCycle c join c.userBook ub join ub.book b
+			where ub.user.id = :userId and c.user.id = :userId and ub.status = :status
+			  and c.cycleNo = (select max(c2.cycleNo) from ReadingCycle c2 where c2.userBook = ub)
+			order by ub.id
+			""")
+	List<YearShelfRow> findCurrentCycleRows(@Param("userId") Long userId, @Param("status") UserBookStatus status);
 
 	/** 서재 항목의 회독 id 목록 (#28 삭제). 일반 읽기라 락을 걸지 않는다 */
 	@Query("select rc.id from ReadingCycle rc where rc.userBook.id = :userBookId")
