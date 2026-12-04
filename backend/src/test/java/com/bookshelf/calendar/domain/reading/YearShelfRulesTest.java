@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
  * <li>totalFinished: 회독 수 (재독하면 두 번 센다)</li>
  * <li>mostReadMonths: 완독이 가장 많은 달 모두(오름차순), 0권이면 빈 목록과 0</li>
  * <li>rereadBooks: 그 해에 cycleNo 2 이상인 회독을 끝낸 서로 다른 책 수</li>
+ * <li>YEAR(달 모름, #47): totalFinished에는 포함, 월 카운트(mostReadMonths)에서는 제외. somewhere는 userBookId, cycleNo 순</li>
  * </ul>
  */
 class YearShelfRulesTest {
@@ -74,6 +75,41 @@ class YearShelfRulesTest {
 		assertThat(summary.rereadBooks()).isEqualTo(2);
 		assertThat(summary.mostReadMonths()).containsExactly(3);
 		assertThat(summary.mostReadCount()).isEqualTo(2);
+	}
+
+	@Test
+	void YEAR는_총_완독과_재독에는_세고_가장_많이_읽은_달에서는_뺀다() {
+		YearShelfQueryService.Summary summary = YearShelfQueryService.summarize(List.of(
+				row(1, 1, "2026-03-10", FinishedPrecision.DAY), row(2, 1, "2026-01-01", FinishedPrecision.YEAR),
+				row(3, 1, "2026-01-01", FinishedPrecision.YEAR), row(4, 2, "2026-01-01", FinishedPrecision.YEAR)));
+
+		assertThat(summary.totalFinished()).isEqualTo(4);
+		// 1월 1일로 저장돼 있어도 1월로 세지 않는다
+		assertThat(summary.mostReadMonths()).containsExactly(3);
+		assertThat(summary.mostReadCount()).isEqualTo(1);
+		assertThat(summary.rereadBooks()).isEqualTo(1);
+	}
+
+	@Test
+	void YEAR만_있으면_가장_많이_읽은_달은_빈_목록과_0() {
+		YearShelfQueryService.Summary summary = YearShelfQueryService.summarize(List.of(
+				row(1, 1, "2026-01-01", FinishedPrecision.YEAR), row(2, 1, "2026-01-01", FinishedPrecision.YEAR)));
+
+		assertThat(summary.totalFinished()).isEqualTo(2);
+		assertThat(summary.mostReadMonths()).isEmpty();
+		assertThat(summary.mostReadCount()).isZero();
+	}
+
+	@Test
+	void somewhere는_userBookId_cycleNo_순() {
+		List<YearShelfRow> rows = new ArrayList<>(List.of(row(3, 1, "2026-01-01", FinishedPrecision.YEAR),
+				row(1, 2, "2026-01-01", FinishedPrecision.YEAR), row(2, 1, "2026-01-01", FinishedPrecision.YEAR),
+				row(1, 1, "2026-01-01", FinishedPrecision.YEAR)));
+
+		rows.sort(YearShelfQueryService.SOMEWHERE_ORDER);
+
+		assertThat(rows).extracting(r -> r.userBookId() + "-" + r.cycleNo())
+			.containsExactly("1-1", "1-2", "2-1", "3-1");
 	}
 
 }
