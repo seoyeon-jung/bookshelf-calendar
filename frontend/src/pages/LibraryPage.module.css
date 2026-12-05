@@ -81,3 +81,20 @@
   background: var(--color-accent-soft);
   border-radius: var(--radius-pill);
 }
+
+/* 카드 전체를 덮는 링크(늘린 링크)의 기준 위치 */
+.item {
+  position: relative;
+}
+
+/* 링크 안에 예스24 링크를 넣을 수 없어(a 안의 a) 링크를 카드 위에 겹쳐 깐다. 예스24 링크는 BookCard에서 이 위로 올린다 */
+.cardLink {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.cardLink:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

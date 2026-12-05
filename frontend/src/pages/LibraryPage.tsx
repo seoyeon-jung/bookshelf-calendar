@@ -1,9 +1,10 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { MyBookItem, UserBookStatus } from "../api/myBooks";
 import { useMyBooks } from "../api/useMyBooks";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { Attribution } from "../components/Attribution";
 import { BookCard } from "../components/BookCard";
+import { isLoggableStatus, logLinkLabel } from "../shelf/logForm";
 import { finishedLabel } from "../shelf/quickDone";
 import styles from "./LibraryPage.module.css";
 
@@ -96,16 +97,26 @@ export function LibraryPage() {
           <ul className={styles.list}>
             {data.items.map((book) => {
               const cycle = cycleText(book);
+              const title = book.bookInfo?.title ?? null;
               return (
-                <li key={book.userBookId}>
+                <li key={book.userBookId} className={styles.item}>
                   <BookCard
-                    title={book.bookInfo?.title ?? null}
-                    author={book.bookInfo?.author ?? null}
+                    title={title}
+                    // 서재는 내 기록이 중심이라 저자 줄을 일부러 숨긴다 (#68). 검색 화면 카드는 저자를 그대로 보여 준다
+                    author={null}
                     coverUrl={book.bookInfo?.coverUrl ?? null}
                     detailUrl={book.detailUrl}
                     colorSeed={book.itemId ?? book.userBookId}
                     fallbackText={fallbackText(book)}
                   >
+                    {/* 읽는 중·멈춘 책만 카드 전체를 덮는 링크로 하루 기록에 보낸다. 예스24 링크는 그 위에 따로 눌린다 */}
+                    {isLoggableStatus(book.status) && (
+                      <Link
+                        className={styles.cardLink}
+                        to={`/add?book=${book.userBookId}`}
+                        aria-label={logLinkLabel(title)}
+                      />
+                    )}
                     <p className={styles.record}>
                       <span className={styles.status}>{STATUS_LABEL[book.status]}</span>
                       {cycle && <span>{cycle}</span>}
