@@ -321,6 +321,8 @@ export function YearAddPage() {
                         <button
                           type="button"
                           className={styles.pick}
+                          // 스크린리더에서도 어느 달에 꽂는지 알 수 있게 (예: "3월에 꽂기")
+                          aria-label={`${pickLabel(pick)}에 꽂기`}
                           onClick={() => void addBook(book, search.data.attribution, pick)}
                         >
                           꽂기
