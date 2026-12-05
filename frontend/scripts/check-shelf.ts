@@ -200,22 +200,22 @@ check("쪽수 → 분량 단계: 서버 CalendarQueryService.heightLevel과 같�
 });
 
 // ---- 월간 책장 요약·펼쳐둔 책 카드 (#75) ----
-const sp = (userBookId: number, cycleNo: number, color = "spine-1") => ({ userBookId, cycleNo, color });
+const msp = (userBookId: number, cycleNo: number, color = "spine-1") => ({ userBookId, cycleNo, color });
 
 check("요약: 같은 책을 여러 날 읽으면 1권, 기록한 날은 날 수", () => {
   const days = [
-    { date: "2026-12-01", spines: [sp(1, 1), sp(2, 1)] },
-    { date: "2026-12-02", spines: [sp(1, 1)] },
-    { date: "2026-12-03", spines: [sp(2, 1)] },
+    { date: "2026-12-01", spines: [msp(1, 1), msp(2, 1)] },
+    { date: "2026-12-02", spines: [msp(1, 1)] },
+    { date: "2026-12-03", spines: [msp(2, 1)] },
   ];
   assert.deepEqual(monthSummary(days), { recordDays: 3, bookCount: 2 });
 });
 
 check("요약: 같은 책 1회독·2회독이 같은 달에 있어도 1권 (서로 다른 책 수)", () => {
   const days = [
-    { date: "2026-12-01", spines: [sp(7, 1)] },
-    { date: "2026-12-04", spines: [sp(7, 1), sp(7, 2)] },
-    { date: "2026-12-05", spines: [sp(7, 2)] },
+    { date: "2026-12-01", spines: [msp(7, 1)] },
+    { date: "2026-12-04", spines: [msp(7, 1), msp(7, 2)] },
+    { date: "2026-12-05", spines: [msp(7, 2)] },
   ];
   assert.deepEqual(monthSummary(days), { recordDays: 3, bookCount: 1 });
 });
@@ -262,8 +262,8 @@ check("펼쳐둔 책 카드: 4권까지 보이고 나머지는 +N권", () => {
 
 check("작은 책등 색: 이번 달 달력에 같은 책이 있으면 그 색, 없으면 기본 규칙", () => {
   const days = [
-    { date: "2026-12-01", spines: [sp(3, 1, "spine-5")] },
-    { date: "2026-12-02", spines: [sp(4, 2, "spine-2")] },
+    { date: "2026-12-01", spines: [msp(3, 1, "spine-5")] },
+    { date: "2026-12-02", spines: [msp(4, 2, "spine-2")] },
   ];
   assert.equal(miniSpineColor(3, days), "spine-5");
   assert.equal(miniSpineColor(4, days), "spine-2");
