@@ -6,6 +6,7 @@ import {
   fitSpines,
   lyingStackWidth,
   lyingThickness,
+  shelfCountLabel,
   type PropKind,
 } from "../../shelf/yearShelf";
 import { ShelfProp } from "./ShelfProp";
@@ -28,7 +29,8 @@ type MonthShelfProps = {
 };
 
 /**
- * 연간 책장 선반 한 칸. 선반 전체가 버튼이다 (책등은 4~14px라 책등마다 터치 영역 44px을 줄 수 없다).
+ * 연간 책장 선반 한 칸 (#58 나무 틀 시안: 밝은 뒤판 + 나무 받침, 왼쪽 위 달 이름, 오른쪽 위 완독 권수).
+ * 선반 전체가 버튼이다 (책등은 4~14px라 책등마다 터치 영역 44px을 줄 수 없다).
  * 누르면 선반 바로 아래에 그 선반의 책 목록 카드가 열린다.
  * 책등 두께는 선반 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춘다.
  */
@@ -57,10 +59,8 @@ export function MonthShelf({ label, name, books, reading = [], prop, selected, c
       disabled={empty}
       onClick={onToggle}
     >
-      <span className={styles.label} aria-hidden="true">
-        {label}
-      </span>
       <span className={styles.body} aria-hidden="true">
+        <span className={styles.label}>{label}</span>
         <span ref={spinesRef} className={styles.spines}>
           {books.slice(0, fit.visible).map((b) => (
             <span
@@ -91,8 +91,9 @@ export function MonthShelf({ label, name, books, reading = [], prop, selected, c
             </span>
           )}
         </span>
-        <span className={styles.board} />
+        <span className={styles.count}>{shelfCountLabel(books.length)}</span>
       </span>
+      <span className={styles.board} aria-hidden="true" />
     </button>
   );
 }

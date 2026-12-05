@@ -1,9 +1,6 @@
-/* 선반 한 칸 = 버튼. 390px에서 약 350 × 67px (터치 44px 이상) */
+/* 선반 한 칸 = 버튼 (나무 틀 안). 뒤판 64px + 받침 7px (터치 44px 이상) */
 .shelf {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  align-items: end;
-  gap: 6px;
+  display: block;
   width: 100%;
   min-height: var(--tap-min);
   padding: 0;
@@ -12,7 +9,7 @@
   text-align: left;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: 3px;
   cursor: pointer;
 }
 
@@ -20,28 +17,49 @@
   cursor: default;
 }
 
+/* 뒤판: 왼쪽 위 달 이름 | 책등 영역(58px) | 오른쪽 위 권수 */
+.body {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 64px;
+  min-width: 0;
+  padding: 0 8px;
+  background: var(--color-shelf-inner);
+  border-radius: 3px 3px 0 0;
+  box-shadow: var(--shadow-shelf-inner);
+}
+
+/* 선택한 선반: 밝은 뒤판 위에 강조색을 겹친다 (반투명 색만 두면 나무 틀이 비쳐 어두워진다) */
 .selected .body {
-  background: var(--color-selected);
+  background: linear-gradient(var(--color-selected), var(--color-selected)), var(--color-shelf-inner);
 }
 
 .label {
-  padding-bottom: 12px;
-  font-size: 12px;
-  color: var(--color-ink-sub);
-  text-align: right;
+  flex: none;
+  align-self: flex-start;
+  width: 26px;
+  padding-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-wood);
 }
 
-.body {
-  display: block;
-  min-width: 0;
-  padding-top: 4px;
-  background: var(--color-shelf-inner);
-  border-radius: 6px 6px 2px 2px;
+/* 완독 권수. 0권이면 글자 없이 자리만 둔다 */
+.count {
+  flex: none;
+  align-self: flex-start;
+  min-width: 24px;
+  padding-top: 6px;
+  font-size: 10px;
+  text-align: right;
+  color: var(--color-ink-sub);
 }
 
 /* 책등은 아래쪽 정렬, 왼쪽부터. 넘치는 일은 없지만(fitSpines) 계산이 어긋나도 가로 스크롤이 생기지 않게 자른다 */
 .spines {
   display: flex;
+  flex: 1;
   align-items: flex-end;
   gap: 2px;
   height: 58px;
@@ -101,8 +119,7 @@
 
 .board {
   display: block;
-  height: 9px;
-  border-radius: 2px;
+  height: 7px;
+  border-radius: 0 0 2px 2px;
   background: linear-gradient(var(--color-wood-light), var(--color-wood));
-  box-shadow: var(--shadow-shelf);
 }
