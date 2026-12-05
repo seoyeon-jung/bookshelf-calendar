@@ -6,6 +6,7 @@ import { LogPage } from "./pages/LogPage";
 import { ShelfPage } from "./pages/ShelfPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
+import { todayKst } from "./shelf/date";
 
 // 하단 nav 링크: 터치 영역 44px 이상 (--tap-min)
 const navLinkStyle = {
@@ -17,11 +18,40 @@ const navLinkStyle = {
   textAlign: "center",
 } as const;
 
+// 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 KST 올해
+function YearBadge() {
+  return (
+    <span
+      style={{
+        padding: "3px 9px",
+        fontSize: 11,
+        fontWeight: 700,
+        color: "var(--color-badge-ink)",
+        background: "var(--color-accent-soft)",
+        borderRadius: "var(--radius-pill)",
+      }}
+    >
+      {todayKst().slice(0, 4)} 결산
+    </span>
+  );
+}
+
 export default function App() {
   return (
     <>
-      <header style={{ padding: "20px 20px 4px" }}>
+      <header
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "20px 20px 4px",
+        }}
+      >
         <Logo />
+        <Routes>
+          <Route path="/year" element={<YearBadge />} />
+          <Route path="*" element={null} />
+        </Routes>
       </header>
       <Routes>
         <Route path="/" element={<ShelfPage />} />
