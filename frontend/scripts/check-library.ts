@@ -6,7 +6,12 @@
 import assert from "node:assert/strict";
 import {
   DEFAULT_ROW_WIDTH,
+  IMAGE_SPINE_MAX_WIDTH,
   LIBRARY_SPINE_GAP,
+  PLACEHOLDER_RATIO,
+  imageSpineWidth,
+  isPlaceholderSpine,
+  resolveFace,
   SHELF_ORDER,
   SPINE_HEIGHT_DEFAULT,
   SPINE_HEIGHTS,
@@ -251,6 +256,62 @@ check("시트 대체 표지 색: 색 키 → BookCard seed (spine-N → N-1), �
   assert.equal(coverColorSeed("spine-6"), 5);
   assert.equal(coverColorSeed("spine-7"), 0);
   assert.equal(coverColorSeed("#ffffff"), 0);
+});
+
+// ---- 책등 이미지 실제 비율 (#77 브라우저 확인 후 수정) ----
+check("이미지 폭: 실제 비율 × 높이, 24px 아래는 24px(이미지는 가운데), 위로는 56px까지", () => {
+  assert.equal(IMAGE_SPINE_MAX_WIDTH, 56);
+  // 30×200 이미지를 136px 높이로: 20.4 → 24 (하한)
+  assert.equal(imageSpineWidth(30, 200, 136), 24);
+  // 40×200 → 27.2 → 27
+  assert.equal(imageSpineWidth(40, 200, 136), 27);
+  // 60×200 → 40.8 → 41
+  assert.equal(imageSpineWidth(60, 200, 136), 41);
+  // 0.3 비율 × 152 = 45.6 → 46
+  assert.equal(imageSpineWidth(60, 200, 152), 46);
+  // 상한
+  assert.equal(imageSpineWidth(100, 200, 152), 56);
+});
+
+check("플레이스홀더 판정: 폭/높이가 0.35보다 넓으면(또는 크기를 모르면) 진짜 책등이 아니다", () => {
+  assert.equal(PLACEHOLDER_RATIO, 0.35);
+  assert.equal(isPlaceholderSpine(30, 600), false);
+  assert.equal(isPlaceholderSpine(50, 200), false);
+  assert.equal(isPlaceholderSpine(70, 200), false); // 0.35 딱 = 책등으로 본다
+  assert.equal(isPlaceholderSpine(71, 200), true);
+  assert.equal(isPlaceholderSpine(500, 500), true); // 정사각 "이미지 준비중"
+  assert.equal(isPlaceholderSpine(0, 0), true);
+  assert.equal(isPlaceholderSpine(10, 0), true);
+});
+
+check("이미지 상태 반영: 불러오기 전은 판형 폭으로 자리만, 진짜 책등이면 비율 폭, 플레이스홀더·실패면 색 책등", () => {
+  const face = spineFace(book(1, { bookInfo: { title: "가", spineUrl: "https://example.test/s", length: 225, height: 25 } }));
+  assert.equal(face.width, 34);
+
+  assert.deepEqual(resolveFace(face, undefined), face);
+  assert.deepEqual(resolveFace(face, { kind: "loaded", naturalWidth: 40, naturalHeight: 200 }), { ...face, width: 27 });
+
+  const placeholder = resolveFace(face, { kind: "loaded", naturalWidth: 300, naturalHeight: 300 });
+  assert.deepEqual(placeholder, { ...face, kind: "color", url: null });
+
+  const failed = resolveFace(face, { kind: "failed" });
+  assert.deepEqual(failed, { ...face, kind: "color", url: null });
+});
+
+check("이미지 상태 반영: 원래 색 책등(이미지 없음)은 상태와 관계없이 그대로", () => {
+  const color = spineFace(book(2, { source: "CUSTOM", bookInfo: null }));
+  assert.deepEqual(resolveFace(color, { kind: "loaded", naturalWidth: 40, naturalHeight: 200 }), color);
+  assert.deepEqual(resolveFace(color, { kind: "failed" }), color);
+});
+
+check("이미지 폭이 바뀌면 줄 나누기도 바뀐다 (판형 폭 34px은 9권 + 1권 → 실제 비율 폭 24px이면 10권이 한 줄)", () => {
+  const faces = Array.from({ length: 10 }, (_, i) =>
+    spineFace(book(i, { bookInfo: { title: "가", spineUrl: "https://example.test/s", length: 225, height: 25 } })),
+  );
+  const before = splitRows(faces, (f) => f.width, DEFAULT_ROW_WIDTH, LIBRARY_SPINE_GAP);
+  assert.deepEqual(before.map((r) => r.length), [9, 1]);
+  const after = faces.map((f) => resolveFace(f, { kind: "loaded", naturalWidth: 30, naturalHeight: 200 }));
+  assert.deepEqual(splitRows(after, (f) => f.width, DEFAULT_ROW_WIDTH, LIBRARY_SPINE_GAP).map((r) => r.length), [10]);
 });
 
 console.log(`\n${passed}개 확인 통과`);
