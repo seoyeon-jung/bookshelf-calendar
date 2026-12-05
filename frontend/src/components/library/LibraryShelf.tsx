@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { MyBookItem } from "../../api/myBooks";
 import { useElementWidth } from "../../hooks/useElementWidth";
 import {
@@ -5,10 +6,12 @@ import {
   LIBRARY_SPINE_GAP,
   emptyShelfText,
   libraryShelfName,
+  resolveFace,
   spineFace,
   spineLabel,
   splitRows,
   type LibraryShelf as Shelf,
+  type SpineImageState,
 } from "../../shelf/library";
 import { LibrarySpine } from "./LibrarySpine";
 import styles from "./LibraryShelf.module.css";
@@ -24,12 +27,21 @@ type LibraryShelfProps = {
 
 /**
  * 서재의 상태 선반 하나 (#77): 이름·권수 + 나무 틀 안의 선반 줄들.
- * 책등은 판형대로 폭이 달라서, 틀의 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춰 넘치면 다음 줄로 넘긴다.
+ * 책등은 폭이 서로 달라서, 틀의 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춰 넘치면 다음 줄로 넘긴다.
+ * 이미지 책등은 판형 폭으로 자리를 잡았다가, 이미지를 불러오면 실제 비율 폭(또는 대체 색 책등)으로 바꾸고 줄을 다시 나눈다.
  */
 export function LibraryShelf({ shelf, selectedId, onOpen }: LibraryShelfProps) {
   const [frameRef, measured] = useElementWidth<HTMLDivElement>();
   const rowWidth = measured ? measured - ROW_PADDING * 2 : DEFAULT_ROW_WIDTH;
-  const faces = shelf.books.map((book) => ({ book, face: spineFace(book) }));
+  // 책등 이미지 URL별 불러오기 결과 (화면 메모리에만, 저장 없음)
+  const [imageStates, setImageStates] = useState<ReadonlyMap<string, SpineImageState>>(new Map());
+  const setImageState = (url: string, state: SpineImageState) =>
+    setImageStates((prev) => new Map(prev).set(url, state));
+  const faces = shelf.books.map((book) => {
+    const base = spineFace(book);
+    const state = base.url === null ? undefined : imageStates.get(base.url);
+    return { book, face: resolveFace(base, state), loading: base.kind === "image" && state === undefined };
+  });
   const rows = splitRows(faces, (f) => f.face.width, rowWidth, LIBRARY_SPINE_GAP);
   const headingId = `library-shelf-${shelf.status}`;
 
@@ -47,13 +59,20 @@ export function LibraryShelf({ shelf, selectedId, onOpen }: LibraryShelfProps) {
         ) : (
           rows.map((row) => (
             <ul key={row[0].book.userBookId} className={styles.row}>
-              {row.map(({ book, face }) => (
+              {row.map(({ book, face, loading }) => (
                 <li key={book.userBookId} className={styles.slot}>
                   <LibrarySpine
                     face={face}
+                    loading={loading}
                     label={spineLabel(book)}
                     selected={selectedId === book.userBookId}
                     onOpen={() => onOpen(book)}
+                    onImageLoad={(naturalWidth, naturalHeight) => {
+                      if (face.url) setImageState(face.url, { kind: "loaded", naturalWidth, naturalHeight });
+                    }}
+                    onImageError={() => {
+                      if (face.url) setImageState(face.url, { kind: "failed" });
+                    }}
                   />
                 </li>
               ))}

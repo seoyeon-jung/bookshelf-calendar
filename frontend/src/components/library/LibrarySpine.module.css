@@ -25,16 +25,23 @@
   transform: translateY(-4px);
 }
 
+/* 이미지 책등: 띠 없이 이미지만 (배경색은 inline style의 책 색) */
 .image {
-  background: var(--color-shelf-inner);
+  background-image: none;
 }
 
-/* 예스24 책등 이미지는 책등 크기에 꽉 채운다 (비율이 조금 달라도 빈틈 없이) */
+/* 예스24 책등 이미지는 잘리지 않게 비율을 지켜 넣는다 (contain). 폭은 실제 비율로 정해서 보통 빈틈이 없고,
+   24px 하한에 걸린 아주 얇은 책만 좌우에 책 색이 남는다 */
 .img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+}
+
+/* 불러오는 동안·판정 전에는 숨긴다 ("이미지 준비중" 대체 이미지가 잠깐 보이지 않게) */
+.hidden {
+  visibility: hidden;
 }
 
 /* 색 책등: 위아래 띠 (월간 책장 Spine과 같은 규칙) */

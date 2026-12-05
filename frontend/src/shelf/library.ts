@@ -175,6 +175,46 @@ export function spineFace(book: LibraryBook): SpineFace {
   };
 }
 
+// ---- 책등 이미지 실제 비율 ----
+// 판형 mm로 정한 폭에 이미지를 꽉 채우면(cover) 위아래·좌우가 잘려 책등 글자가 잘린다.
+// 그래서 높이는 3단계 그대로 두고, 폭은 불러온 이미지의 실제 비율로 다시 정한다.
+
+/** 이미지 책등 폭 상한(px). 높이 152px × 플레이스홀더 기준 0.35 = 53px라 진짜 책등은 거의 닿지 않는다 */
+export const IMAGE_SPINE_MAX_WIDTH = 56;
+
+/**
+ * 진짜 책등 이미지는 아주 세로로 길다 (폭/높이 대략 0.05~0.25).
+ * 예스24는 책등 이미지가 없을 때 404 대신 "이미지 준비중" 흰 이미지를 돌려줘서 onError가 불리지 않는다.
+ * 이 비율보다 넓으면 그 대체 이미지로 보고 색 책등으로 바꾼다. [추측] 기준값 0.35는 실제 이미지 크기를 재 보지 않고 정한 값
+ */
+export const PLACEHOLDER_RATIO = 0.35;
+
+export type SpineImageState = { kind: "loaded"; naturalWidth: number; naturalHeight: number } | { kind: "failed" };
+
+/** 불러온 이미지가 진짜 책등이 아닌지 (크기를 모르면 진짜가 아니라고 본다) */
+export function isPlaceholderSpine(naturalWidth: number, naturalHeight: number): boolean {
+  if (naturalWidth <= 0 || naturalHeight <= 0) return true;
+  return naturalWidth / naturalHeight > PLACEHOLDER_RATIO;
+}
+
+/** 이미지 비율 × 책등 높이 = 폭. 24px보다 좁으면 24px(이미지는 가운데, 남는 폭은 책 색), 56px까지 */
+export function imageSpineWidth(naturalWidth: number, naturalHeight: number, height: number): number {
+  const w = Math.round((naturalWidth / naturalHeight) * height);
+  return Math.min(IMAGE_SPINE_MAX_WIDTH, Math.max(SPINE_WIDTH_MIN, w));
+}
+
+/**
+ * 이미지를 불러온 결과를 책등 모양에 반영한다. 불러오기 전(undefined)은 판형 폭으로 자리만 잡고,
+ * 진짜 책등이면 실제 비율 폭, 플레이스홀더·실패면 색 책등 + 세로 제목 (폭은 판형 폭)
+ */
+export function resolveFace(face: SpineFace, state: SpineImageState | undefined): SpineFace {
+  if (face.kind !== "image" || state === undefined) return face;
+  if (state.kind === "failed" || isPlaceholderSpine(state.naturalWidth, state.naturalHeight)) {
+    return { ...face, kind: "color", url: null };
+  }
+  return { ...face, width: imageSpineWidth(state.naturalWidth, state.naturalHeight, face.height) };
+}
+
 /** 시트의 회독 문구: "2회독 · 2026-11-15 완독". 회독이 없으면(WISH) null */
 export function cycleText(book: LibraryBook): string | null {
   const cycle = book.currentCycle;
