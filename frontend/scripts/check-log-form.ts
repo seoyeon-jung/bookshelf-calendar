@@ -5,8 +5,14 @@
  */
 import assert from "node:assert/strict";
 import {
+  alreadyInShelfAction,
+  alreadyInShelfMessage,
+  bookPickErrorText,
   draftSummary,
+  finderButtonLabel,
   isLoggableStatus,
+  mergeLoggableBooks,
+  resolveButtonLabel,
   logLinkLabel,
   MEMO_MAX,
   orderLoggableBooks,
@@ -325,6 +331,104 @@ check("보내는 중이면 '꽂는 중…' (권수·다시 보내기와 상관�
 check("고른 책이 없으면 '책을 골라 주세요'", () => {
   assert.equal(submitLabel({ count: 0, pending: false, retry: false }), "책을 골라 주세요");
   assert.equal(submitLabel({ count: 0, pending: false, retry: true }), "책을 골라 주세요");
+});
+
+// 기록 화면에서 검색해 담기 (#71)
+
+check("이번에 담은 책이 앞에, 그다음 읽는 중·멈춤 순서", () => {
+  const added = [{ userBookId: 9 }];
+  const reading = [{ userBookId: 1 }, { userBookId: 2 }];
+  const paused = [{ userBookId: 3 }];
+  assert.deepEqual(
+    mergeLoggableBooks(added, reading, paused).map((b) => b.userBookId),
+    [9, 1, 2, 3],
+  );
+});
+
+check("담은 뒤 다시 조회해 목록에 같은 책이 들어와도 한 번만 (자리는 담은 자리 그대로)", () => {
+  const added = [{ userBookId: 9, from: "added" }];
+  const reading = [
+    { userBookId: 9, from: "server" },
+    { userBookId: 1, from: "server" },
+  ];
+  const merged = mergeLoggableBooks(added, reading, []);
+  assert.deepEqual(
+    merged.map((b) => b.userBookId),
+    [9, 1],
+  );
+  assert.equal(merged[0].from, "added");
+});
+
+check("아무것도 담지 않았으면 기존 순서(orderLoggableBooks)와 같다", () => {
+  const reading = [{ userBookId: 1 }, { userBookId: 2 }];
+  const paused = [{ userBookId: 2 }, { userBookId: 3 }];
+  assert.deepEqual(mergeLoggableBooks([], reading, paused), orderLoggableBooks(reading, paused));
+  assert.deepEqual(mergeLoggableBooks([], undefined, undefined), []);
+});
+
+const shelf = [
+  { userBookId: 1, status: "READING", itemId: 101 },
+  { userBookId: 2, status: "PAUSED", itemId: 102 },
+  { userBookId: 3, status: "DONE", itemId: 103 },
+  { userBookId: 4, status: "WISH", itemId: 104 },
+  { userBookId: 5, status: "READING", itemId: null },
+];
+
+check("서재에 읽는 중·멈춤으로 있으면 그 책을 고른다", () => {
+  assert.deepEqual(alreadyInShelfAction(101, shelf), { kind: "pick", userBookId: 1 });
+  assert.deepEqual(alreadyInShelfAction(102, shelf), { kind: "pick", userBookId: 2 });
+});
+
+check("다 읽은 책은 다시 읽기, 읽고 싶은 책은 읽는 중으로 바꾸기를 권한다", () => {
+  assert.deepEqual(alreadyInShelfAction(103, shelf), { kind: "reread", userBookId: 3 });
+  assert.deepEqual(alreadyInShelfAction(104, shelf), { kind: "start-reading", userBookId: 4 });
+});
+
+check("목록에 없으면 unknown (목록을 아직 못 받았을 때도)", () => {
+  assert.deepEqual(alreadyInShelfAction(999, shelf), { kind: "unknown" });
+  assert.deepEqual(alreadyInShelfAction(101, undefined), { kind: "unknown" });
+  assert.deepEqual(alreadyInShelfAction(101, []), { kind: "unknown" });
+});
+
+check("직접 등록한 책(itemId 없음)은 검색 결과와 맞추지 않는다", () => {
+  assert.deepEqual(alreadyInShelfAction(0, shelf), { kind: "unknown" });
+});
+
+check("서재에 있는 책 안내는 합니다체", () => {
+  assert.equal(alreadyInShelfMessage("reread"), "다 읽은 책입니다. 다시 읽기를 시작하면 바로 고를 수 있습니다.");
+  assert.equal(
+    alreadyInShelfMessage("start-reading"),
+    "읽고 싶은 책에 담겨 있습니다. 읽는 중으로 바꾸면 바로 고를 수 있습니다.",
+  );
+  assert.equal(alreadyInShelfMessage("unknown"), "이미 서재에 있는 책입니다. 서재에서 확인해 주세요.");
+});
+
+check("다시 읽기·읽는 중으로 바꾸기 버튼 문구 (누르는 중이면 '바꾸는 중…')", () => {
+  assert.equal(resolveButtonLabel("reread", false), "다시 읽기 시작하고 고르기");
+  assert.equal(resolveButtonLabel("start-reading", false), "읽는 중으로 바꾸고 고르기");
+  assert.equal(resolveButtonLabel("reread", true), "바꾸는 중…");
+  assert.equal(resolveButtonLabel("start-reading", true), "바꾸는 중…");
+});
+
+check("검색 결과 버튼: 위 목록에 있으면 고르기만, 없으면 담고 고르기, 누르는 중이면 '담는 중…'", () => {
+  assert.equal(finderButtonLabel({ inList: false, pending: false }), "담고 고르기");
+  assert.equal(finderButtonLabel({ inList: true, pending: false }), "위 목록에서 고르기");
+  assert.equal(finderButtonLabel({ inList: false, pending: true }), "담는 중…");
+});
+
+check("담기·상태 바꾸기 오류 문구 (합니다체, 10권 초과는 정해진 문구)", () => {
+  assert.equal(
+    bookPickErrorText("READING_LIMIT_EXCEEDED"),
+    "지금 10권을 읽고 있습니다. 한 권을 잠시 멈춤으로 바꿔 주세요.",
+  );
+  assert.equal(
+    bookPickErrorText("INVALID_STATUS_TRANSITION"),
+    "지금 상태에서는 바꿀 수 없습니다. 새로고침해 주세요.",
+  );
+  assert.equal(bookPickErrorText("NOT_FOUND"), "서재에서 찾을 수 없는 책입니다. 새로고침해 주세요.");
+  // 나머지(네트워크·CSRF·도서 없음 등)는 null → 공통 문구(quickDoneErrorMessage)로 넘긴다
+  assert.equal(bookPickErrorText("BOOK_NOT_FOUND"), null);
+  assert.equal(bookPickErrorText(undefined), null);
 });
 
 console.log(`\n${passed}개 확인 통과`);
