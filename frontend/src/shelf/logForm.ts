@@ -63,6 +63,27 @@ export function validateLogDraft(draft: LogDraft): LogDraftResult {
   return { ok: true, content: { startPage, endPage, memo } };
 }
 
+/**
+ * 고른 카드의 한 줄 버튼 글자: 적은 쪽수·메모 요약. 아무것도 없으면 "쪽수·메모 적기".
+ * 쪽수는 parsePageInput으로 읽어 숫자로 보여 주고, 잘못된 값이면 다시 확인하라고 알린다.
+ */
+export function draftSummary(draft: LogDraft): string {
+  const start = parsePageInput(draft.startPage);
+  const end = parsePageInput(draft.endPage);
+  const parts: string[] = [];
+  if (start === undefined || end === undefined) {
+    parts.push("쪽수를 확인해 주세요");
+  } else if (start !== null && end !== null) {
+    parts.push(start === end ? `${start}쪽` : `${start}~${end}쪽`);
+  } else if (start !== null) {
+    parts.push(`${start}쪽부터`);
+  } else if (end !== null) {
+    parts.push(`${end}쪽까지`);
+  }
+  if (draft.memo.trim() !== "") parts.push("메모 있음");
+  return parts.length > 0 ? parts.join(" · ") : "쪽수·메모 적기";
+}
+
 /** 입력 오류 문구 (합니다체) */
 export function logDraftErrorMessage(error: LogDraftError): string {
   switch (error) {

@@ -247,3 +247,9 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
+
+/* 시트 안 "적었습니다": 세로 flex 안이라 늘어나지 않게 하고 입력란과 조금 띄운다 */
+.sheetDone {
+  flex: none;
+  margin-top: 8px;
+}
