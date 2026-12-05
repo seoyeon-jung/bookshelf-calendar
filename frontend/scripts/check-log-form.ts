@@ -413,7 +413,7 @@ check("다시 읽기·읽는 중으로 바꾸기 버튼 문구 (누르는 중이
 
 check("검색 결과 버튼: 위 목록에 있으면 고르기만, 없으면 담고 고르기, 누르는 중이면 '담는 중…'", () => {
   assert.equal(finderButtonLabel({ inList: false, pending: false }), "담고 고르기");
-  assert.equal(finderButtonLabel({ inList: true, pending: false }), "위 목록에서 고르기");
+  assert.equal(finderButtonLabel({ inList: true, pending: false }), "목록에서 고르기");
   assert.equal(finderButtonLabel({ inList: false, pending: true }), "담는 중…");
 });
 

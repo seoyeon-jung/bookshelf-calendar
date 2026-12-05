@@ -228,7 +228,7 @@ export function resolveButtonLabel(kind: "reread" | "start-reading", pending: bo
 /** 검색 결과 행 버튼 글자. 위 목록에 이미 있는 책은 서버에 보내지 않고 고르기만 한다 */
 export function finderButtonLabel({ inList, pending }: { inList: boolean; pending: boolean }): string {
   if (pending) return "담는 중…";
-  return inList ? "위 목록에서 고르기" : "담고 고르기";
+  return inList ? "목록에서 고르기" : "담고 고르기";
 }
 
 /**
