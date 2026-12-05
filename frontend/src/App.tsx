@@ -1,6 +1,5 @@
-import { Routes, Route, NavLink, useMatch } from "react-router-dom";
+import { Routes, Route, NavLink, Navigate, useMatch } from "react-router-dom";
 import { Logo } from "./components/Logo";
-import { SearchPage } from "./pages/SearchPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
 import { ShelfPage } from "./pages/ShelfPage";
@@ -26,13 +25,6 @@ const ShelfIcon = (
 const YearShelfIcon = (
   <svg {...iconProps}>
     <path d="M4 4h16v16H4zM4 9h16M4 14h16" />
-  </svg>
-);
-// 검색은 시안에 없어 같은 선 스타일의 돋보기로 그린다
-const SearchIcon = (
-  <svg {...iconProps}>
-    <circle cx="11" cy="11" r="7" />
-    <path d="M20 20l-4.5-4.5" />
   </svg>
 );
 const LibraryIcon = (
@@ -66,7 +58,8 @@ export default function App() {
         <Route path="/year" element={<YearShelfPage />} />
         <Route path="/year/add" element={<YearAddPage />} />
         <Route path="/add" element={<LogPage />} />
-        <Route path="/search" element={<SearchPage />} />
+        {/* 검색 탭은 하루 기록의 "다른 책 찾기"로 합쳤다 (#71). 예전 링크는 기록 화면으로 보내고 방문 기록에 남기지 않는다 */}
+        <Route path="/search" element={<Navigate to="/add" replace />} />
         <Route path="/library" element={<LibraryPage />} />
       </Routes>
       <nav className={styles.tabBar}>
@@ -77,10 +70,6 @@ export default function App() {
         <NavLink to="/year" className={styles.tab}>
           {YearShelfIcon}
           올해 책장
-        </NavLink>
-        <NavLink to="/search" className={styles.tab}>
-          {SearchIcon}
-          검색
         </NavLink>
         <NavLink to="/library" className={styles.tab}>
           {LibraryIcon}
