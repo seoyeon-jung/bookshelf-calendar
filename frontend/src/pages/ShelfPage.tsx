@@ -130,19 +130,6 @@ export function ShelfPage() {
         )}
       </p>
 
-      {readingNow.data && (
-        <>
-          <ReadingNowStrip
-            items={readingNow.data.items}
-            limit={READING_LIMIT}
-            colorOf={colorOf}
-            onOpen={() => setSheet("reading")}
-          />
-          {/* 카드에 책 제목이 보이므로 아래에 출처 한 줄 (링크는 버튼 안에 넣을 수 없어 카드 밖에 둔다) */}
-          {readingNow.data.items.length > 0 && <Attribution attribution={readingNow.data.attribution} />}
-        </>
-      )}
-
       <div className={styles.weekdays} aria-hidden="true">
         {DAY_NAMES.map((name, i) => (
           <span key={name} className={i === 0 ? styles.sunday : undefined}>
@@ -172,6 +159,20 @@ export function ShelfPage() {
       </div>
 
       <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
+
+      {/* 책장이 첫 화면의 주인공이라 펼쳐둔 책은 책장 아래에 둔다 (사용자 피드백) */}
+      {readingNow.data && (
+        <>
+          <ReadingNowStrip
+            items={readingNow.data.items}
+            limit={READING_LIMIT}
+            colorOf={colorOf}
+            onOpen={() => setSheet("reading")}
+          />
+          {/* 카드에 책 제목이 보이므로 아래에 출처 한 줄 (링크는 버튼 안에 넣을 수 없어 카드 밖에 둔다) */}
+          {readingNow.data.items.length > 0 && <Attribution attribution={readingNow.data.attribution} />}
+        </>
+      )}
 
       <BottomSheet
         open={sheet !== null}
