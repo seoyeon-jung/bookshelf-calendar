@@ -36,7 +36,7 @@ public interface ReadingLogRepository extends JpaRepository<ReadingLog, Long> {
 	 */
 	@Query("""
 			select new com.bookshelf.calendar.domain.reading.CalendarLogRow(
-			    l.readDate, l.startPage, l.endPage, c.cycleNo, ub.id, b.id, b.source, b.yes24ItemId,
+			    l.id, l.readDate, l.startPage, l.endPage, l.memo, c.cycleNo, ub.id, b.id, b.source, b.yes24ItemId,
 			    b.customTitle, b.customPageCount)
 			from ReadingLog l join l.cycle c join c.userBook ub join ub.book b
 			where l.user.id = :userId and ub.user.id = :userId

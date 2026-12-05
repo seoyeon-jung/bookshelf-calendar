@@ -57,9 +57,11 @@ public class CalendarQueryService {
 	 * @param pagesRead 시작·끝 쪽이 둘 다 있을 때만
 	 * @param itemId YES24 상품번호 (상품 상세 링크용). CUSTOM 책은 null
 	 * @param missingReason YES24 책의 도서 정보가 없는 이유. 정보가 있거나 CUSTOM 책이면 null
+	 * @param logId 기록 id (#73 고치기·지우기). startPage·endPage·memo는 사용자가 적은 그대로 (없으면 null)
 	 */
 	public record Spine(Long userBookId, int cycleNo, String title, String color, Integer pagesRead, int heightLevel,
-			boolean continuesFromPrevDay, boolean continuesToNextDay, Long itemId, MissingReason missingReason) {
+			boolean continuesFromPrevDay, boolean continuesToNextDay, Long itemId, MissingReason missingReason,
+			Long logId, Integer startPage, Integer endPage, String memo) {
 	}
 
 	public record Day(LocalDate date, List<Spine> spines) {
@@ -136,7 +138,8 @@ public class CalendarQueryService {
 			}
 		}
 		return new Spine(row.userBookId(), row.cycleNo(), title, colorKey(row.bookId()),
-				pagesRead(row.startPage(), row.endPage()), heightLevel(pages), fromPrev, toNext, itemId, missingReason);
+				pagesRead(row.startPage(), row.endPage()), heightLevel(pages), fromPrev, toNext, itemId, missingReason,
+				row.logId(), row.startPage(), row.endPage(), row.memo());
 	}
 
 	/** 책 분량 단계 (책등 높이): ~200 / ~350 / ~500 / 501 이상 → 1~4. 쪽수를 모르면(null, 0 이하) 2 */
