@@ -84,6 +84,13 @@ export function draftSummary(draft: LogDraft): string {
   return parts.length > 0 ? parts.join(" · ") : "쪽수·메모 적기";
 }
 
+/** 꽂기 버튼 문구 (화면 아래 고정 버튼·시트 버튼 공용). retry는 실패한 책만 남아 다시 보내는 경우 */
+export function submitLabel({ count, pending, retry }: { count: number; pending: boolean; retry: boolean }): string {
+  if (pending) return "꽂는 중…";
+  if (count === 0) return "책을 골라 주세요";
+  return `${count}권 ${retry ? "다시 꽂기" : "꽂기"}`;
+}
+
 /** 입력 오류 문구 (합니다체) */
 export function logDraftErrorMessage(error: LogDraftError): string {
   switch (error) {

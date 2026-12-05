@@ -18,6 +18,7 @@ import {
   parseReadDateParam,
   scrollBehaviorFor,
   splitResults,
+  submitLabel,
   validateLogDraft,
   type LogDraft,
 } from "../shelf/logForm";
@@ -25,8 +26,10 @@ import styles from "./LogPage.module.css";
 
 const EMPTY_DRAFT: LogDraft = { startPage: "", endPage: "", memo: "" };
 
-/** 도서 정보를 불러오지 못한 책의 제목 자리 문구 (카드·시트 제목 공용) */
+/** 도서 정보를 불러오지 못한 책의 카드 제목 자리 문구 */
 const BOOK_FALLBACK = "책 정보를 불러오지 못했습니다";
+/** 도서 정보를 불러오지 못한 책의 쪽수·메모 시트 제목 */
+const SHEET_FALLBACK_TITLE = "쪽수·메모 적기";
 
 /**
  * 하루 기록 (/add, 기획서 4.4). 날짜 → 읽은 책(여러 권) → 책별 쪽수·메모(선택) → 꽂기 → 책장의 그 날로 이동.
@@ -96,8 +99,7 @@ export function LogPage() {
   };
 
   const toggleBook = (id: number) => {
-    // 고를 때(해제가 아닐 때)는 쪽수·메모 시트를 바로 연다. 적지 않고 닫아도 꽂을 수 있다
-    if (!selected.has(id)) setSheetBookId(id);
+    // 고르기만 한다. 쪽수·메모는 고른 카드의 요약 버튼으로 시트를 열어 적는다
     setSelected((prev) => toggleSet(prev, id));
     setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
   };
@@ -109,6 +111,8 @@ export function LogPage() {
   const submit = () => {
     if (mutation.isPending || selected.size === 0) return;
     setNotice("");
+    // 시트에서 꽂았어도 결과(날짜 오류·서버 오류·일부 실패)는 화면에 나오므로 먼저 닫는다. 입력 오류면 아래에서 그 책 시트를 다시 연다
+    setSheetBookId(null);
     // 자정을 넘겨 화면을 열어 두었을 수도 있어 보낼 때의 오늘로 다시 검사한다 (서버 FUTURE_READ_DATE가 마지막 안전망)
     if (!parseReadDateParam(date, todayKst())) {
       setFormError("읽은 날을 오늘이나 그 이전 날짜로 골라 주세요.");
@@ -249,126 +253,132 @@ export function LogPage() {
             {error}
           </p>
         )}
-        <button type="button" className={`${styles.primary} ${styles.sheetDone}`} onClick={() => setSheetBookId(null)}>
-          적었습니다
-        </button>
+        <div className={styles.sheetActions}>
+          <button type="button" className={styles.primary} disabled={submitDisabled} onClick={submit}>
+            {submitText}
+          </button>
+          <button type="button" className={styles.button} onClick={() => setSheetBookId(null)}>
+            닫기
+          </button>
+        </div>
         <p className={styles.hint}>적지 않아도 꽂을 수 있습니다.</p>
       </div>
     );
   };
 
+  // 꽂기 버튼(화면 아래 고정·시트 안)은 같은 문구·같은 비활성 조건을 쓴다
+  const submitDisabled = selected.size === 0 || mutation.isPending;
+  const submitText = submitLabel({ count: selected.size, pending: mutation.isPending, retry: hasFailed });
+
   return (
-    <main className={styles.page}>
-      <h1 className={styles.heading}>오늘 읽은 책 꽂기</h1>
-      <p className={styles.lead}>읽은 날과 책을 고르고 꽂아 주세요. 쪽수와 메모는 적지 않아도 됩니다.</p>
+    <>
+      <main className={styles.page}>
+        <h1 className={styles.heading}>오늘 읽은 책 꽂기</h1>
+        <p className={styles.lead}>읽은 날과 책을 고르고 꽂아 주세요. 쪽수와 메모는 적지 않아도 됩니다.</p>
 
-      <section className={styles.step} aria-labelledby="log-date-heading">
-        <h2 className={styles.subheading} id="log-date-heading">
-          읽은 날
-        </h2>
-        <div className={styles.dateRow}>
-          <input
-            className={styles.dateInput}
-            type="date"
-            aria-label="읽은 날"
-            value={date}
-            max={today}
-            required
-            onChange={(e) => changeDate(e.target.value)}
-          />
-          <button
-            type="button"
-            className={styles.chip}
-            aria-pressed={date === today}
-            onClick={() => changeDate(today)}
-          >
-            오늘
-          </button>
-          <button
-            type="button"
-            className={styles.chip}
-            aria-pressed={date === yesterday}
-            onClick={() => changeDate(yesterday)}
-          >
-            어제
-          </button>
-        </div>
-        {parseReadDateParam(date, today) && <p className={styles.meta}>{formatMonthDay(date)}에 읽은 책을 꽂습니다.</p>}
-      </section>
-
-      <section className={styles.step} aria-labelledby="log-books-heading">
-        <h2 className={styles.subheading} id="log-books-heading">
-          읽은 책
-        </h2>
-        {listError ? (
-          <div className={styles.message} role="alert">
-            {isUnauthorized(listError) ? (
-              <>
-                <p>로그인하면 기록할 수 있습니다.</p>
-                <a className={styles.button} href={LOGIN_URL}>
-                  로그인하기
-                </a>
-              </>
-            ) : (
-              <p>{errorMessage(listError)}</p>
-            )}
+        <section className={styles.step} aria-labelledby="log-date-heading">
+          <h2 className={styles.subheading} id="log-date-heading">
+            읽은 날
+          </h2>
+          <div className={styles.dateRow}>
+            <input
+              className={styles.dateInput}
+              type="date"
+              aria-label="읽은 날"
+              value={date}
+              max={today}
+              required
+              onChange={(e) => changeDate(e.target.value)}
+            />
+            <button
+              type="button"
+              className={styles.chip}
+              aria-pressed={date === today}
+              onClick={() => changeDate(today)}
+            >
+              오늘
+            </button>
+            <button
+              type="button"
+              className={styles.chip}
+              aria-pressed={date === yesterday}
+              onClick={() => changeDate(yesterday)}
+            >
+              어제
+            </button>
           </div>
-        ) : isListPending ? (
-          <p className={styles.message} aria-live="polite">
-            읽는 책을 불러오는 중입니다.
+          {parseReadDateParam(date, today) && <p className={styles.meta}>{formatMonthDay(date)}에 읽은 책을 꽂습니다.</p>}
+        </section>
+
+        <section className={styles.step} aria-labelledby="log-books-heading">
+          <h2 className={styles.subheading} id="log-books-heading">
+            읽은 책
+          </h2>
+          {listError ? (
+            <div className={styles.message} role="alert">
+              {isUnauthorized(listError) ? (
+                <>
+                  <p>로그인하면 기록할 수 있습니다.</p>
+                  <a className={styles.button} href={LOGIN_URL}>
+                    로그인하기
+                  </a>
+                </>
+              ) : (
+                <p>{errorMessage(listError)}</p>
+              )}
+            </div>
+          ) : isListPending ? (
+            <p className={styles.message} aria-live="polite">
+              읽는 책을 불러오는 중입니다.
+            </p>
+          ) : books.length === 0 ? (
+            <div className={styles.message}>
+              <p>지금 읽는 책이 없습니다. 검색에서 책을 담아 주세요.</p>
+              <Link className={styles.button} to="/search">
+                책 검색하기
+              </Link>
+            </div>
+          ) : (
+            <ul className={styles.list}>{books.map(renderBook)}</ul>
+          )}
+        </section>
+
+        <p className={styles.notice} aria-live="polite">
+          {notice}
+        </p>
+        {formError && (
+          <p className={styles.error} role="alert">
+            {formError}
           </p>
-        ) : books.length === 0 ? (
-          <div className={styles.message}>
-            <p>지금 읽는 책이 없습니다. 검색에서 책을 담아 주세요.</p>
-            <Link className={styles.button} to="/search">
-              책 검색하기
-            </Link>
-          </div>
-        ) : (
-          <ul className={styles.list}>{books.map(renderBook)}</ul>
         )}
-      </section>
+        {mutation.error && (
+          <p className={styles.error} role="alert">
+            {logErrorMessage(mutation.error)}
+          </p>
+        )}
 
-      <p className={styles.notice} aria-live="polite">
-        {notice}
-      </p>
-      {formError && (
-        <p className={styles.error} role="alert">
-          {formError}
-        </p>
-      )}
-      {mutation.error && (
-        <p className={styles.error} role="alert">
-          {logErrorMessage(mutation.error)}
-        </p>
-      )}
+        {attribution && <Attribution attribution={attribution} />}
 
-      {books.length > 0 && (
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={selected.size === 0 || mutation.isPending}
-            onClick={submit}
-          >
-            {mutation.isPending
-              ? "꽂는 중…"
-              : selected.size === 0
-                ? "책을 골라 주세요"
-                : `${selected.size}권 ${hasFailed ? "다시 꽂기" : "꽂기"}`}
+        <BottomSheet
+          open={sheetBook !== undefined}
+          onClose={() => setSheetBookId(null)}
+          title={sheetBook?.bookInfo?.title ?? SHEET_FALLBACK_TITLE}
+        >
+          {sheetBook && renderSheetForm(sheetBook.userBookId)}
+        </BottomSheet>
+      </main>
+
+      {/*
+        고른 책이 있을 때만 보이는 꽂기 버튼. 하단 탭은 고정이 아니라 #root 맨 끝에 있으므로 main 바로 뒤(탭 바로 위)에 두고 sticky로 붙인다.
+        스크롤 중에는 화면 아래에 붙고, 맨 끝에서는 제자리(탭 바로 위)에 놓여 마지막 카드·출처를 가리지 않는다
+      */}
+      {selected.size > 0 && (
+        <div className={styles.submitBar}>
+          <button type="button" className={styles.primary} disabled={submitDisabled} onClick={submit}>
+            {submitText}
           </button>
         </div>
       )}
-
-      {attribution && <Attribution attribution={attribution} />}
-
-      <BottomSheet
-        open={sheetBook !== undefined}
-        onClose={() => setSheetBookId(null)}
-        title={sheetBook?.bookInfo?.title ?? BOOK_FALLBACK}
-      >
-        {sheetBook && renderSheetForm(sheetBook.userBookId)}
-      </BottomSheet>
-    </main>
+    </>
   );
 }
