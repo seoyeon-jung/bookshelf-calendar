@@ -158,7 +158,7 @@ export function YearShelfPage() {
       {/* 하단 한 줄 + 출처 (YES24 약관 제6조 ③). 문구와 링크는 서버 응답의 attribution을 그대로 쓴다 */}
       {data && (
         <p className={styles.footnote}>
-          <span>12월 선반 끝에 누운 책은 지금 읽고 있는 책입니다</span>
+          <span>12월 끝에 누운 책은 지금 읽는 책입니다</span>
           <span aria-hidden="true">·</span>
           <a className={styles.footnoteLink} href={data.attribution.url} target="_blank" rel="noopener noreferrer">
             {data.attribution.text}
