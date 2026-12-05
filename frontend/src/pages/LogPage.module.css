@@ -253,13 +253,17 @@
   min-height: var(--tap-primary);
 }
 
-/* 화면 아래 고정 꽂기 (main 바로 뒤, 하단 탭 바로 위). #root 안이라 --app-max-width를 넘지 않는다 */
+/*
+  화면 아래 고정 꽂기 (main 바로 뒤, 하단 탭 바로 위). #root 안이라 --app-max-width를 넘지 않는다.
+  하단 탭도 sticky로 화면 아래에 붙으므로 탭 높이(+ 안전 영역)만큼 띄워 탭 바로 위에 붙인다 (#62).
+  안전 영역 여백은 하단 탭이 맡는다
+*/
 .submitBar {
   position: sticky;
-  bottom: 0;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
   z-index: 1;
   display: flex;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  padding: 8px 16px;
   background: var(--color-bg);
   border-top: 1px solid var(--color-border);
 }
