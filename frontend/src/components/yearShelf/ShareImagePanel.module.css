@@ -1,0 +1,69 @@
+/* 공유 이미지: 비율 선택 + 만들기/저장 버튼 + 미리보기. 버튼은 터치 영역 44px 이상 */
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.ratios {
+  display: flex;
+  gap: 8px;
+}
+
+.ratio {
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.ratioSelected {
+  color: var(--color-bg);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.action {
+  min-height: var(--tap-min);
+  padding: 0 18px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.ratio:disabled,
+.action:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.message {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.message:empty {
+  display: none;
+}
+
+/* 9:16은 세로로 길어서 화면 높이의 60%까지만 */
+.preview {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
