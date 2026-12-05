@@ -459,6 +459,33 @@ class MyCalendarApiTest {
 			.andExpect(jsonPath("$.days[0].spines[0].bookInfoUnavailableReason").value(nullValue()));
 	}
 
+	// --- 책등 이미지 (#79) ---
+
+	@Test
+	void 책등_이미지_주소는_도서_정보가_있을_때만_응답에_담고_조회_실패와_CUSTOM은_null() throws Exception {
+		Long me = member("cal-spine");
+		long[] ok = readingBook(me, 936000301L);
+		long[] missing = readingBook(me, 936000302L);
+		long customBookId = customBook(me, 300);
+		long customUb = userBook(me, customBookId, "READING");
+		long customCycle = cycle(customUb, me, 1, null);
+		found(936000301L, 150);
+		given(bookSearchClient.findByItemId(936000302L)).willReturn(Optional.empty());
+		log(me, ok[1], "2026-11-03");
+		log(me, missing[1], "2026-11-03");
+		log(me, customCycle, "2026-11-03");
+
+		calendar(me, "2026-11").andExpect(status().isOk())
+			.andExpect(jsonPath("$.days[0].spines.length()").value(3))
+			.andExpect(jsonPath("$.days[0].spines[0].userBookId").value(ok[0]))
+			.andExpect(jsonPath("$.days[0].spines[0].spineUrl")
+				.value("https://image.yes24.com/goods/936000301/SIDE/L"))
+			.andExpect(jsonPath("$.days[0].spines[1].userBookId").value(missing[0]))
+			.andExpect(jsonPath("$.days[0].spines[1].spineUrl").value(nullValue()))
+			.andExpect(jsonPath("$.days[0].spines[2].userBookId").value(customUb))
+			.andExpect(jsonPath("$.days[0].spines[2].spineUrl").value(nullValue()));
+	}
+
 	// --- CUSTOM 책 ---
 
 	@Test

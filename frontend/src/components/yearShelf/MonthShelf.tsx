@@ -1,14 +1,20 @@
 import type { ReadingBook, ShelfBook } from "../../api/yearShelf";
 import { useElementWidth } from "../../hooks/useElementWidth";
-import { spineColorVar, spineHeight } from "../../shelf/spineSize";
+import { useSpineImages } from "../../hooks/useSpineImages";
+import { imageStatus } from "../../shelf/spineImage";
+import { spineColorVar } from "../../shelf/spineSize";
 import {
   DEFAULT_SHELF_WIDTH,
-  fitSpines,
+  fitVariableSpines,
   lyingStackWidth,
   lyingThickness,
   shelfCountLabel,
+  yearImageWidth,
+  yearSpineHeight,
+  yearSpineWidth,
   type PropKind,
 } from "../../shelf/yearShelf";
+import { SpineImage } from "../SpineImage";
 import { ShelfProp } from "./ShelfProp";
 import styles from "./MonthShelf.module.css";
 
@@ -31,13 +37,31 @@ type MonthShelfProps = {
  * 연간 책장 선반 한 칸 (#58 나무 틀 시안: 밝은 뒤판 + 나무 받침, 왼쪽 위 달 이름, 오른쪽 위 완독 권수).
  * 선반 전체가 버튼이다 (책등은 4~14px라 책등마다 터치 영역 44px을 줄 수 없다).
  * 누르면 그 선반의 책 목록이 바텀 시트로 열린다 (#61).
- * 책등 두께는 선반 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춘다.
+ * 책등은 실제 판형 비율 (#79): 높이 = 세로 mm × 0.25px, 폭 = 책등 이미지 비율(불러오기 전·대체는 두께 mm × 0.25px).
+ * 폭이 책마다 달라서 선반 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춰 같은 비율로 줄이고(fitVariableSpines),
+ * 이미지를 불러와 폭이 바뀌면 다시 계산한다. "이미지 준비중"·실패·CUSTOM은 지금 색 책등(띠 포함).
  */
 export function MonthShelf({ label, name, books, reading = [], prop, selected, onOpen }: MonthShelfProps) {
   const [spinesRef, measured] = useElementWidth<HTMLSpanElement>();
   const shelfWidth = measured || DEFAULT_SHELF_WIDTH;
-  const lengths = reading.map((b) => spineHeight(b.heightLevel));
-  const fit = fitSpines(books.length, Math.max(0, shelfWidth - lyingStackWidth(lengths)));
+  // 책등 이미지 URL별 불러오기 결과 (화면 메모리에만, 저장 없음)
+  const images = useSpineImages();
+  const spines = books.map((b) => {
+    const height = yearSpineHeight(b.lengthMm);
+    const state = images.stateOf(b.spineUrl);
+    const status = b.spineUrl === null ? "fallback" : imageStatus(state);
+    const width =
+      status === "ok" && state?.kind === "loaded"
+        ? yearImageWidth(state.naturalWidth, state.naturalHeight, height)
+        : yearSpineWidth(b.thicknessMm, height);
+    return { book: b, height, width, status };
+  });
+  // 눕힌 책 길이 = 세웠을 때 높이 (같은 실제 비율)
+  const lengths = reading.map((b) => yearSpineHeight(b.lengthMm));
+  const fit = fitVariableSpines(
+    spines.map((s) => s.width),
+    Math.max(0, shelfWidth - lyingStackWidth(lengths)),
+  );
   const thickness = lyingThickness(reading.length);
   const empty = books.length === 0 && reading.length === 0;
 
@@ -60,16 +84,30 @@ export function MonthShelf({ label, name, books, reading = [], prop, selected, o
       <span className={styles.body} aria-hidden="true">
         <span className={styles.label}>{label}</span>
         <span ref={spinesRef} className={styles.spines}>
-          {books.slice(0, fit.visible).map((b) => (
+          {spines.slice(0, fit.visible).map(({ book: b, height, status }, i) => (
             <span
               key={`${b.userBookId}-${b.cycleNo}`}
-              className={`${styles.spine} ${b.cycleNo >= 2 ? styles.reread : ""}`}
+              className={[
+                styles.spine,
+                status === "ok" ? styles.image : "",
+                b.cycleNo >= 2 ? styles.reread : "",
+              ].join(" ")}
               style={{
-                width: fit.width,
-                height: spineHeight(b.heightLevel),
+                width: fit.widths[i],
+                height,
                 backgroundColor: spineColorVar(b.color),
               }}
-            />
+            >
+              {b.spineUrl !== null && status !== "fallback" && (
+                <SpineImage
+                  url={b.spineUrl}
+                  fit="contain"
+                  hidden={status === "loading"}
+                  onLoad={(w, h) => b.spineUrl && images.onLoad(b.spineUrl, w, h)}
+                  onError={() => b.spineUrl && images.onError(b.spineUrl)}
+                />
+              )}
+            </span>
           ))}
           {fit.hidden > 0 && <span className={styles.more}>+{fit.hidden}</span>}
           {empty && prop && <ShelfProp kind={prop} />}

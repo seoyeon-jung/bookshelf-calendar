@@ -41,18 +41,19 @@ public record CalendarResponse(String month, List<Day> days, Attribution attribu
 	 * @param startPage 사용자가 적은 시작 쪽. 없으면 null
 	 * @param endPage 사용자가 적은 끝 쪽. 없으면 null
 	 * @param memo 사용자가 쓴 메모 (사용자 데이터, YES24 정보 아님). 없으면 null
+	 * @param spineUrl 예스24 책등 이미지 주소 (#79, 화면 표시만, 저장 없음). 조회 실패·CUSTOM이면 null
 	 */
 	public record Spine(Long userBookId, int cycleNo, String title, String color, Integer pagesRead, int heightLevel,
 			boolean continuesFromPrevDay, boolean continuesToNextDay,
 			BookInfoUnavailableReason bookInfoUnavailableReason, String detailUrl, Long logId, Integer startPage,
-			Integer endPage, String memo) {
+			Integer endPage, String memo, String spineUrl) {
 
 		static Spine from(CalendarQueryService.Spine spine) {
 			return new Spine(spine.userBookId(), spine.cycleNo(), spine.title(), spine.color(), spine.pagesRead(),
 					spine.heightLevel(), spine.continuesFromPrevDay(), spine.continuesToNextDay(),
 					BookInfoUnavailableReason.from(spine.missingReason()),
 					(spine.itemId() == null) ? null : YES24_DETAIL_URL + spine.itemId(), spine.logId(),
-					spine.startPage(), spine.endPage(), spine.memo());
+					spine.startPage(), spine.endPage(), spine.memo(), spine.spineUrl());
 		}
 
 	}

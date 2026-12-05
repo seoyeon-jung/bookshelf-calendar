@@ -422,6 +422,43 @@ class MyYearShelfApiTest {
 			.andExpect(jsonPath("$.summary.mostReadMonths[0]").value(6));
 	}
 
+	// --- 책등 이미지·실제 크기 (#79) ---
+
+	@Test
+	void 책등_이미지와_실제_크기는_도서_정보가_있을_때만_응답에_담고_조회_실패와_CUSTOM은_null() throws Exception {
+		Long me = member("ys-spine");
+		long[] done = doneOnDay(me, 941000301L, LocalDate.of(2026, 4, 1));
+		long[] missing = doneOnDay(me, 941000302L, LocalDate.of(2026, 4, 2));
+		long[] now = reading(me, 941000303L);
+		long customBookId = customBook(me, 300);
+		long customUb = userBook(me, customBookId, "DONE");
+		cycle(customUb, me, 1, LocalDate.of(2026, 4, 3), "DAY");
+		found(941000301L, 150);
+		given(bookSearchClient.findByItemId(941000302L)).willReturn(Optional.empty());
+		found(941000303L, 150);
+
+		// 샘플 판형: 세로(length) 200mm, 두께(height) 15mm
+		yearShelf(me, "2026").andExpect(status().isOk())
+			.andExpect(jsonPath("$.months[3].books.length()").value(3))
+			.andExpect(jsonPath("$.months[3].books[0].userBookId").value(done[0]))
+			.andExpect(jsonPath("$.months[3].books[0].spineUrl")
+				.value("https://image.yes24.com/goods/941000301/SIDE/L"))
+			.andExpect(jsonPath("$.months[3].books[0].lengthMm").value(200))
+			.andExpect(jsonPath("$.months[3].books[0].thicknessMm").value(15))
+			.andExpect(jsonPath("$.months[3].books[1].userBookId").value(missing[0]))
+			.andExpect(jsonPath("$.months[3].books[1].spineUrl").value(nullValue()))
+			.andExpect(jsonPath("$.months[3].books[1].lengthMm").value(nullValue()))
+			.andExpect(jsonPath("$.months[3].books[1].thicknessMm").value(nullValue()))
+			.andExpect(jsonPath("$.months[3].books[2].userBookId").value(customUb))
+			.andExpect(jsonPath("$.months[3].books[2].spineUrl").value(nullValue()))
+			.andExpect(jsonPath("$.months[3].books[2].lengthMm").value(nullValue()))
+			.andExpect(jsonPath("$.months[3].books[2].thicknessMm").value(nullValue()))
+			.andExpect(jsonPath("$.reading[0].userBookId").value(now[0]))
+			.andExpect(jsonPath("$.reading[0].spineUrl").value("https://image.yes24.com/goods/941000303/SIDE/L"))
+			.andExpect(jsonPath("$.reading[0].lengthMm").value(200))
+			.andExpect(jsonPath("$.reading[0].thicknessMm").value(15));
+	}
+
 	// --- CUSTOM 책 ---
 
 	@Test

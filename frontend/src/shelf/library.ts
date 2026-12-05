@@ -3,6 +3,10 @@
  * (Node 확인 스크립트에서도 import하므로 확장자를 붙인 shelf/* 파일만 import한다)
  */
 import { finishedLabel } from "./quickDone.ts";
+import { imageStatus, ratioWidth, widthCapFor, type SpineImageState } from "./spineImage.ts";
+
+// 책등 이미지 판정은 세 화면 공용(spineImage.ts, #79). 서재 쪽 이름으로도 그대로 쓸 수 있게 다시 내보낸다
+export { PLACEHOLDER_RATIO, isPlaceholderSpine, type SpineImageState } from "./spineImage.ts";
 
 export type LibraryStatus = "READING" | "PAUSED" | "DONE" | "WISH";
 
@@ -100,7 +104,7 @@ export function libraryHeight(lengthMm: number | null): number {
  * 이보다 넓은 이미지는 진짜 책등이 아니라고 보므로 폭도 여기까지 (정수 계산이라 소수 오차 없음)
  */
 export function spineWidthMax(height: number): number {
-  return Math.floor((height * PLACEHOLDER_PERCENT) / 100);
+  return widthCapFor(height);
 }
 
 /** 책 두께(mm) → 책등 폭(px). 높이와 같은 배율, 24px ~ 높이 × 0.35, 모르면 기본 폭 */
@@ -184,25 +188,9 @@ export function spineFace(book: LibraryBook): SpineFace {
 // 판형 mm로 정한 폭에 이미지를 꽉 채우면(cover) 위아래·좌우가 잘려 책등 글자가 잘린다.
 // 그래서 높이는 판형 그대로 두고, 폭은 불러온 이미지의 실제 비율로 다시 정한다.
 
-/**
- * 진짜 책등 이미지는 아주 세로로 길다 (폭/높이 대략 0.05~0.25).
- * 예스24는 책등 이미지가 없을 때 404 대신 "이미지 준비중" 흰 이미지를 돌려줘서 onError가 불리지 않는다.
- * 이 비율보다 넓으면 그 대체 이미지로 보고 색 책등으로 바꾼다. [추측] 기준값 0.35는 실제 이미지 크기를 재 보지 않고 정한 값
- */
-const PLACEHOLDER_PERCENT = 35;
-export const PLACEHOLDER_RATIO = PLACEHOLDER_PERCENT / 100;
-
-export type SpineImageState = { kind: "loaded"; naturalWidth: number; naturalHeight: number } | { kind: "failed" };
-
-/** 불러온 이미지가 진짜 책등이 아닌지 (크기를 모르면 진짜가 아니라고 본다) */
-export function isPlaceholderSpine(naturalWidth: number, naturalHeight: number): boolean {
-  if (naturalWidth <= 0 || naturalHeight <= 0) return true;
-  return naturalWidth / naturalHeight > PLACEHOLDER_RATIO;
-}
-
 /** 이미지 비율 × 책등 높이 = 폭. 24px보다 좁으면 24px(이미지는 가운데, 남는 폭은 책 색), 높이 × 0.35까지 */
 export function imageSpineWidth(naturalWidth: number, naturalHeight: number, height: number): number {
-  const w = Math.round((naturalWidth / naturalHeight) * height);
+  const w = ratioWidth(naturalWidth, naturalHeight, height);
   return Math.min(spineWidthMax(height), Math.max(SPINE_WIDTH_MIN, w));
 }
 
@@ -212,7 +200,7 @@ export function imageSpineWidth(naturalWidth: number, naturalHeight: number, hei
  */
 export function resolveFace(face: SpineFace, state: SpineImageState | undefined): SpineFace {
   if (face.kind !== "image" || state === undefined) return face;
-  if (state.kind === "failed" || isPlaceholderSpine(state.naturalWidth, state.naturalHeight)) {
+  if (state.kind === "failed" || imageStatus(state) === "fallback") {
     return { ...face, kind: "color", url: null };
   }
   return { ...face, width: imageSpineWidth(state.naturalWidth, state.naturalHeight, face.height) };

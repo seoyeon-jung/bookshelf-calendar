@@ -33,6 +33,8 @@ export type CalendarSpine = {
   startPage: number | null;
   endPage: number | null;
   memo: string | null;
+  /** 예스24 책등 이미지 주소 (#79, 화면 표시만). 조회 실패·CUSTOM은 null */
+  spineUrl: string | null;
 };
 
 export type CalendarDay = {

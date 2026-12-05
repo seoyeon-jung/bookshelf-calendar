@@ -69,9 +69,13 @@ public class YearShelfQueryService {
 	 * @param finishedPrecision 지금 읽는 책이면 null
 	 * @param itemId YES24 상품번호 (상품 상세 링크용). CUSTOM 책은 null
 	 * @param missingReason YES24 책의 도서 정보가 없는 이유. 정보가 있거나 CUSTOM 책이면 null
+	 * @param spineUrl 예스24 책등 이미지 주소 (#79). 이미 조회한 도서 정보에서 꺼내 응답에만 담는다. 조회 실패·CUSTOM이면 null
+	 * @param lengthMm 책 세로(mm, 예스24 판형 length). 책등 높이를 실제 비율로 그리는 데 쓴다. 없으면 null
+	 * @param thicknessMm 책 두께(mm, 예스24 판형 height). 없으면 null
 	 */
 	public record ShelfBook(Long userBookId, int cycleNo, String title, String color, int heightLevel,
-			LocalDate finishedAt, FinishedPrecision finishedPrecision, Long itemId, MissingReason missingReason) {
+			LocalDate finishedAt, FinishedPrecision finishedPrecision, Long itemId, MissingReason missingReason,
+			String spineUrl, Integer lengthMm, Integer thicknessMm) {
 	}
 
 	/** @param month 1~12 */
@@ -179,6 +183,9 @@ public class YearShelfQueryService {
 	private static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos) {
 		String title = null;
 		Integer pages = null;
+		String spineUrl = null;
+		Integer lengthMm = null;
+		Integer thicknessMm = null;
 		Long itemId = null;
 		MissingReason missingReason = null;
 		if (row.source() == BookSource.CUSTOM) {
@@ -194,13 +201,17 @@ public class YearShelfQueryService {
 				case BookInfo.Found(BookSummary book) -> {
 					title = book.title();
 					pages = book.pages();
+					spineUrl = book.spineUrl();
+					lengthMm = book.length();
+					thicknessMm = book.height();
 				}
 				case BookInfo.Missing(MissingReason reason) -> missingReason = reason;
 			}
 		}
 		return new ShelfBook(row.userBookId(), row.cycleNo(), title, CalendarQueryService.colorKey(row.bookId()),
 				CalendarQueryService.heightLevel(pages), row.finishedAt(), row.finishedPrecision(), itemId,
-				missingReason);
+				missingReason, spineUrl,
+				lengthMm, thicknessMm);
 	}
 
 }
