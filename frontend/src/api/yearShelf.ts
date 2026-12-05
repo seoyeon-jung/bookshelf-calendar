@@ -23,6 +23,12 @@ export type ShelfBook = {
   bookInfoUnavailableReason: BookInfoUnavailableReason | null;
   /** 예스24 상품 상세 링크. CUSTOM 책은 null */
   detailUrl: string | null;
+  /** 예스24 책등 이미지 주소 (#79, 화면 표시만). 조회 실패·CUSTOM은 null */
+  spineUrl: string | null;
+  /** 책 세로(mm). 책등 높이를 실제 비율로 그린다. 없으면 null */
+  lengthMm: number | null;
+  /** 책 두께(mm). 이미지를 불러오기 전·대체 책등의 폭에 쓴다. 없으면 null */
+  thicknessMm: number | null;
 };
 
 /** 지금 읽는 책 한 권 (완독일 없음). 12월 선반 끝에 눕혀 표시한다 */
