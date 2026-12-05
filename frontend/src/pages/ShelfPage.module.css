@@ -1,4 +1,4 @@
-/* 아래쪽 여백: + 버튼이 선택한 날 카드를 가리지 않게 */
+/* 아래쪽 여백: + 버튼이 마지막 주 선반을 가리지 않게 */
 .page {
   flex: 1;
   min-width: 0;
@@ -56,6 +56,27 @@
   margin: 10px 20px 0;
   font-size: 15px;
   line-height: 1.5;
+}
+
+.readingLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap-min);
+  margin: 4px 20px 0;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.readingChevron {
+  font-size: 16px;
+  color: var(--color-ink-muted);
 }
 
 .weekdays {

@@ -4,23 +4,20 @@ import { MiniSpine } from "../shelf/Spine";
 import styles from "./YearBookCard.module.css";
 
 type YearBookCardProps = {
-  id: string;
-  /** 카드 제목 ("3월"). null이면 제목 없이 권수만 (달 모름 선반은 이름을 표시하지 않는다) */
-  title: string | null;
   books: ShelfBook[];
   reading?: ReadingBook[];
 };
 
 const FALLBACK_TITLE = "도서 정보를 불러오지 못했습니다";
 
-/** 선반 아래 카드: 그 선반에 꽂힌 책 목록 (제목, 완독 시점, 회독, 예스24 링크). 출처는 화면 하단에 한 번 */
-export function YearBookCard({ id, title, books, reading = [] }: YearBookCardProps) {
+/**
+ * 선반을 누르면 열리는 바텀 시트(#61)의 내용: 그 선반에 꽂힌 책 목록 (제목, 완독 시점, 회독, 예스24 링크).
+ * 제목("3월")은 시트 머리에 있다. 출처는 시트 하단에 부모가 둔다
+ */
+export function YearBookCard({ books, reading = [] }: YearBookCardProps) {
   return (
-    <section id={id} className={styles.card} aria-live="polite">
-      <div className={styles.head}>
-        {title && <h2 className={styles.title}>{title}</h2>}
-        {books.length > 0 && <span className={styles.count}>{books.length}권을 완독했습니다</span>}
-      </div>
+    <div>
+      {books.length > 0 && <p className={styles.count}>{books.length}권을 완독했습니다</p>}
       {books.length > 0 && (
         <ul className={styles.list}>
           {books.map((b) => (
@@ -61,6 +58,6 @@ export function YearBookCard({ id, title, books, reading = [] }: YearBookCardPro
           </ul>
         </>
       )}
-    </section>
+    </div>
   );
 }

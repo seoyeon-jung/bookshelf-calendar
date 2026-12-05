@@ -36,6 +36,9 @@
   --color-wood-frame-edge: #5c3f2a; /* 틀 안쪽 테두리선 */
   --shadow-shelf-frame: inset 0 0 0 2px var(--color-wood-frame-edge), 0 8px 20px rgba(60, 40, 20, 0.25);
   --shadow-shelf-inner: inset 0 6px 10px rgba(60, 40, 20, 0.12); /* 칸 뒤판 위쪽 그늘 */
+  /* 바텀 시트 (#61) */
+  --color-backdrop: rgba(36, 32, 27, 0.45); /* 시트 뒤 화면 가림 */
+  --shadow-sheet: 0 -6px 20px rgba(36, 32, 27, 0.18);
   /* 폰트 */
   --font-logo: "Jua", sans-serif;
   --font-title: "Gowun Batang", serif;

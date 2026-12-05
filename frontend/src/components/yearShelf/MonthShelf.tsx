@@ -22,19 +22,18 @@ type MonthShelfProps = {
   reading?: ReadingBook[];
   /** 책이 없을 때 놓을 소품. null이면 비워 둔다 */
   prop: PropKind | null;
+  /** 이 선반의 책 목록 시트가 열려 있다 */
   selected: boolean;
-  /** 카드 영역 id (aria-controls) */
-  cardId: string;
-  onToggle: () => void;
+  onOpen: () => void;
 };
 
 /**
  * 연간 책장 선반 한 칸 (#58 나무 틀 시안: 밝은 뒤판 + 나무 받침, 왼쪽 위 달 이름, 오른쪽 위 완독 권수).
  * 선반 전체가 버튼이다 (책등은 4~14px라 책등마다 터치 영역 44px을 줄 수 없다).
- * 누르면 선반 바로 아래에 그 선반의 책 목록 카드가 열린다.
+ * 누르면 그 선반의 책 목록이 바텀 시트로 열린다 (#61).
  * 책등 두께는 선반 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춘다.
  */
-export function MonthShelf({ label, name, books, reading = [], prop, selected, cardId, onToggle }: MonthShelfProps) {
+export function MonthShelf({ label, name, books, reading = [], prop, selected, onOpen }: MonthShelfProps) {
   const [spinesRef, measured] = useElementWidth<HTMLSpanElement>();
   const shelfWidth = measured || DEFAULT_SHELF_WIDTH;
   const lengths = reading.map((b) => spineHeight(b.heightLevel));
@@ -54,10 +53,9 @@ export function MonthShelf({ label, name, books, reading = [], prop, selected, c
       type="button"
       className={`${styles.shelf} ${selected ? styles.selected : ""}`}
       aria-label={`${name}${countText ? `, ${countText}` : ", 책 없음"}`}
-      aria-expanded={empty ? undefined : selected}
-      aria-controls={empty ? undefined : cardId}
+      aria-haspopup={empty ? undefined : "dialog"}
       disabled={empty}
-      onClick={onToggle}
+      onClick={onOpen}
     >
       <span className={styles.body} aria-hidden="true">
         <span className={styles.label}>{label}</span>

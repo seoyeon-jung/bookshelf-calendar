@@ -4,11 +4,13 @@ import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
 import { useMyBooks } from "../api/useMyBooks";
+import { BottomSheet } from "../components/BottomSheet";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf } from "../components/shelf/WeekShelf";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import { parseReadDateParam } from "../shelf/logForm";
+import { dayTitle, readingNowLine } from "../shelf/sheet";
 import styles from "./ShelfPage.module.css";
 
 /** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
@@ -36,8 +38,11 @@ export function ShelfPage() {
   );
 
   const { data, isPending, isError, error } = useCalendarMonth(month);
-  // 실패하면 카드를 숨긴다 (비로그인·오류 안내는 위 요약 줄에서 한 번만)
+  // 실패하면 "펼쳐둔 책" 줄을 숨긴다 (비로그인·오류 안내는 위 요약 줄에서 한 번만)
   const readingNow = useMyBooks("READING");
+  // 열린 바텀 시트 (#61): 날짜를 누르면 그날 기록, "펼쳐둔 책" 줄을 누르면 목록.
+  // ?date=로 돌아올 때는 날짜 선택만 하고 시트는 열지 않는다
+  const [sheet, setSheet] = useState<"day" | "reading" | null>(null);
 
   const spinesByDate = useMemo(
     () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
@@ -116,7 +121,20 @@ export function ShelfPage() {
         )}
       </p>
 
-      {readingNow.data && <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} />}
+      {readingNow.data && (
+        <button
+          type="button"
+          className={styles.readingLine}
+          aria-haspopup="dialog"
+          aria-label={readingNowLine(readingNow.data.items.length, READING_LIMIT).label}
+          onClick={() => setSheet("reading")}
+        >
+          {readingNowLine(readingNow.data.items.length, READING_LIMIT).text}
+          <span className={styles.readingChevron} aria-hidden="true">
+            ›
+          </span>
+        </button>
+      )}
 
       <div className={styles.weekdays} aria-hidden="true">
         {DAY_NAMES.map((name, i) => (
@@ -139,6 +157,7 @@ export function ShelfPage() {
               const target = monthOf(date);
               if (target !== month) setMonth(target);
               setPicked({ month: target, date });
+              setSheet("day");
             }}
           />
         ))}
@@ -146,7 +165,23 @@ export function ShelfPage() {
 
       <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
 
-      <SelectedDayCard date={selected} future={selected > today} spines={spinesByDate.get(selected) ?? []} attribution={data?.attribution} />
+      <BottomSheet
+        open={sheet !== null}
+        onClose={() => setSheet(null)}
+        title={sheet === "reading" ? "지금 펼쳐둔 책" : dayTitle(selected)}
+      >
+        {sheet === "day" && (
+          <SelectedDayCard
+            loading={isPending}
+            future={selected > today}
+            spines={spinesByDate.get(selected) ?? []}
+            attribution={data?.attribution}
+          />
+        )}
+        {sheet === "reading" && readingNow.data && (
+          <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} attribution={readingNow.data.attribution} />
+        )}
+      </BottomSheet>
 
       {/* 선택한 날이 오늘보다 앞이면 그 날로 기록을 시작한다. 오늘·미래면 기본값(오늘) */}
       <Link to={selected < today ? `/add?date=${selected}` : "/add"} className={styles.fab} aria-label="오늘 읽은 책 꽂기">

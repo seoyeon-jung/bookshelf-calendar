@@ -1,0 +1,30 @@
+import { DAY_NAMES, dayOfWeek, formatMonthDay } from "./date.ts";
+
+/** 연간 책장에서 고른 선반: 1~12월 또는 달 모름 선반 */
+export type YearShelfKey = number | "someday";
+
+/** 월별 책장 위쪽 한 줄 "펼쳐둔 책 N/10권"과 스크린리더 이름 (누르면 목록 시트가 열린다) */
+export function readingNowLine(count: number, limit: number): { text: string; label: string } {
+  return {
+    text: `펼쳐둔 책 ${count}/${limit}권`,
+    label: `펼쳐둔 책 ${limit}권 중 ${count}권, 목록 열기`,
+  };
+}
+
+/** 날짜 시트 제목: "12월 5일 (토)" */
+export function dayTitle(date: string): string {
+  return `${formatMonthDay(date)} (${DAY_NAMES[dayOfWeek(date)]})`;
+}
+
+/** 연간 책장 선반 시트 제목: 달은 "3월", 달 모름 선반은 "2026 완독" */
+export function yearSheetTitle(key: YearShelfKey, year: number): string {
+  return key === "someday" ? `${year} 완독` : `${key}월`;
+}
+
+/**
+ * 배경 탭 판정: 누른 곳(pointerdown)과 뗀 곳(click)이 모두 배경 레이어일 때만 true.
+ * 시트 안에서 글자를 끌다가 배경에서 손을 떼도 닫히지 않게 한다.
+ */
+export function isBackdropTap(downTarget: unknown, upTarget: unknown, layer: unknown): boolean {
+  return downTarget !== null && downTarget === layer && upTarget === layer;
+}

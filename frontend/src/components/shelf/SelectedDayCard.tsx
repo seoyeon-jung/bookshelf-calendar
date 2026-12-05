@@ -1,12 +1,12 @@
 import type { BookSearchAttribution } from "../../api/books";
 import type { CalendarSpine } from "../../api/calendar";
 import { Attribution } from "../Attribution";
-import { DAY_NAMES, dayOfWeek, formatMonthDay } from "../../shelf/date";
 import { MiniSpine } from "./Spine";
 import styles from "./SelectedDayCard.module.css";
 
 type SelectedDayCardProps = {
-  date: string;
+  /** 그 달 기록을 불러오는 중 (이웃 달 날짜를 눌러 달이 바뀐 직후) */
+  loading?: boolean;
   /** 오늘 이후 날짜 (미래 달로 넘겼을 때) */
   future?: boolean;
   spines: CalendarSpine[];
@@ -14,16 +14,15 @@ type SelectedDayCardProps = {
   attribution?: BookSearchAttribution;
 };
 
-/** 선택한 날 카드: 그날 펼친 책 목록, 기록이 없으면 안내 문구 */
-export function SelectedDayCard({ date, future = false, spines, attribution }: SelectedDayCardProps) {
+/**
+ * 날짜를 누르면 열리는 바텀 시트(#61)의 내용: 그날 펼친 책 목록, 기록이 없으면 안내 문구.
+ * 날짜 제목("12월 5일 (토)")은 시트 머리에 있다
+ */
+export function SelectedDayCard({ loading = false, future = false, spines, attribution }: SelectedDayCardProps) {
+  if (loading) return <p className={styles.empty}>불러오는 중입니다.</p>;
   return (
-    <section className={styles.card} aria-live="polite">
-      <div className={styles.head}>
-        <h2 className={styles.title}>
-          {formatMonthDay(date)} ({DAY_NAMES[dayOfWeek(date)]})
-        </h2>
-        {spines.length > 0 && <span className={styles.count}>{spines.length}권을 펼쳤습니다</span>}
-      </div>
+    <div>
+      {spines.length > 0 && <p className={styles.count}>{spines.length}권을 펼쳤습니다</p>}
       {spines.length === 0 ? (
         <p className={styles.empty}>{future ? "아직 오지 않은 날입니다." : "이날은 기록이 없습니다."}</p>
       ) : (
@@ -46,6 +45,6 @@ export function SelectedDayCard({ date, future = false, spines, attribution }: S
         </ul>
       )}
       {spines.length > 0 && attribution && <Attribution attribution={attribution} />}
-    </section>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ type WeekShelfProps = {
   spinesByDate: Map<string, CalendarSpine[]>;
   today: string;
   selected: string | null;
-  /** 날짜를 누르면 호출. 이웃 달 날짜면 부모가 그 달로 이동한다 */
+  /** 날짜를 누르면 호출. 부모가 그날 기록 시트를 연다. 이웃 달 날짜면 그 달로 이동한다 */
   onSelect: (date: string) => void;
 };
 
@@ -50,6 +50,7 @@ export function WeekShelf({ cells, spinesByDate, today, selected, onSelect }: We
               className={classes}
               disabled={disabled}
               aria-pressed={d.inMonth && !future ? d.date === selected : undefined}
+              aria-haspopup={disabled ? undefined : "dialog"}
               aria-label={`${formatMonthDay(d.date)} ${DAY_NAMES[i]}요일, ${d.spines.length}권`}
               onClick={() => onSelect(d.date)}
             >

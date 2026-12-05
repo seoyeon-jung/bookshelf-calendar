@@ -1,5 +1,7 @@
+import type { BookSearchAttribution } from "../../api/books";
 import type { MyBookItem } from "../../api/myBooks";
 import { spineColorKey } from "../../shelf/spineSize";
+import { Attribution } from "../Attribution";
 import { MiniSpine } from "./Spine";
 import styles from "./ReadingNowCard.module.css";
 
@@ -7,20 +9,20 @@ type ReadingNowCardProps = {
   /** READING 상태의 책 (서재 목록 응답의 items) */
   items: MyBookItem[];
   limit: number;
+  /** 출처 표기 (서재 목록 응답). 책이 있을 때만 목록 하단에 보여 준다 */
+  attribution: BookSearchAttribution;
 };
 
-/** 지금 펼쳐둔 책: N권 / 10권, 2회독 이상이면 배지 */
-export function ReadingNowCard({ items, limit }: ReadingNowCardProps) {
+/**
+ * "펼쳐둔 책 N/10권"을 누르면 열리는 바텀 시트(#61)의 내용: N권 / 10권, 책별 예스24 링크, 2회독 이상이면 배지.
+ * 제목("지금 펼쳐둔 책")은 시트 머리에 있다
+ */
+export function ReadingNowCard({ items, limit, attribution }: ReadingNowCardProps) {
   return (
-    <section className={styles.card} aria-labelledby="reading-now-title">
-      <div className={styles.head}>
-        <h2 id="reading-now-title" className={styles.title}>
-          지금 펼쳐둔 책
-        </h2>
-        <span className={styles.count}>
-          {items.length}권 / {limit}권
-        </span>
-      </div>
+    <div>
+      <p className={styles.count}>
+        {items.length}권 / {limit}권
+      </p>
       {items.length === 0 ? (
         <p className={styles.empty}>지금 펼쳐둔 책이 없습니다.</p>
       ) : (
@@ -32,11 +34,17 @@ export function ReadingNowCard({ items, limit }: ReadingNowCardProps) {
                 <MiniSpine color={spineColorKey(item.userBookId)} reread={cycleNo >= 2} />
                 <span className={styles.bookTitle}>{item.bookInfo?.title ?? "책 정보 없음"}</span>
                 {cycleNo >= 2 && <span className={styles.badge}>{cycleNo}회독</span>}
+                {item.detailUrl && (
+                  <a className={styles.link} href={item.detailUrl} target="_blank" rel="noopener noreferrer">
+                    예스24에서 보기
+                  </a>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-    </section>
+      {items.length > 0 && <Attribution attribution={attribution} />}
+    </div>
   );
 }
