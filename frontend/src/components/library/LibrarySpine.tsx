@@ -1,4 +1,5 @@
 import { spineColorVar } from "../../shelf/spineSize";
+import { SpineImage } from "../SpineImage";
 import type { SpineFace } from "../../shelf/library";
 import styles from "./LibrarySpine.module.css";
 
@@ -43,15 +44,8 @@ export function LibrarySpine({ face, loading, label, selected, onOpen, onImageLo
       aria-haspopup="dialog"
       onClick={onOpen}
     >
-      {isImage ? (
-        <img
-          className={`${styles.img} ${loading ? styles.hidden : ""}`}
-          src={face.url ?? undefined}
-          alt=""
-          loading="lazy"
-          onLoad={(e) => onImageLoad(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
-          onError={onImageError}
-        />
+      {isImage && face.url !== null ? (
+        <SpineImage url={face.url} fit="contain" hidden={loading} onLoad={onImageLoad} onError={onImageError} />
       ) : (
         <span className={styles.title} aria-hidden="true">
           {face.title}

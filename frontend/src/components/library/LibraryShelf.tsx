@@ -1,6 +1,6 @@
-import { useState } from "react";
 import type { MyBookItem } from "../../api/myBooks";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import { useSpineImages } from "../../hooks/useSpineImages";
 import {
   DEFAULT_ROW_WIDTH,
   LIBRARY_SPINE_GAP,
@@ -11,7 +11,6 @@ import {
   spineLabel,
   splitRows,
   type LibraryShelf as Shelf,
-  type SpineImageState,
 } from "../../shelf/library";
 import { LibrarySpine } from "./LibrarySpine";
 import styles from "./LibraryShelf.module.css";
@@ -35,13 +34,11 @@ type LibraryShelfProps = {
 export function LibraryShelf({ shelf, selectedId, onOpen, panel }: LibraryShelfProps) {
   const [frameRef, measured] = useElementWidth<HTMLDivElement>();
   const rowWidth = measured ? measured - ROW_PADDING * 2 : DEFAULT_ROW_WIDTH;
-  // 책등 이미지 URL별 불러오기 결과 (화면 메모리에만, 저장 없음)
-  const [imageStates, setImageStates] = useState<ReadonlyMap<string, SpineImageState>>(new Map());
-  const setImageState = (url: string, state: SpineImageState) =>
-    setImageStates((prev) => new Map(prev).set(url, state));
+  // 책등 이미지 URL별 불러오기 결과 (화면 메모리에만, 저장 없음. 세 화면 공용 훅)
+  const images = useSpineImages();
   const faces = shelf.books.map((book) => {
     const base = spineFace(book);
-    const state = base.url === null ? undefined : imageStates.get(base.url);
+    const state = images.stateOf(base.url);
     return { book, face: resolveFace(base, state), loading: base.kind === "image" && state === undefined };
   });
   const rows = splitRows(faces, (f) => f.face.width, rowWidth, LIBRARY_SPINE_GAP);
@@ -65,10 +62,10 @@ export function LibraryShelf({ shelf, selectedId, onOpen, panel }: LibraryShelfP
                   selected={selectedId === book.userBookId}
                   onOpen={() => onOpen(book)}
                   onImageLoad={(naturalWidth, naturalHeight) => {
-                    if (face.url) setImageState(face.url, { kind: "loaded", naturalWidth, naturalHeight });
+                    if (face.url) images.onLoad(face.url, naturalWidth, naturalHeight);
                   }}
                   onImageError={() => {
-                    if (face.url) setImageState(face.url, { kind: "failed" });
+                    if (face.url) images.onError(face.url);
                   }}
                 />
               </li>
