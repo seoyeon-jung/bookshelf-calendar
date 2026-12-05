@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useYearShelf } from "../api/useYearShelf";
-import type { YearShelf } from "../api/yearShelf";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { MonthShelf } from "../components/yearShelf/MonthShelf";
@@ -10,40 +9,11 @@ import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { todayKst } from "../shelf/date";
 import { yearSheetTitle, type YearShelfKey } from "../shelf/sheet";
-import { propKind, yearStats } from "../shelf/yearShelf";
+import { propKind } from "../shelf/yearShelf";
 import styles from "./YearShelfPage.module.css";
 
 /** 열린 바텀 시트 (#61): 공유 이미지 또는 선반 하나의 책 목록 */
 type Sheet = { kind: "share" } | { kind: "shelf"; key: YearShelfKey };
-
-/**
- * 숫자 카드 3개 (#58): 1행 올해 꽂은 책 | 다시 읽은 책, 2행 가장 많이 읽은 달(전체 너비, 동률이면 여러 달).
- * 스크린리더는 "이름 → 값" 순서로 읽고, 화면에는 값을 위에 크게 보여 준다.
- */
-function Stats({ data }: { data: YearShelf }) {
-  const stats = yearStats(data.summary);
-  if (stats.empty) {
-    return <p className={styles.summary}>기억나는 책 3권만 꽂아도 책장이 완성됩니다.</p>;
-  }
-  return (
-    <dl className={styles.stats}>
-      <div className={styles.stat}>
-        <dt className={styles.statLabel}>올해 꽂은 책</dt>
-        <dd className={styles.statValue}>{stats.total}</dd>
-      </div>
-      <div className={styles.stat}>
-        <dt className={styles.statLabel}>다시 읽은 책</dt>
-        <dd className={styles.statValue}>{stats.reread}</dd>
-      </div>
-      <div className={`${styles.stat} ${styles.statWide}`}>
-        <dt className={styles.statLabel}>
-          가장 많이 읽은 달{stats.mostReadCount && ` · ${stats.mostReadCount}`}
-        </dt>
-        <dd className={styles.statValue}>{stats.mostRead ?? "없음"}</dd>
-      </div>
-    </dl>
-  );
-}
 
 /**
  * 연간 책장 (/year, #50, 기획서 4.8). 올해 1~12월 선반 12개 + 달 모름 선반.
@@ -63,7 +33,6 @@ export function YearShelfPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>나의 {year} 책장</h1>
-      <p className={styles.lead}>올해 다 읽은 책이 달마다 꽂힙니다. 12월 31일까지 계속 채울 수 있습니다.</p>
 
       {isError ? (
         <p className={styles.summary}>
@@ -78,7 +47,8 @@ export function YearShelfPage() {
       ) : isPending ? (
         <p className={styles.summary}>책장을 불러오는 중입니다.</p>
       ) : (
-        <Stats data={data} />
+        // 안내 문장·숫자 카드 3개는 책장을 아래로 밀어내서 없앴다 (#77). 숫자는 공유 이미지에 그대로 있다
+        data.summary.totalFinished === 0 && <p className={styles.summary}>기억나는 책 3권만 꽂아도 책장이 완성됩니다.</p>
       )}
 
       <div className={styles.actions}>
