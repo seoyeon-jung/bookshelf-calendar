@@ -5,6 +5,7 @@ import { useYearShelf } from "../api/useYearShelf";
 import type { YearShelf } from "../api/yearShelf";
 import { Attribution } from "../components/Attribution";
 import { MonthShelf } from "../components/yearShelf/MonthShelf";
+import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { todayKst } from "../shelf/date";
 import { propKind, yearSummary } from "../shelf/yearShelf";
@@ -68,6 +69,9 @@ export function YearShelfPage() {
       <Link to="/year/add" className={styles.addLink}>
         올해 읽은 책 꽂기
       </Link>
+
+      {/* 공유 이미지 (#54). 완독 0권이면 버튼 없이 위의 안내만 둔다 */}
+      {data && data.summary.totalFinished > 0 && <ShareImagePanel data={data} />}
 
       {data && (
         <div className={styles.shelves}>
