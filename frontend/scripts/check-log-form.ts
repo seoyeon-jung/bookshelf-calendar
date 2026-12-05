@@ -12,6 +12,8 @@ import {
   finderButtonLabel,
   isLoggableStatus,
   isSearching,
+  logDraftFromLog,
+  logEditErrorText,
   mergeLoggableBooks,
   resolveButtonLabel,
   logLinkLabel,
@@ -443,6 +445,53 @@ check("검색어가 비었거나 공백뿐이면 목록 화면", () => {
 check("글자가 하나라도 있으면 검색 결과 화면 (앞뒤 공백 상관없이)", () => {
   assert.equal(isSearching("a"), true);
   assert.equal(isSearching(" 소설 "), true);
+});
+
+// 이미 남긴 기록 고치기·지우기 (#73)
+
+check("기존 기록 → 입력 초기값: 숫자는 문자열, 없으면 빈 칸", () => {
+  assert.deepEqual(logDraftFromLog({ startPage: 10, endPage: 29, memo: "밑줄 친 문장" }), {
+    startPage: "10",
+    endPage: "29",
+    memo: "밑줄 친 문장",
+  });
+  assert.deepEqual(logDraftFromLog({ startPage: null, endPage: null, memo: null }), {
+    startPage: "",
+    endPage: "",
+    memo: "",
+  });
+  assert.deepEqual(logDraftFromLog({ startPage: 30, endPage: null, memo: null }), {
+    startPage: "30",
+    endPage: "",
+    memo: "",
+  });
+});
+
+check("수정 요청 본문: 그대로 저장하면 원래 값, 빈 칸으로 지우면 null (전체 교체)", () => {
+  const draft = logDraftFromLog({ startPage: 10, endPage: 29, memo: "메모" });
+  assert.deepEqual(validateLogDraft(draft), { ok: true, content: { startPage: 10, endPage: 29, memo: "메모" } });
+  assert.deepEqual(validateLogDraft({ ...draft, startPage: "", endPage: " ", memo: "  " }), {
+    ok: true,
+    content: { startPage: null, endPage: null, memo: null },
+  });
+  assert.deepEqual(validateLogDraft(logDraftFromLog({ startPage: null, endPage: null, memo: null })), {
+    ok: true,
+    content: { startPage: null, endPage: null, memo: null },
+  });
+});
+
+check("수정 입력도 하루 기록과 같은 규칙 (끝 쪽이 시작 쪽보다 작으면 오류)", () => {
+  const draft = logDraftFromLog({ startPage: 10, endPage: 29, memo: null });
+  assert.deepEqual(validateLogDraft({ ...draft, endPage: "9" }), { ok: false, error: "PAGE_RANGE" });
+  assert.deepEqual(validateLogDraft({ ...draft, startPage: "0" }), { ok: false, error: "START_PAGE" });
+});
+
+check("기록 고치기·지우기 오류 문구 (합니다체)", () => {
+  assert.equal(logEditErrorText("NOT_FOUND"), "이미 지워졌거나 찾을 수 없는 기록입니다. 새로고침해 주세요.");
+  assert.equal(logEditErrorText("INVALID_REQUEST"), "쪽수와 메모를 확인해 주세요.");
+  // 나머지(네트워크·CSRF 등)는 null → 공통 문구(quickDoneErrorMessage)로 넘긴다
+  assert.equal(logEditErrorText("INVALID_CSRF_TOKEN"), null);
+  assert.equal(logEditErrorText(undefined), null);
 });
 
 console.log(`\n${passed}개 확인 통과`);

@@ -316,6 +316,41 @@ class MyCalendarApiTest {
 			.andExpect(jsonPath("$.days[3].spines[0].pagesRead").value(1));
 	}
 
+	// --- 기록 수정용 값 (#73) ---
+
+	/** 쪽수·메모를 넣은 기록. 반환: 기록 id */
+	private long logWithMemo(Long memberId, long cycleId, String date, Integer startPage, Integer endPage,
+			String memo) {
+		Map<String, Object> values = new HashMap<>();
+		values.put("user_id", memberId);
+		values.put("cycle_id", cycleId);
+		values.put("read_date", LocalDate.parse(date));
+		values.put("start_page", startPage);
+		values.put("end_page", endPage);
+		values.put("memo", memo);
+		return insert("reading_log", values);
+	}
+
+	@Test
+	void 책등마다_기록_id와_시작_끝_쪽과_메모가_있고_없으면_null() throws Exception {
+		Long me = member("cal-edit-fields");
+		long[] a = readingBook(me, 936000056L);
+		found(936000056L, 300);
+		long filled = logWithMemo(me, a[1], "2026-11-01", 10, 29, "밑줄 친 문장");
+		long empty = logWithMemo(me, a[1], "2026-11-02", null, null, null);
+
+		calendar(me, "2026-11").andExpect(status().isOk())
+			.andExpect(jsonPath("$.days[0].spines[0].logId").value(filled))
+			.andExpect(jsonPath("$.days[0].spines[0].startPage").value(10))
+			.andExpect(jsonPath("$.days[0].spines[0].endPage").value(29))
+			.andExpect(jsonPath("$.days[0].spines[0].memo").value("밑줄 친 문장"))
+			.andExpect(jsonPath("$.days[0].spines[0].pagesRead").value(20))
+			.andExpect(jsonPath("$.days[1].spines[0].logId").value(empty))
+			.andExpect(jsonPath("$.days[1].spines[0].startPage").value(nullValue()))
+			.andExpect(jsonPath("$.days[1].spines[0].endPage").value(nullValue()))
+			.andExpect(jsonPath("$.days[1].spines[0].memo").value(nullValue()));
+	}
+
 	// --- 회독 ---
 
 	@Test
