@@ -4,14 +4,17 @@ import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
 import { useMyBooks } from "../api/useMyBooks";
+import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
+import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf } from "../components/shelf/WeekShelf";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import { parseReadDateParam } from "../shelf/logForm";
-import { dayTitle, readingNowLine } from "../shelf/sheet";
+import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
+import { dayTitle } from "../shelf/sheet";
 import styles from "./ShelfPage.module.css";
 
 /** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
@@ -65,14 +68,12 @@ export function ShelfPage() {
     setEditingLogId(null);
   };
   const isCurrentMonth = month === currentMonth;
-  // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반). 기록은 미래 날짜가 금지라 없다
-  const isFutureMonth = month > currentMonth;
 
-  const recordDays = data?.days.length ?? 0;
-  const bookCount = new Set(
-    data?.days.flatMap((d) => d.spines.map((s) => `${s.userBookId}-${s.cycleNo}`)) ?? [],
-  ).size;
-  const monthLabel = isCurrentMonth ? "이번 달" : `${Number(month.slice(5))}월에는`;
+  // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반, "아직 오지 않은 달입니다."). 기록은 미래 날짜가 금지라 없다
+  // 요약 권수는 서로 다른 책(userBookId) 수. 같은 책의 1·2회독도 1권 (#75)
+  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []));
+  // 작은 책등 색: 이번 달 선반에 같은 책이 있으면 그 색 (#75)
+  const colorOf = (userBookId: number) => miniSpineColor(userBookId, data?.days ?? []);
 
   const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
 
@@ -120,30 +121,26 @@ export function ShelfPage() {
           )
         ) : isPending ? (
           "책장을 불러오는 중입니다."
-        ) : isFutureMonth ? (
-          "아직 오지 않은 달입니다."
-        ) : recordDays === 0 ? (
-          `${isCurrentMonth ? "이번 달에는 아직" : `${Number(month.slice(5))}월에는`} 기록이 없습니다.`
+        ) : line.kind === "text" ? (
+          line.text
         ) : (
           <>
-            {monthLabel} <b>{recordDays}일</b> 동안 <b>{bookCount}권</b>을 펼쳤습니다
+            {line.label} <b>{line.days}</b> 동안 <b>{line.books}</b>을 펼쳤습니다
           </>
         )}
       </p>
 
       {readingNow.data && (
-        <button
-          type="button"
-          className={styles.readingLine}
-          aria-haspopup="dialog"
-          aria-label={readingNowLine(readingNow.data.items.length, READING_LIMIT).label}
-          onClick={() => setSheet("reading")}
-        >
-          {readingNowLine(readingNow.data.items.length, READING_LIMIT).text}
-          <span className={styles.readingChevron} aria-hidden="true">
-            ›
-          </span>
-        </button>
+        <>
+          <ReadingNowStrip
+            items={readingNow.data.items}
+            limit={READING_LIMIT}
+            colorOf={colorOf}
+            onOpen={() => setSheet("reading")}
+          />
+          {/* 카드에 책 제목이 보이므로 아래에 출처 한 줄 (링크는 버튼 안에 넣을 수 없어 카드 밖에 둔다) */}
+          {readingNow.data.items.length > 0 && <Attribution attribution={readingNow.data.attribution} />}
+        </>
       )}
 
       <div className={styles.weekdays} aria-hidden="true">
@@ -199,7 +196,7 @@ export function ShelfPage() {
           />
         )}
         {sheet === "reading" && readingNow.data && (
-          <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} attribution={readingNow.data.attribution} />
+          <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />
         )}
       </BottomSheet>
 
