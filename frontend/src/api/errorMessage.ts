@@ -1,4 +1,4 @@
-import { bookPickErrorText } from "../shelf/logForm";
+import { bookPickErrorText, logEditErrorText } from "../shelf/logForm";
 import { ApiError } from "./client";
 
 /** 로그인 페이지 (Spring Security OAuth2, registrationId = kakao). /oauth2는 vite 프록시로 서버에 간다 */
@@ -86,4 +86,10 @@ export function bookPickErrorMessage(error: unknown): string {
 
 export function isAlreadyInShelf(error: unknown): boolean {
   return error instanceof ApiError && error.code === "ALREADY_IN_SHELF";
+}
+
+/** 기록 고치기·지우기 실패 문구 (#73, 합니다체). 이 화면 코드는 logEditErrorText, 나머지는 quickDoneErrorMessage로 넘긴다 */
+export function logEditErrorMessage(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : undefined;
+  return logEditErrorText(code) ?? quickDoneErrorMessage(error);
 }

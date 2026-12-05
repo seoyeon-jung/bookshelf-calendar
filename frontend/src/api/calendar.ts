@@ -27,6 +27,12 @@ export type CalendarSpine = {
   bookInfoUnavailableReason: BookInfoUnavailableReason | null;
   /** 예스24 상품 상세 링크. CUSTOM 책은 null */
   detailUrl: string | null;
+  /** 기록 id. PATCH·DELETE /api/me/logs/{logId}로 고치거나 지운다 (#73) */
+  logId: number;
+  /** 사용자가 적은 시작 쪽·끝 쪽·메모. 없으면 null */
+  startPage: number | null;
+  endPage: number | null;
+  memo: string | null;
 };
 
 export type CalendarDay = {
