@@ -63,6 +63,34 @@ export function validateLogDraft(draft: LogDraft): LogDraftResult {
   return { ok: true, content: { startPage, endPage, memo } };
 }
 
+/**
+ * 고른 카드의 한 줄 버튼 글자: 적은 쪽수·메모 요약. 아무것도 없으면 "쪽수·메모 적기".
+ * 쪽수는 parsePageInput으로 읽어 숫자로 보여 주고, 잘못된 값이면 다시 확인하라고 알린다.
+ */
+export function draftSummary(draft: LogDraft): string {
+  const start = parsePageInput(draft.startPage);
+  const end = parsePageInput(draft.endPage);
+  const parts: string[] = [];
+  if (start === undefined || end === undefined) {
+    parts.push("쪽수를 확인해 주세요");
+  } else if (start !== null && end !== null) {
+    parts.push(start === end ? `${start}쪽` : `${start}~${end}쪽`);
+  } else if (start !== null) {
+    parts.push(`${start}쪽부터`);
+  } else if (end !== null) {
+    parts.push(`${end}쪽까지`);
+  }
+  if (draft.memo.trim() !== "") parts.push("메모 있음");
+  return parts.length > 0 ? parts.join(" · ") : "쪽수·메모 적기";
+}
+
+/** 꽂기 버튼 문구 (화면 아래 고정 버튼·시트 버튼 공용). retry는 실패한 책만 남아 다시 보내는 경우 */
+export function submitLabel({ count, pending, retry }: { count: number; pending: boolean; retry: boolean }): string {
+  if (pending) return "꽂는 중…";
+  if (count === 0) return "책을 골라 주세요";
+  return `${count}권 ${retry ? "다시 꽂기" : "꽂기"}`;
+}
+
 /** 입력 오류 문구 (합니다체) */
 export function logDraftErrorMessage(error: LogDraftError): string {
   switch (error) {
@@ -90,6 +118,37 @@ export function orderLoggableBooks<T extends { userBookId: number }>(
     result.push(book);
   }
   return result;
+}
+
+/** 하루 기록을 남길 수 있는 서재 상태 (서버 규칙: 읽는 중·멈춤만). 다 읽은 책·읽고 싶은 책은 false */
+export function isLoggableStatus(status: string): boolean {
+  return status === "READING" || status === "PAUSED";
+}
+
+/**
+ * 서재에서 넘긴 ?book= 값을 처음 고를 책 id로 쓸 수 있으면 그 id, 아니면 null.
+ * 1 이상 정수(숫자만)이고, 기록할 수 있는 목록에 있고, 그 책이 읽는 중·멈춤일 때만 쓴다.
+ * URL은 사용자가 고칠 수 있는 값이라 그대로 믿지 않는다 (다른 사용자의 id도 목록에 없으니 무시된다).
+ */
+export function parseBookParam(
+  raw: string | null,
+  books: readonly { userBookId: number; status: string }[] | undefined,
+): number | null {
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const book = books?.find((b) => b.userBookId === id);
+  return book && isLoggableStatus(book.status) ? id : null;
+}
+
+/** 서재 카드 링크의 스크린리더 이름. 제목이 없으면(도서 정보 실패·직접 등록) 대체 문구 */
+export function logLinkLabel(title: string | null): string {
+  return title ? `${title} 오늘 기록하기` : "이 책 오늘 기록하기";
+}
+
+/** 고른 책으로 스크롤할 때의 움직임. 사용자가 움직임 줄이기를 켰으면 부드러운 스크롤을 끈다 */
+export function scrollBehaviorFor(prefersReducedMotion: boolean): "auto" | "smooth" {
+  return prefersReducedMotion ? "auto" : "smooth";
 }
 
 /** 책 한 권의 기록 요청 결과 */

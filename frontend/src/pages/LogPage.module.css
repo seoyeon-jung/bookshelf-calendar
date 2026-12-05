@@ -196,12 +196,6 @@
   font-size: 14px;
 }
 
-.actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
 .button,
 .primary {
   display: inline-flex;
@@ -246,4 +240,30 @@
 .primary:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
+}
+
+/* 시트 아래: 큰 꽂기 + 작은 닫기 */
+.sheetActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sheetActions .primary {
+  min-height: var(--tap-primary);
+}
+
+/* 화면 아래 고정 꽂기 (main 바로 뒤, 하단 탭 바로 위). #root 안이라 --app-max-width를 넘지 않는다 */
+.submitBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+
+.submitBar .primary {
+  min-height: var(--tap-primary);
 }

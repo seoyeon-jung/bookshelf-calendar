@@ -54,4 +54,5 @@
   --radius-pill: 999px;
   --app-max-width: 430px;
   --tap-min: 44px;
+  --tap-primary: 48px; /* 화면의 주된 버튼(꽂기) 높이 */
 }

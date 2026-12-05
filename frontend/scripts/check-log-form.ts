@@ -5,11 +5,17 @@
  */
 import assert from "node:assert/strict";
 import {
+  draftSummary,
+  isLoggableStatus,
+  logLinkLabel,
   MEMO_MAX,
   orderLoggableBooks,
+  parseBookParam,
   parsePageInput,
   parseReadDateParam,
   splitResults,
+  scrollBehaviorFor,
+  submitLabel,
   validateLogDraft,
 } from "../src/shelf/logForm.ts";
 import { todayKst } from "../src/shelf/date.ts";
@@ -194,6 +200,131 @@ check("일부 실패: 실패한 id와 오류만 남는다", () => {
   assert.equal(r.failed.length, 1);
   assert.equal(r.failed[0].userBookId, 2);
   assert.equal(r.failed[0].error, e);
+});
+
+// 서재에서 넘긴 책 (?book=)
+
+const LOGGABLE = [
+  { userBookId: 7, status: "READING" },
+  { userBookId: 12, status: "PAUSED" },
+];
+
+check("목록에 있는 읽는 중·멈춘 책 id는 그대로", () => {
+  assert.equal(parseBookParam("7", LOGGABLE), 7);
+  assert.equal(parseBookParam("12", LOGGABLE), 12);
+});
+
+check("없음·빈 값·숫자 아님은 null", () => {
+  assert.equal(parseBookParam(null, LOGGABLE), null);
+  assert.equal(parseBookParam("", LOGGABLE), null);
+  assert.equal(parseBookParam("abc", LOGGABLE), null);
+  assert.equal(parseBookParam("7a", LOGGABLE), null);
+  assert.equal(parseBookParam("1.5", LOGGABLE), null);
+  assert.equal(parseBookParam("7.0", LOGGABLE), null);
+  assert.equal(parseBookParam("1e1", LOGGABLE), null);
+  assert.equal(parseBookParam("0x7", LOGGABLE), null);
+  assert.equal(parseBookParam(" 7", LOGGABLE), null);
+  assert.equal(parseBookParam("7 ", LOGGABLE), null);
+  assert.equal(parseBookParam("+7", LOGGABLE), null);
+});
+
+check("0·음수·안전한 정수 범위 초과는 null", () => {
+  const list = [...LOGGABLE, { userBookId: 0, status: "READING" }];
+  assert.equal(parseBookParam("0", list), null);
+  assert.equal(parseBookParam("-7", LOGGABLE), null);
+  assert.equal(parseBookParam("9007199254740993", LOGGABLE), null);
+});
+
+check("목록에 없는 id는 null (다른 사용자의 책 등)", () => {
+  assert.equal(parseBookParam("8", LOGGABLE), null);
+  assert.equal(parseBookParam("7", []), null);
+  assert.equal(parseBookParam("7", undefined), null);
+});
+
+check("목록에 있어도 다 읽은 책·읽고 싶은 책은 null", () => {
+  const list = [
+    { userBookId: 3, status: "DONE" },
+    { userBookId: 4, status: "WISH" },
+  ];
+  assert.equal(parseBookParam("3", list), null);
+  assert.equal(parseBookParam("4", list), null);
+});
+
+check("앞에 0이 붙은 id는 같은 숫자로 본다", () => {
+  assert.equal(parseBookParam("007", LOGGABLE), 7);
+});
+
+// 서재 카드 기록 가능 여부
+
+check("읽는 중·멈춘 책만 기록할 수 있다", () => {
+  assert.equal(isLoggableStatus("READING"), true);
+  assert.equal(isLoggableStatus("PAUSED"), true);
+  assert.equal(isLoggableStatus("DONE"), false);
+  assert.equal(isLoggableStatus("WISH"), false);
+});
+
+check("스크린리더 이름: 제목이 있으면 '제목 오늘 기록하기', 없으면 대체 문구", () => {
+  assert.equal(logLinkLabel("가짜 제목"), "가짜 제목 오늘 기록하기");
+  assert.equal(logLinkLabel(null), "이 책 오늘 기록하기");
+  assert.equal(logLinkLabel(""), "이 책 오늘 기록하기");
+});
+
+check("움직임 줄이기 설정이면 즉시 스크롤, 아니면 부드럽게", () => {
+  assert.equal(scrollBehaviorFor(true), "auto");
+  assert.equal(scrollBehaviorFor(false), "smooth");
+});
+
+// 고른 카드의 쪽수·메모 요약 (시트 다시 열기 버튼 글자)
+
+check("적은 내용이 없으면 '쪽수·메모 적기' (공백만 적어도 없는 것)", () => {
+  assert.equal(draftSummary(draft()), "쪽수·메모 적기");
+  assert.equal(draftSummary(draft("  ", " ", "   ")), "쪽수·메모 적기");
+});
+
+check("시작·끝 쪽과 메모가 있으면 '12~40쪽 · 메모 있음'", () => {
+  assert.equal(draftSummary(draft("12", "40", "좋았다")), "12~40쪽 · 메모 있음");
+});
+
+check("쪽만 있으면 쪽만: 둘 다·시작만·끝만·같은 쪽", () => {
+  assert.equal(draftSummary(draft("12", "40")), "12~40쪽");
+  assert.equal(draftSummary(draft("12", "")), "12쪽부터");
+  assert.equal(draftSummary(draft("", "40")), "40쪽까지");
+  assert.equal(draftSummary(draft("12", "12")), "12쪽");
+});
+
+check("메모만 있으면 '메모 있음'", () => {
+  assert.equal(draftSummary(draft("", "", "메모")), "메모 있음");
+});
+
+check("쪽수는 숫자로 읽어 보여 준다 (앞뒤 공백·앞의 0)", () => {
+  assert.equal(draftSummary(draft(" 012 ", "40")), "12~40쪽");
+});
+
+check("잘못된 쪽수는 '쪽수를 확인해 주세요', 메모가 있으면 함께", () => {
+  assert.equal(draftSummary(draft("abc", "40")), "쪽수를 확인해 주세요");
+  assert.equal(draftSummary(draft("12", "0")), "쪽수를 확인해 주세요");
+  assert.equal(draftSummary(draft("-1", "", "메모")), "쪽수를 확인해 주세요 · 메모 있음");
+});
+
+// 꽂기 버튼 문구 (화면 아래 고정 버튼·시트 버튼 공용)
+
+check("고른 권수로 'N권 꽂기'", () => {
+  assert.equal(submitLabel({ count: 1, pending: false, retry: false }), "1권 꽂기");
+  assert.equal(submitLabel({ count: 3, pending: false, retry: false }), "3권 꽂기");
+});
+
+check("실패한 책을 다시 보낼 때는 'N권 다시 꽂기'", () => {
+  assert.equal(submitLabel({ count: 2, pending: false, retry: true }), "2권 다시 꽂기");
+});
+
+check("보내는 중이면 '꽂는 중…' (권수·다시 보내기와 상관없이)", () => {
+  assert.equal(submitLabel({ count: 2, pending: true, retry: false }), "꽂는 중…");
+  assert.equal(submitLabel({ count: 2, pending: true, retry: true }), "꽂는 중…");
+});
+
+check("고른 책이 없으면 '책을 골라 주세요'", () => {
+  assert.equal(submitLabel({ count: 0, pending: false, retry: false }), "책을 골라 주세요");
+  assert.equal(submitLabel({ count: 0, pending: false, retry: true }), "책을 골라 주세요");
 });
 
 console.log(`\n${passed}개 확인 통과`);
