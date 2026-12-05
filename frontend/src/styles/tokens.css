@@ -39,6 +39,12 @@
   /* 바텀 시트 (#61) */
   --color-backdrop: rgba(36, 32, 27, 0.45); /* 시트 뒤 화면 가림 */
   --shadow-sheet: 0 -6px 20px rgba(36, 32, 27, 0.18);
+  /* 공유 이미지 (#66, 진한 나무색 배경) */
+  --color-share-bg: #2b1e15;
+  --color-share-ink: #f5efe4; /* 닉네임·로고 글자 */
+  --color-share-highlight: var(--spine-reread); /* 2026·숫자·로고 "잉" */
+  --color-share-ink-sub: #d9c7ac; /* 숫자 이름 */
+  --color-share-ink-muted: #bfa98a; /* 하단 문구·출처 */
   /* 폰트 */
   --font-logo: "Jua", sans-serif;
   --font-title: "Gowun Batang", serif;
