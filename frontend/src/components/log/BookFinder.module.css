@@ -1,35 +1,16 @@
-/* 하루 기록 아래 "다른 책 찾기" (#71). 검색창·결과·페이지 넘김은 예전 검색 화면과 같은 모양 */
+/* 하루 기록 화면의 검색 결과 (#71). 맨 위 검색창에 검색어가 있을 때 목록 자리에 나온다. 결과·페이지 넘김은 예전 검색 화면과 같은 모양 */
 .finder {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 24px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
+  margin-top: 12px;
   scroll-margin-top: 8px;
 }
 
 .heading {
-  margin: 0;
+  margin: 8px 0 0;
   font-family: var(--font-title);
   font-size: 17px;
-}
-
-.label {
-  font-size: 13px;
-  color: var(--color-ink-sub);
-}
-
-.input {
-  width: 100%;
-  min-height: var(--tap-min);
-  padding: 0 14px;
-  font: inherit;
-  font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
-  color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
 }
 
 .message {
@@ -124,7 +105,6 @@
   cursor: default;
 }
 
-.input:focus-visible,
 .action:focus-visible,
 .button:focus-visible {
   outline: 2px solid var(--color-accent);

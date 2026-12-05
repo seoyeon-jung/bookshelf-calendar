@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage, isUnauthorized, LOGIN_URL, logErrorMessage } from "../api/errorMessage";
 import type { CreateLogRequest } from "../api/logs";
@@ -14,6 +14,7 @@ import {
   draftSummary,
   logDraftErrorMessage,
   MEMO_MAX,
+  isSearching,
   mergeLoggableBooks,
   parseBookParam,
   parseReadDateParam,
@@ -70,6 +71,13 @@ export function LogPage() {
   // 골라진 책은 직접 고를 때처럼 쪽수·메모 시트도 연다
   const [bookParamApplied, setBookParamApplied] = useState(false);
   const [scrollTargetId, setScrollTargetId] = useState<number | null>(null);
+
+  // 맨 위 검색창 (#71). 검색어가 있으면 목록 자리에 검색 결과를 보여 준다. 고른 책·쪽수·메모·꽂기 버튼은 전환과 상관없이 유지된다
+  const [searchInput, setSearchInput] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  // 목록을 받은 뒤에만 검색한다: 이미 목록에 있는 책은 서버에 보내지 않고 고르기 위해 목록이 필요하다
+  const canSearch = !listError && !isListPending;
+  const showResults = canSearch && isSearching(searchInput);
   if (!bookParamApplied && !isListPending) {
     setBookParamApplied(true);
     const picked = listError ? null : parseBookParam(searchParams.get("book"), books);
@@ -107,16 +115,29 @@ export function LogPage() {
     setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
   };
 
-  // 아래 "다른 책 찾기"에서 고른 책: 위 목록에 없으면 맨 앞에 넣고, 고른 상태로 만들고(토글하지 않음), 그 카드로 스크롤한다.
-  // 시트는 열지 않는다 (직접 고를 때와 같다)
+  // 검색 결과에서 고른 책(담기·고르기·다시 읽기·읽는 중으로 바꾸기 성공): 목록에 없으면 맨 앞에 넣고, 고른 상태로 만들고(토글하지 않음),
+  // 검색어를 비워 목록으로 돌아간 뒤 그 카드로 스크롤한다 (목록이 다시 붙을 때 scrollToPicked가 불린다). 시트는 열지 않는다 (직접 고를 때와 같다)
   const pickFromFinder = (item: MyBookItem) => {
     const id = item.userBookId;
+    setSearchInput("");
     if (!books.some((b) => b.userBookId === id)) {
       setAdded((prev) => [item, ...prev.filter((b) => b.userBookId !== id)]);
     }
     setSelected((prev) => new Set(prev).add(id));
     setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
     setScrollTargetId(id);
+  };
+
+  // 검색어를 바꾸거나 지우면 예전 스크롤 대상(?book=·이전에 고른 책)을 잊는다. 목록으로 돌아올 때 엉뚱한 카드로 스크롤하지 않게
+  const changeSearch = (value: string) => {
+    setSearchInput(value);
+    setScrollTargetId(null);
+  };
+
+  const clearSearch = () => {
+    changeSearch("");
+    // 지우기 버튼이 사라져 포커스를 잃지 않게 입력칸으로 옮긴다
+    searchInputRef.current?.focus();
   };
 
   const updateDraft = (id: number, patch: Partial<LogDraft>) => {
@@ -325,35 +346,66 @@ export function LogPage() {
           {parseReadDateParam(date, today) && <p className={styles.meta}>{formatMonthDay(date)}에 읽은 책을 꽂습니다.</p>}
         </section>
 
-        <section className={styles.step} aria-labelledby="log-books-heading">
-          <h2 className={styles.subheading} id="log-books-heading">
-            읽은 책
-          </h2>
-          {listError ? (
-            <div className={styles.message} role="alert">
-              {isUnauthorized(listError) ? (
-                <>
-                  <p>로그인하면 기록할 수 있습니다.</p>
-                  <a className={styles.button} href={LOGIN_URL}>
-                    로그인하기
-                  </a>
-                </>
-              ) : (
-                <p>{errorMessage(listError)}</p>
-              )}
-            </div>
-          ) : isListPending ? (
-            <p className={styles.message} aria-live="polite">
-              읽는 책을 불러오는 중입니다.
-            </p>
-          ) : books.length === 0 ? (
-            <div className={styles.message}>
-              <p>지금 읽는 책이 없습니다. 아래에서 책을 찾아 담아 주세요.</p>
-            </div>
-          ) : (
-            <ul className={styles.list}>{books.map(renderBook)}</ul>
-          )}
-        </section>
+        {canSearch && (
+          <div className={styles.searchBox} role="search">
+            <svg className={styles.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-4.5-4.5" />
+            </svg>
+            <input
+              ref={searchInputRef}
+              className={styles.searchInput}
+              type="search"
+              aria-label="책 찾기"
+              placeholder="책 제목이나 저자로 찾기"
+              value={searchInput}
+              onChange={(e) => changeSearch(e.target.value)}
+              enterKeyHint="search"
+              autoComplete="off"
+            />
+            {searchInput.length > 0 && (
+              <button type="button" className={styles.searchClear} aria-label="검색어 지우기" onClick={clearSearch}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
+
+        {showResults ? (
+          <BookFinder input={searchInput} books={books} onPick={pickFromFinder} />
+        ) : (
+          <section className={styles.step} aria-labelledby="log-books-heading">
+            <h2 className={styles.subheading} id="log-books-heading">
+              읽은 책
+            </h2>
+            {listError ? (
+              <div className={styles.message} role="alert">
+                {isUnauthorized(listError) ? (
+                  <>
+                    <p>로그인하면 기록할 수 있습니다.</p>
+                    <a className={styles.button} href={LOGIN_URL}>
+                      로그인하기
+                    </a>
+                  </>
+                ) : (
+                  <p>{errorMessage(listError)}</p>
+                )}
+              </div>
+            ) : isListPending ? (
+              <p className={styles.message} aria-live="polite">
+                읽는 책을 불러오는 중입니다.
+              </p>
+            ) : books.length === 0 ? (
+              <div className={styles.message}>
+                <p>지금 읽는 책이 없습니다. 위에서 책을 찾아 담아 주세요.</p>
+              </div>
+            ) : (
+              <ul className={styles.list}>{books.map(renderBook)}</ul>
+            )}
+          </section>
+        )}
 
         <p className={styles.notice} aria-live="polite">
           {notice}
@@ -368,9 +420,6 @@ export function LogPage() {
             {logErrorMessage(mutation.error)}
           </p>
         )}
-
-        {/* 목록을 받은 뒤에만 연다: 이미 위 목록에 있는 책은 서버에 보내지 않고 고르기 위해 목록이 필요하다 */}
-        {!listError && !isListPending && <BookFinder books={books} onPick={pickFromFinder} />}
 
         {attribution && <Attribution attribution={attribution} />}
 

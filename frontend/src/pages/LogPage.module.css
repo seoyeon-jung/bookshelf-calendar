@@ -242,6 +242,72 @@
   outline-offset: 1px;
 }
 
+/*
+  맨 위 검색창 (#71): 돋보기 + 입력(48px) + 검색어가 있을 때만 지우기(44px).
+  브라우저 기본 지우기 버튼은 숨기고 직접 만든 버튼만 쓴다 (크기·모양을 맞추기 위해)
+*/
+.searchBox {
+  position: relative;
+  margin-top: 16px;
+}
+
+.searchIcon {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--color-ink-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: var(--tap-primary);
+  padding: 0 calc(var(--tap-min) + 4px) 0 42px;
+  font: inherit;
+  font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  appearance: none;
+}
+
+.searchInput::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.searchClear {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  color: var(--color-ink-sub);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-pill);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.searchClear svg {
+  width: 18px;
+  height: 18px;
+}
+
+.searchInput:focus-visible,
+.searchClear:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
 /* 시트 아래: 큰 꽂기 + 작은 닫기 */
 .sheetActions {
   display: flex;

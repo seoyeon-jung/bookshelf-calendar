@@ -52,20 +52,22 @@ function toAddedItem(book: BookSearchItem, res: AddBookResponse): MyBookItem {
 }
 
 type BookFinderProps = {
-  /** 위 목록(기록할 수 있는 책). 이미 있는 책은 서버에 보내지 않고 고르기만 한다 */
+  /** 맨 위 검색창의 입력값 (LogPage가 들고 있다). 여기서 디바운스해 검색한다 */
+  input: string;
+  /** 기록할 수 있는 책 목록. 이미 있는 책은 서버에 보내지 않고 고르기만 한다 */
   books: readonly MyBookItem[];
-  /** 책을 위 목록에 넣고(없으면) 고른다 */
+  /** 책을 목록에 넣고(없으면) 고른다. 성공했을 때만 부른다 (LogPage가 검색어를 비우고 목록으로 돌아간다) */
   onPick: (item: MyBookItem) => void;
 };
 
 /**
- * 하루 기록 화면 아래 "다른 책 찾기" (#71). 결과를 누르면 서재에 읽는 중으로 담고 위 목록에서 고른다.
+ * 하루 기록 화면의 검색 결과 (#71). 맨 위 검색창에 검색어가 있을 때 목록 자리에 나온다.
+ * 결과를 누르면 서재에 읽는 중으로 담고 목록에서 고른다.
  * 이미 서재에 있는 책(409)은 내 목록에서 찾아: 읽는 중·멈춤이면 고르고, 다 읽음·읽고 싶음이면 안내 + 버튼으로 읽는 중으로 바꾼 뒤 고른다.
- * 출처("도서 정보 제공: 예스24")는 화면 맨 아래에 한 번 나오므로 여기서는 결과마다 예스24 링크만 둔다
+ * 실패·안내 상태면 결과 화면에 머문다. 출처("도서 정보 제공: 예스24")는 화면 맨 아래에 한 번 나오므로 여기서는 결과마다 예스24 링크만 둔다
  */
-export function BookFinder({ books, onPick }: BookFinderProps) {
+export function BookFinder({ input, books, onPick }: BookFinderProps) {
   const queryClient = useQueryClient();
-  const [input, setInput] = useState("");
   const query = useDebouncedValue(input).trim();
   // 페이지는 "어느 검색어의 페이지인지"와 함께 저장한다 (검색어가 바뀌면 계산으로 1페이지)
   const [paging, setPaging] = useState({ query: "", page: 1 });
@@ -221,30 +223,17 @@ export function BookFinder({ books, onPick }: BookFinderProps) {
   return (
     <section className={styles.finder} aria-labelledby="book-finder-heading" ref={sectionRef}>
       <h2 className={styles.heading} id="book-finder-heading">
-        다른 책 찾기
+        검색 결과
       </h2>
-      <label className={styles.label} htmlFor="book-finder-search">
-        책 제목이나 저자
-      </label>
-      <input
-        id="book-finder-search"
-        className={styles.input}
-        type="search"
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        placeholder="예: 소설, 작가 이름"
-        autoComplete="off"
-      />
 
-      {query.length === 0 ? (
-        <p className={styles.message}>찾은 책을 고르면 서재에 읽는 중으로 담고 위 목록에서 골라 둡니다.</p>
+      {query.length === 0 || search.isPending ? (
+        // 디바운스 대기 중(입력은 있지만 검색어가 아직 비어 있음)도 검색 중으로 보여 준다
+        <p className={styles.message} aria-live="polite">
+          검색 중…
+        </p>
       ) : search.error ? (
         <p className={styles.message} role="alert">
           {errorMessage(search.error)}
-        </p>
-      ) : search.isPending ? (
-        <p className={styles.message} aria-live="polite">
-          검색 중…
         </p>
       ) : search.data.items.length === 0 ? (
         <p className={styles.message}>검색 결과가 없습니다.</p>
