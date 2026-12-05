@@ -5,10 +5,14 @@
  */
 import assert from "node:assert/strict";
 import {
+  addedNotice,
   addedSummary,
   finishedLabel,
   monthLabel,
   quickAddState,
+  quickAddStateText,
+  recentShelfBooks,
+  searchCountLine,
   selectableMonths,
   somedayLabel,
 } from "../src/shelf/quickDone.ts";
@@ -93,6 +97,35 @@ check("N권 꽂음 문구: 0권이면 숨김(null)", () => {
   assert.equal(addedSummary(0), null);
   assert.equal(addedSummary(1), "1권 꽂음");
   assert.equal(addedSummary(3), "3권 꽂음");
+});
+
+// 시안 맞추기 (#60)
+check("검색 결과 줄: 걸러진 뒤 권수 + 달력·굿즈 안내 (합니다체)", () => {
+  assert.equal(searchCountLine(2), "검색 결과 2권 · 달력·굿즈는 자동으로 빠집니다");
+  assert.equal(searchCountLine(0), "검색 결과 0권 · 달력·굿즈는 자동으로 빠집니다");
+});
+
+check("결과 카드 오른쪽 상태 글자", () => {
+  assert.equal(quickAddStateText("needs-pick"), "선택");
+  assert.equal(quickAddStateText("ready"), "꽂기");
+  assert.equal(quickAddStateText("pending"), "꽂는 중…");
+  assert.equal(quickAddStateText("added"), "꽂았습니다");
+});
+
+check("꽂은 뒤 알림: 위시리스트에서 옮겼으면 한 문장 더", () => {
+  assert.equal(addedNotice("3월", false), "3월에 꽂았습니다.");
+  assert.equal(addedNotice("3월", true), "3월에 꽂았습니다. 위시리스트에서 옮겼습니다.");
+  assert.equal(addedNotice("2026 언젠가", true), "2026 언젠가에 꽂았습니다. 위시리스트에서 옮겼습니다.");
+});
+
+check("방금 꽂은 책 선반: 최신순 목록을 꽂은 순서(오래된 것 왼쪽)로 뒤집는다", () => {
+  assert.deepEqual(recentShelfBooks(["c", "b", "a"], 3), ["a", "b", "c"]);
+});
+
+check("방금 꽂은 책 선반: 다 못 꽂으면 가장 최근 책만 남긴다", () => {
+  assert.deepEqual(recentShelfBooks(["e", "d", "c", "b", "a"], 2), ["d", "e"]);
+  assert.deepEqual(recentShelfBooks(["b", "a"], 0), []);
+  assert.deepEqual(recentShelfBooks([], 5), []);
 });
 
 console.log(`\n${passed}개 통과`);

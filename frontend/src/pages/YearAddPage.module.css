@@ -4,10 +4,33 @@
   min-width: 0;
 }
 
+/* 뒤로 가기(44px, /year) + 작은 제목 (#60). 공통 로고 머리글은 이 화면에서만 숨긴다 (App.tsx) */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px -12px;
+}
+
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  color: var(--color-ink);
+}
+
+.topTitle {
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .heading {
   margin: 0 0 4px;
   font-family: var(--font-title);
   font-size: 22px;
+  line-height: 1.35;
 }
 
 /* 상단 고정 바 "3권 꽂음 · 내 책장 보기" (#56). 스크롤해도 화면 위에 붙어 있다 */
@@ -38,7 +61,7 @@
 
 .lead {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--color-ink-sub);
 }
 
@@ -80,30 +103,49 @@
   font-weight: 700;
 }
 
-.label {
-  display: block;
-  margin-bottom: -6px;
-  font-size: 13px;
+/* 검색창: 돋보기 + 입력, 높이 48px (#60). 포커스 표시는 바깥 틀에 준다 */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 14px;
   color: var(--color-ink-sub);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-ink);
+  border-radius: var(--radius-card);
+}
+
+.search:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .input {
-  width: 100%;
-  min-height: var(--tap-min);
-  padding: 0 14px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
   font: inherit;
   font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
   color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  background: transparent;
+  border: none;
+  outline: none;
 }
 
-.input:focus-visible,
+/* "검색 결과 N권 · 달력·굿즈는 자동으로 빠집니다" */
+.count {
+  margin: -6px 0 0;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.back:focus-visible,
 .month:focus-visible,
 .button:focus-visible,
 .primary:focus-visible,
-.pick:focus-visible,
+.state:focus-visible,
 .summaryLink:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
@@ -210,36 +252,38 @@
   cursor: default;
 }
 
-.pick {
-  align-self: flex-start;
+/* 결과 카드 오른쪽 상태 버튼 (#60): 글자는 작지만 터치 영역은 44px 이상 */
+.state {
+  flex: none;
+  min-width: var(--tap-min);
   min-height: var(--tap-min);
-  margin-top: 4px;
-  padding: 0 14px;
+  padding: 0 10px;
   font: inherit;
-  font-size: 14px;
-  color: var(--color-ink);
-  background: var(--color-accent-soft);
-  border: 1px solid var(--color-accent);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-ink-sub);
+  background: transparent;
+  border: none;
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
 
-.pick:disabled {
-  color: var(--color-ink-muted);
-  background: var(--color-shelf-inner);
-  border-color: var(--color-border);
+/* 달을 골라 둔 상태: 탭 한 번으로 꽂는 버튼임이 보이게 강조색 알약 */
+.state[data-state="ready"] {
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent);
+}
+
+.state[data-state="added"] {
+  color: var(--spine-2);
+}
+
+.state:disabled {
   cursor: default;
 }
 
-.added {
-  margin-top: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.meta {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--color-ink-sub);
+.state[data-state="pending"] {
+  color: var(--color-ink-muted);
 }

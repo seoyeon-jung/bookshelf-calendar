@@ -44,6 +44,38 @@ export function addedSummary(count: number): string | null {
   return count > 0 ? `${count}권 꽂음` : null;
 }
 
+/** 검색창 아래 한 줄 (#60). count는 978/979로 거른 뒤 화면에 보이는 권수 */
+export function searchCountLine(count: number): string {
+  return `검색 결과 ${count}권 · 달력·굿즈는 자동으로 빠집니다`;
+}
+
+/** 결과 카드 오른쪽 상태 글자 (#60) */
+export function quickAddStateText(state: QuickAddState): string {
+  switch (state) {
+    case "needs-pick":
+      return "선택";
+    case "ready":
+      return "꽂기";
+    case "pending":
+      return "꽂는 중…";
+    case "added":
+      return "꽂았습니다";
+  }
+}
+
+/** 꽂은 뒤 알림. 위시리스트에 있던 책이면 옮겼다는 문장을 붙인다 ("3월에 꽂았습니다. 위시리스트에서 옮겼습니다.") */
+export function addedNotice(label: string, fromWish: boolean): string {
+  return `${label}에 꽂았습니다.${fromWish ? " 위시리스트에서 옮겼습니다." : ""}`;
+}
+
+/**
+ * "방금 꽂은 책" 선반에 세울 책. 최신순 목록을 받아 꽂은 순서(오래된 책이 왼쪽)로 돌려준다.
+ * 다 못 세우면(visible < 권수) 가장 최근에 꽂은 visible권만 남긴다 (나머지는 "+N")
+ */
+export function recentShelfBooks<T>(newestFirst: readonly T[], visible: number): T[] {
+  return newestFirst.slice(0, Math.max(0, visible)).reverse();
+}
+
 /**
  * 완독 시점 표시. MONTH·YEAR는 finishedAt이 그 달 1일·그 해 1월 1일로 저장된 값이라 날짜로 보여주지 않는다.
  * DAY "2026-03-14", MONTH "2026-03", YEAR "2026" (서재 목록 "1회독 · 2026 완독", #50)

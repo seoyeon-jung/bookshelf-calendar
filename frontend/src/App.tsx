@@ -1,4 +1,4 @@
-import { Routes, Route, NavLink } from "react-router-dom";
+import { Routes, Route, NavLink, useMatch } from "react-router-dom";
 import { Logo } from "./components/Logo";
 import { SearchPage } from "./pages/SearchPage";
 import { LibraryPage } from "./pages/LibraryPage";
@@ -37,22 +37,27 @@ function YearBadge() {
 }
 
 export default function App() {
+  // 빠른 등록(/year/add)은 페이지 안에 뒤로 가기 머리글이 있어 공통 로고 머리글을 숨긴다 (#60)
+  const hideHeader = useMatch("/year/add") !== null;
+
   return (
     <>
-      <header
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "20px 20px 4px",
-        }}
-      >
-        <Logo />
-        <Routes>
-          <Route path="/year" element={<YearBadge />} />
-          <Route path="*" element={null} />
-        </Routes>
-      </header>
+      {!hideHeader && (
+        <header
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            padding: "20px 20px 4px",
+          }}
+        >
+          <Logo />
+          <Routes>
+            <Route path="/year" element={<YearBadge />} />
+            <Route path="*" element={null} />
+          </Routes>
+        </header>
+      )}
       <Routes>
         <Route path="/" element={<ShelfPage />} />
         <Route path="/year" element={<YearShelfPage />} />

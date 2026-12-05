@@ -6,10 +6,20 @@ import type { QuickDoneRequest } from "../api/myBooks";
 import { useBookSearch } from "../api/useBookSearch";
 import { useQuickDone } from "../api/useQuickDone";
 import { Attribution } from "../components/Attribution";
-import { BookCard } from "../components/BookCard";
+import { AddedSheet, type AddedShelfBook } from "../components/quickAdd/AddedSheet";
+import { QuickAddResult } from "../components/quickAdd/QuickAddResult";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { todayKst } from "../shelf/date";
-import { addedSummary, monthLabel, quickAddState, selectableMonths, somedayLabel } from "../shelf/quickDone";
+import {
+  addedNotice,
+  addedSummary,
+  monthLabel,
+  quickAddState,
+  quickAddStateText,
+  searchCountLine,
+  selectableMonths,
+  somedayLabel,
+} from "../shelf/quickDone";
 import styles from "./YearAddPage.module.css";
 
 /** 고른 책. 출처 표기는 그 책을 받은 검색 응답의 것을 함께 들고 다닌다 */
@@ -29,15 +39,9 @@ function quickDoneRequest(itemId: number, pick: FinishedPick): QuickDoneRequest 
     : { itemId, finishedYear: Number(pick.year) };
 }
 
-/** 이번 방문에서 꽂은 책 (화면 표시용, 저장하지 않는다) */
-type AddedBook = {
-  userBookId: number;
+/** 이번 방문에서 꽂은 책 (화면 표시용, 저장하지 않는다). 나무 시트에 쓰는 필드 + 중복 방지·출처용 필드 */
+type AddedBook = AddedShelfBook & {
   itemId: number;
-  title: string | null;
-  detailUrl: string;
-  /** 완독 시점 표시 ("3월", "2026 언젠가") */
-  finishedLabel: string;
-  fromWish: boolean;
   attribution: BookSearchAttribution;
 };
 
@@ -123,16 +127,16 @@ export function YearAddPage() {
       setAdded((prev) => [
         {
           userBookId: res.userBookId,
+          bookId: res.bookId,
+          pages: book.pages,
           itemId: book.itemId,
           title: book.title,
-          detailUrl: book.detailUrl,
           finishedLabel: label,
-          fromWish: res.fromWish,
           attribution,
         },
         ...prev,
       ]);
-      setNotice(`${label}에 꽂았습니다.`);
+      setNotice(addedNotice(label, res.fromWish));
       return true;
     } catch (error) {
       setError(book.itemId, error);
@@ -206,8 +210,26 @@ export function YearAddPage() {
         </div>
       )}
 
-      <h1 className={styles.heading}>올해 읽은 책 꽂기</h1>
-      <p className={styles.lead}>올해 다 읽은 책을 찾아 완독한 달에 꽂아 주세요.</p>
+      <header className={styles.topbar}>
+        <Link className={styles.back} to="/year" aria-label={`${thisYear} 책장으로 돌아가기`}>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </Link>
+        <span className={styles.topTitle}>올해 읽은 책 꽂기</span>
+      </header>
+
+      <h1 className={styles.heading}>책을 찾고, 다 읽은 달만 고르면 끝</h1>
+      <p className={styles.lead}>날짜를 몰라도 괜찮습니다. 달만 골라도 {thisYear} 책장에 꽂힙니다.</p>
 
       <p className={styles.notice} aria-live="polite">
         {notice}
@@ -215,12 +237,12 @@ export function YearAddPage() {
 
       {selected ? (
         <section className={styles.step} aria-label="완독한 달 고르기">
-          <BookCard
+          <QuickAddResult
             title={selected.book.title}
             author={selected.book.author}
-            coverUrl={selected.book.coverUrl}
             detailUrl={selected.book.detailUrl}
-            colorSeed={selected.book.itemId}
+            itemId={selected.book.itemId}
+            selected
           />
           <h2 className={styles.subheading} id="month-heading">
             언제 다 읽었나요?
@@ -254,27 +276,40 @@ export function YearAddPage() {
             </div>
           ) : (
             <>
-              <h2 className={styles.subheading} id="month-heading">
-                언제 다 읽었나요?
-              </h2>
-              <p className={styles.hint}>달을 먼저 고르면 검색 결과에서 바로 꽂을 수 있습니다.</p>
-              {monthGrid}
+                <h2 className={styles.subheading} id="month-heading">
+                  언제 다 읽었나요?
+                </h2>
+                <p className={styles.hint}>달을 먼저 고르면 검색 결과에서 바로 꽂을 수 있습니다.</p>
+                {monthGrid}
             </>
           )}
 
-          <label className={styles.label} htmlFor="year-add-search">
-            책 제목이나 저자
+          <label className={styles.search}>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              id="year-add-search"
+              aria-label="책 제목이나 저자 검색"
+              autoFocus={focusSearch}
+              className={styles.input}
+              type="search"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="책 제목이나 저자"
+              autoComplete="off"
+            />
           </label>
-          <input
-            id="year-add-search"
-            autoFocus={focusSearch}
-            className={styles.input}
-            type="search"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="예: 소설, 작가 이름"
-            autoComplete="off"
-          />
 
           {query.length === 0 ? null : search.error ? (
             <div className={styles.message} role="alert">
@@ -292,6 +327,8 @@ export function YearAddPage() {
           ) : search.data.items.length === 0 ? (
             <p className={styles.message}>검색 결과가 없습니다.</p>
           ) : (
+            <>
+            <p className={styles.count}>{searchCountLine(search.data.items.length)}</p>
             <ul
               className={styles.list}
               aria-busy={search.isFetching}
@@ -302,72 +339,54 @@ export function YearAddPage() {
                 const error = errors.get(book.itemId);
                 return (
                   <li key={book.itemId}>
-                    <BookCard
+                    <QuickAddResult
                       title={book.title}
                       author={book.author}
-                      coverUrl={book.coverUrl}
                       detailUrl={book.detailUrl}
-                      colorSeed={book.itemId}
+                      itemId={book.itemId}
+                      action={
+                        state === "needs-pick" ? (
+                          <button
+                            type="button"
+                            className={styles.state}
+                            data-state={state}
+                            aria-label="이 책 고르기"
+                            onClick={() => select(book, search.data.attribution)}
+                          >
+                            {quickAddStateText(state)}
+                          </button>
+                        ) : state === "ready" && pick ? (
+                          <button
+                            type="button"
+                            className={styles.state}
+                            data-state={state}
+                            // 스크린리더에서도 어느 달에 꽂는지 알 수 있게 (예: "3월에 꽂기")
+                            aria-label={`${pickLabel(pick)}에 꽂기`}
+                            onClick={() => void addBook(book, search.data.attribution, pick)}
+                          >
+                            {quickAddStateText(state)}
+                          </button>
+                        ) : (
+                          <button type="button" className={styles.state} data-state={state} disabled>
+                            {quickAddStateText(state)}
+                          </button>
+                        )
+                      }
                     >
-                      {state === "needs-pick" ? (
-                        <button
-                          type="button"
-                          className={styles.pick}
-                          onClick={() => select(book, search.data.attribution)}
-                        >
-                          이 책 고르기
-                        </button>
-                      ) : state === "ready" && pick ? (
-                        <button
-                          type="button"
-                          className={styles.pick}
-                          // 스크린리더에서도 어느 달에 꽂는지 알 수 있게 (예: "3월에 꽂기")
-                          aria-label={`${pickLabel(pick)}에 꽂기`}
-                          onClick={() => void addBook(book, search.data.attribution, pick)}
-                        >
-                          꽂기
-                        </button>
-                      ) : (
-                        <button type="button" className={styles.pick} disabled>
-                          {state === "added" ? "꽂음" : "꽂는 중…"}
-                        </button>
-                      )}
                       {error !== undefined && <QuickDoneError error={error} />}
-                    </BookCard>
+                    </QuickAddResult>
                   </li>
                 );
               })}
             </ul>
+            </>
           )}
         </section>
       )}
 
-      {added.length > 0 && (
-        <section className={styles.added} aria-labelledby="added-heading">
-          <h2 className={styles.subheading} id="added-heading">
-            방금 꽂은 책 {added.length}권
-          </h2>
-          <ul className={styles.list}>
-            {added.map((item) => (
-              <li key={item.userBookId}>
-                <BookCard
-                  title={item.title}
-                  author={null}
-                  coverUrl={null}
-                  detailUrl={item.detailUrl}
-                  colorSeed={item.itemId}
-                >
-                  <p className={styles.meta}>
-                    {item.finishedLabel} 완독{item.fromWish ? " · 위시리스트에서 옮김" : ""}
-                  </p>
-                </BookCard>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
       {attribution && <Attribution attribution={attribution} />}
+
+      {added.length > 0 && <AddedSheet books={added} year={thisYear} />}
     </main>
   );
 }

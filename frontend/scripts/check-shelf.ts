@@ -11,7 +11,7 @@ import {
   monthGrid,
   todayKst,
 } from "../src/shelf/date.ts";
-import { spineColorVar, spineHeight, spineWidth } from "../src/shelf/spineSize.ts";
+import { heightLevelOf, spineColorVar, spineHeight, spineWidth } from "../src/shelf/spineSize.ts";
 import { weekRibbons, type RibbonCell } from "../src/shelf/ribbons.ts";
 import { buildMockMonth } from "../src/mocks/calendar.ts";
 
@@ -182,6 +182,20 @@ check("mock: 미래 날짜 기록은 넣지 않음", () => {
 
 check("mock 9월: 기록 없음", () => {
   assert.equal(buildMockMonth("2026-09", "2026-12-02").days.length, 0);
+});
+
+check("쪽수 → 분량 단계: 서버 CalendarQueryService.heightLevel과 같은 규칙 (#60)", () => {
+  assert.equal(heightLevelOf(null), 2);
+  assert.equal(heightLevelOf(0), 2);
+  assert.equal(heightLevelOf(-5), 2);
+  assert.equal(heightLevelOf(1), 1);
+  assert.equal(heightLevelOf(200), 1);
+  assert.equal(heightLevelOf(201), 2);
+  assert.equal(heightLevelOf(350), 2);
+  assert.equal(heightLevelOf(351), 3);
+  assert.equal(heightLevelOf(500), 3);
+  assert.equal(heightLevelOf(501), 4);
+  assert.equal(spineHeight(heightLevelOf(239)), 42);
 });
 
 console.log(`\n${passed}개 확인 통과`);
