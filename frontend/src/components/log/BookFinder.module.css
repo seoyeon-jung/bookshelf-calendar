@@ -1,0 +1,132 @@
+/* 하루 기록 아래 "다른 책 찾기" (#71). 검색창·결과·페이지 넘김은 예전 검색 화면과 같은 모양 */
+.finder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  scroll-margin-top: 8px;
+}
+
+.heading {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 17px;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.message {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--color-ink-sub);
+}
+
+.results[data-stale] {
+  opacity: 0.6;
+}
+
+.count {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 결과 행 버튼 (담고 고르기·다시 읽기 등) */
+.action {
+  align-self: flex-start;
+  min-height: var(--tap-min);
+  margin-top: 4px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.action:disabled {
+  color: var(--color-ink-muted);
+  cursor: default;
+}
+
+.notice {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-badge-ink);
+}
+
+.error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-sunday);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.pageNo {
+  font-size: 14px;
+  color: var(--color-ink-sub);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.button:disabled {
+  color: var(--color-ink-muted);
+  cursor: default;
+}
+
+.input:focus-visible,
+.action:focus-visible,
+.button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

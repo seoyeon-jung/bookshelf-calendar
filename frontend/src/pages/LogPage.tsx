@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage, isUnauthorized, LOGIN_URL, logErrorMessage } from "../api/errorMessage";
 import type { CreateLogRequest } from "../api/logs";
 import type { MyBookItem } from "../api/myBooks";
@@ -8,12 +8,13 @@ import { useMyBooks } from "../api/useMyBooks";
 import { Attribution } from "../components/Attribution";
 import { BookCard } from "../components/BookCard";
 import { BottomSheet } from "../components/BottomSheet";
+import { BookFinder } from "../components/log/BookFinder";
 import { addDays, formatMonthDay, todayKst } from "../shelf/date";
 import {
   draftSummary,
   logDraftErrorMessage,
   MEMO_MAX,
-  orderLoggableBooks,
+  mergeLoggableBooks,
   parseBookParam,
   parseReadDateParam,
   scrollBehaviorFor,
@@ -55,7 +56,9 @@ export function LogPage() {
   const paused = useMyBooks("PAUSED");
   const mutation = useCreateLogs();
 
-  const books = orderLoggableBooks(reading.data?.items, paused.data?.items);
+  // 이번 방문에 아래 "다른 책 찾기"로 담은(또는 읽는 중으로 바꾼) 책. 서버 목록을 다시 받기 전에도 바로 보이고 골라진다 (#71)
+  const [added, setAdded] = useState<MyBookItem[]>([]);
+  const books = mergeLoggableBooks(added, reading.data?.items, paused.data?.items);
   const listError = reading.error ?? paused.error;
   const isListPending = reading.isPending || paused.isPending;
   const attribution = reading.data?.attribution ?? paused.data?.attribution;
@@ -102,6 +105,18 @@ export function LogPage() {
     // 고르기만 한다. 쪽수·메모는 고른 카드의 요약 버튼으로 시트를 열어 적는다
     setSelected((prev) => toggleSet(prev, id));
     setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
+  };
+
+  // 아래 "다른 책 찾기"에서 고른 책: 위 목록에 없으면 맨 앞에 넣고, 고른 상태로 만들고(토글하지 않음), 그 카드로 스크롤한다.
+  // 시트는 열지 않는다 (직접 고를 때와 같다)
+  const pickFromFinder = (item: MyBookItem) => {
+    const id = item.userBookId;
+    if (!books.some((b) => b.userBookId === id)) {
+      setAdded((prev) => [item, ...prev.filter((b) => b.userBookId !== id)]);
+    }
+    setSelected((prev) => new Set(prev).add(id));
+    setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
+    setScrollTargetId(id);
   };
 
   const updateDraft = (id: number, patch: Partial<LogDraft>) => {
@@ -333,10 +348,7 @@ export function LogPage() {
             </p>
           ) : books.length === 0 ? (
             <div className={styles.message}>
-              <p>지금 읽는 책이 없습니다. 검색에서 책을 담아 주세요.</p>
-              <Link className={styles.button} to="/search">
-                책 검색하기
-              </Link>
+              <p>지금 읽는 책이 없습니다. 아래에서 책을 찾아 담아 주세요.</p>
             </div>
           ) : (
             <ul className={styles.list}>{books.map(renderBook)}</ul>
@@ -356,6 +368,9 @@ export function LogPage() {
             {logErrorMessage(mutation.error)}
           </p>
         )}
+
+        {/* 목록을 받은 뒤에만 연다: 이미 위 목록에 있는 책은 서버에 보내지 않고 고르기 위해 목록이 필요하다 */}
+        {!listError && !isListPending && <BookFinder books={books} onPick={pickFromFinder} />}
 
         {attribution && <Attribution attribution={attribution} />}
 
