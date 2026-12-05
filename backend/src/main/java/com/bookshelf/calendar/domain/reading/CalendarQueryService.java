@@ -58,10 +58,11 @@ public class CalendarQueryService {
 	 * @param itemId YES24 상품번호 (상품 상세 링크용). CUSTOM 책은 null
 	 * @param missingReason YES24 책의 도서 정보가 없는 이유. 정보가 있거나 CUSTOM 책이면 null
 	 * @param logId 기록 id (#73 고치기·지우기). startPage·endPage·memo는 사용자가 적은 그대로 (없으면 null)
+	 * @param spineUrl 예스24 책등 이미지 주소 (#79). 이미 조회한 도서 정보에서 꺼내 응답에만 담는다. 조회 실패·CUSTOM이면 null
 	 */
 	public record Spine(Long userBookId, int cycleNo, String title, String color, Integer pagesRead, int heightLevel,
 			boolean continuesFromPrevDay, boolean continuesToNextDay, Long itemId, MissingReason missingReason,
-			Long logId, Integer startPage, Integer endPage, String memo) {
+			Long logId, Integer startPage, Integer endPage, String memo, String spineUrl) {
 	}
 
 	public record Day(LocalDate date, List<Spine> spines) {
@@ -118,6 +119,7 @@ public class CalendarQueryService {
 	private static Spine toSpine(CalendarLogRow row, Map<Long, BookInfo> infos, boolean fromPrev, boolean toNext) {
 		String title = null;
 		Integer pages = null;
+		String spineUrl = null;
 		Long itemId = null;
 		MissingReason missingReason = null;
 		if (row.source() == BookSource.CUSTOM) {
@@ -133,13 +135,14 @@ public class CalendarQueryService {
 				case BookInfo.Found(BookSummary book) -> {
 					title = book.title();
 					pages = book.pages();
+					spineUrl = book.spineUrl();
 				}
 				case BookInfo.Missing(MissingReason reason) -> missingReason = reason;
 			}
 		}
 		return new Spine(row.userBookId(), row.cycleNo(), title, colorKey(row.bookId()),
 				pagesRead(row.startPage(), row.endPage()), heightLevel(pages), fromPrev, toNext, itemId, missingReason,
-				row.logId(), row.startPage(), row.endPage(), row.memo());
+				row.logId(), row.startPage(), row.endPage(), row.memo(), spineUrl);
 	}
 
 	/** 책 분량 단계 (책등 높이): ~200 / ~350 / ~500 / 501 이상 → 1~4. 쪽수를 모르면(null, 0 이하) 2 */
