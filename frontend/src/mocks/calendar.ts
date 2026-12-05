@@ -123,6 +123,7 @@ export function buildMockMonth(month: string, today: string = todayKst()): Calen
         startPage: pagesRead === null ? null : 1,
         endPage: pagesRead,
         memo: null,
+        spineUrl: null,
       };
     });
     days.push({ date, spines });
