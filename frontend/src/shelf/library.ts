@@ -73,22 +73,22 @@ export function libraryShelfName(status: LibraryStatus, count: number): string {
 }
 
 // ---- 책등 크기 (실제 비율, 사용자 결정 12/5) ----
-// 서재는 책 1권이 한 번만 놓이므로 실제 판형 비율로 그린다: 1mm = 1.1px (세로 200mm 책 → 220px).
-// 아주 작거나 큰 판형은 높이 170~260px로 보정한다. [추측] 배율·보정 범위는 390px 화면을 기준으로 정한 값.
+// 서재는 책 1권이 한 번만 놓이므로 실제 판형 비율로 그린다: 1mm = 0.75px (세로 200mm 책 → 150px). 1.1px는 화면에 너무 커서 줄였다 (사용자 피드백 12/5).
+// 아주 작거나 큰 판형은 높이 120~180px로 보정한다. [추측] 배율·보정 범위는 390px 화면을 기준으로 정한 값.
 // 폭 24px 하한은 WCAG 2.2 AA 2.5.8(최소 터치 크기 24px) 기준. 프로젝트의 44px 규칙 대신 이 기준을 쓰는 것은 사용자 승인(12/5).
-// 높이가 170px 이상이라 누르는 면적은 충분하다.
+// 높이가 120px 이상이라 누르는 면적은 충분하다.
 
-export const SPINE_PX_PER_MM = 1.1;
-export const SPINE_HEIGHT_MIN = 170;
-export const SPINE_HEIGHT_MAX = 260;
+export const SPINE_PX_PER_MM = 0.75;
+export const SPINE_HEIGHT_MIN = 120;
+export const SPINE_HEIGHT_MAX = 180;
 /** 세로를 모를 때의 높이(px) = 200mm */
-export const SPINE_HEIGHT_DEFAULT = 220;
+export const SPINE_HEIGHT_DEFAULT = 150;
 
 export const SPINE_WIDTH_MIN = 24;
-/** 두께를 모를 때의 폭(px) ≈ 25mm */
+/** 두께를 모를 때의 폭(px). 하한 24px보다 조금 넓게 둬서 "두께 정보 없음"이 가장 얇은 책처럼 보이지 않게 한다 */
 export const SPINE_WIDTH_DEFAULT = 28;
 
-/** 책 세로(mm) → 책등 높이(px). 1.1px/mm, 170~260px, 모르면(null, 0 이하) 220px */
+/** 책 세로(mm) → 책등 높이(px). 0.75px/mm, 120~180px, 모르면(null, 0 이하) 150px */
 export function libraryHeight(lengthMm: number | null): number {
   if (lengthMm === null || lengthMm <= 0) return SPINE_HEIGHT_DEFAULT;
   const h = Math.round(lengthMm * SPINE_PX_PER_MM);
@@ -240,4 +240,64 @@ export function spineLabel(book: LibraryBook): string {
 export function coverColorSeed(colorKey: string): number {
   const n = Number(/^spine-([1-6])$/.exec(colorKey)?.[1]);
   return Number.isNaN(n) ? 0 : n - 1;
+}
+
+// ---- 화면 나누기: 읽는 중은 위에 항상, 나머지 3개는 탭 (사용자 결정 12/5) ----
+
+export type LibraryTab = "paused" | "done" | "wish";
+
+/** 탭 순서와 URL 값(?tab=) */
+export const LIBRARY_TABS: { tab: LibraryTab; status: LibraryStatus }[] = [
+  { tab: "paused", status: "PAUSED" },
+  { tab: "done", status: "DONE" },
+  { tab: "wish", status: "WISH" },
+];
+
+/** 처음 보이는 탭 = 완독 */
+export const DEFAULT_TAB: LibraryTab = "done";
+
+/** URL의 ?tab= 값. 아는 값만 쓰고, 없거나 모르는 값이면 완독 */
+export function parseTab(value: string | null): LibraryTab {
+  return LIBRARY_TABS.find((t) => t.tab === value)?.tab ?? DEFAULT_TAB;
+}
+
+export type LibraryTabItem = {
+  tab: LibraryTab;
+  label: string;
+  count: number;
+  selected: boolean;
+};
+
+/** 서재 화면: 읽는 중 선반, 탭 3개(이름·권수·선택), 고른 탭의 선반 */
+export function libraryView<T extends { status: LibraryStatus }>(
+  items: T[],
+  tab: LibraryTab,
+): { reading: LibraryShelf<T>; tabs: LibraryTabItem[]; selected: LibraryShelf<T> } {
+  const shelves = groupShelves(items);
+  const shelfOf = (status: LibraryStatus) => shelves.find((s) => s.status === status)!;
+  const selectedStatus = LIBRARY_TABS.find((t) => t.tab === tab)!.status;
+  return {
+    reading: shelfOf("READING"),
+    tabs: LIBRARY_TABS.map((t) => {
+      const shelf = shelfOf(t.status);
+      return { tab: t.tab, label: shelf.label, count: shelf.books.length, selected: t.tab === tab };
+    }),
+    selected: shelfOf(selectedStatus),
+  };
+}
+
+/** 탭 키보드 이동 (WAI-ARIA tabs): 오른쪽·왼쪽은 돌아가며, Home·End는 처음·끝. 다른 키는 null */
+export function nextTabIndex(current: number, key: string, count: number): number | null {
+  switch (key) {
+    case "ArrowRight":
+      return (current + 1) % count;
+    case "ArrowLeft":
+      return (current - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
 }
