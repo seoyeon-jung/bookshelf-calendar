@@ -15,6 +15,7 @@ import {
   parseReadDateParam,
   splitResults,
   scrollBehaviorFor,
+  submitLabel,
   validateLogDraft,
 } from "../src/shelf/logForm.ts";
 import { todayKst } from "../src/shelf/date.ts";
@@ -303,6 +304,27 @@ check("잘못된 쪽수는 '쪽수를 확인해 주세요', 메모가 있으면 
   assert.equal(draftSummary(draft("abc", "40")), "쪽수를 확인해 주세요");
   assert.equal(draftSummary(draft("12", "0")), "쪽수를 확인해 주세요");
   assert.equal(draftSummary(draft("-1", "", "메모")), "쪽수를 확인해 주세요 · 메모 있음");
+});
+
+// 꽂기 버튼 문구 (화면 아래 고정 버튼·시트 버튼 공용)
+
+check("고른 권수로 'N권 꽂기'", () => {
+  assert.equal(submitLabel({ count: 1, pending: false, retry: false }), "1권 꽂기");
+  assert.equal(submitLabel({ count: 3, pending: false, retry: false }), "3권 꽂기");
+});
+
+check("실패한 책을 다시 보낼 때는 'N권 다시 꽂기'", () => {
+  assert.equal(submitLabel({ count: 2, pending: false, retry: true }), "2권 다시 꽂기");
+});
+
+check("보내는 중이면 '꽂는 중…' (권수·다시 보내기와 상관없이)", () => {
+  assert.equal(submitLabel({ count: 2, pending: true, retry: false }), "꽂는 중…");
+  assert.equal(submitLabel({ count: 2, pending: true, retry: true }), "꽂는 중…");
+});
+
+check("고른 책이 없으면 '책을 골라 주세요'", () => {
+  assert.equal(submitLabel({ count: 0, pending: false, retry: false }), "책을 골라 주세요");
+  assert.equal(submitLabel({ count: 0, pending: false, retry: true }), "책을 골라 주세요");
 });
 
 console.log(`\n${passed}개 확인 통과`);
