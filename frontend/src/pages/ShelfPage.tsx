@@ -72,8 +72,10 @@ export function ShelfPage() {
   // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반, "아직 오지 않은 달입니다."). 기록은 미래 날짜가 금지라 없다
   // 요약 권수는 서로 다른 책(userBookId) 수. 같은 책의 1·2회독도 1권 (#75)
   const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []));
-  // 작은 책등 색: 이번 달 선반에 같은 책이 있으면 그 색 (#75)
-  const colorOf = (userBookId: number) => miniSpineColor(userBookId, data?.days ?? []);
+  // 작은 책등 색: 서재 응답의 서버 색(달력과 같은 규칙, #77). 응답에 없을 때만 이번 달 선반 색·기존 규칙 (#75)
+  const colorOf = (userBookId: number) =>
+    readingNow.data?.items.find((b) => b.userBookId === userBookId)?.color ??
+    miniSpineColor(userBookId, data?.days ?? []);
 
   const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
 

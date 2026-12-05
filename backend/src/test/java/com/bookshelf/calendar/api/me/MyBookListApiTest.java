@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
@@ -79,7 +80,8 @@ class MyBookListApiTest {
 
 	@AfterEach
 	void cleanUp() {
-		// FK 순서: reading_cycle -> user_book -> book -> users
+		// FK 순서: reading_log -> reading_cycle -> user_book -> book -> users
+		jdbcTemplate.update("DELETE FROM reading_log");
 		jdbcTemplate.update("DELETE FROM reading_cycle");
 		jdbcTemplate.update("DELETE FROM user_book");
 		jdbcTemplate.update("DELETE FROM book");
@@ -133,7 +135,7 @@ class MyBookListApiTest {
 				Map.of("user_id", memberId, "book_id", bookId, "status", status, "created_at", createdAt));
 	}
 
-	private void cycle(long userBookId, Long memberId, int cycleNo, LocalDate startedAt, LocalDate finishedAt) {
+	private long cycle(long userBookId, Long memberId, int cycleNo, LocalDate startedAt, LocalDate finishedAt) {
 		Map<String, Object> values = new HashMap<>();
 		values.put("user_book_id", userBookId);
 		values.put("user_id", memberId);
@@ -141,7 +143,11 @@ class MyBookListApiTest {
 		values.put("started_at", startedAt);
 		values.put("finished_at", finishedAt);
 		values.put("finished_precision", (finishedAt == null) ? null : "DAY");
-		insert("reading_cycle", values);
+		return insert("reading_cycle", values);
+	}
+
+	private void readingLog(Long memberId, long cycleId, LocalDate readDate) {
+		insert("reading_log", Map.of("user_id", memberId, "cycle_id", cycleId, "read_date", readDate));
 	}
 
 	private static LocalDateTime at(int minute) {
@@ -205,7 +211,7 @@ class MyBookListApiTest {
 		// 엔티티를 그대로 내보내지 않는다 (user, book 객체 없음)
 		Map<String, Object> first = items(result).get(0);
 		assertThat(first).containsOnlyKeys("userBookId", "status", "addedAt", "source", "itemId", "detailUrl",
-				"currentCycle", "bookInfo", "bookInfoUnavailableReason");
+				"currentCycle", "bookInfo", "bookInfoUnavailableReason", "color");
 		verify(bookSearchClient, never()).findByItemId(916000003L);
 	}
 
@@ -401,6 +407,66 @@ class MyBookListApiTest {
 		finally {
 			statistics.setStatisticsEnabled(wasEnabled);
 		}
+	}
+
+	// --- 책등 색 (#77) ---
+
+	@Test
+	void 서재_color는_같은_책의_달력_color와_같고_다른_사용자_책은_섞이지_않는다() throws Exception {
+		Long me = member("list-color-me");
+		Long other = member("list-color-other");
+		// 연속한 book id 4개(YES24 3권 + CUSTOM 1권)라 색이 서로 다르다
+		List<Long> bookIds = List.of(yes24Book(916000101L), yes24Book(916000102L), yes24Book(916000103L),
+				customBook(me));
+		Map<Long, Long> bookIdByUserBook = new HashMap<>();
+		for (int i = 0; i < bookIds.size(); i++) {
+			long userBookId = userBook(me, bookIds.get(i), "READING", at(i));
+			long cycleId = cycle(userBookId, me, 1, LocalDate.of(2026, 11, 1), null);
+			readingLog(me, cycleId, LocalDate.of(2026, 11, i + 1));
+			bookIdByUserBook.put(userBookId, bookIds.get(i));
+		}
+		long otherBookId = yes24Book(916000104L);
+		long otherUserBook = userBook(other, otherBookId, "READING", at(9));
+		readingLog(other, cycle(otherUserBook, other, 1, LocalDate.of(2026, 11, 1), null), LocalDate.of(2026, 11, 1));
+		// 색은 도서 정보 조회 결과와 관계없다
+		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
+
+		Map<Long, String> libraryColors = colorsByUserBook(items(list(me, "").andExpect(status().isOk())));
+		Map<Long, String> calendarColors = calendarColors(me, "2026-11");
+
+		assertThat(libraryColors).hasSize(4).isEqualTo(calendarColors);
+		bookIdByUserBook.forEach((userBookId, bookId) -> assertThat(libraryColors.get(userBookId))
+			.isEqualTo("spine-" + (bookId % 6 + 1)));
+		assertThat(Set.copyOf(libraryColors.values())).hasSize(4);
+		// 다른 사용자 목록에는 그 사용자의 책만, 같은 규칙의 색으로
+		assertThat(colorsByUserBook(items(list(other, "").andExpect(status().isOk()))))
+			.containsExactly(Map.entry(otherUserBook, "spine-" + (otherBookId % 6 + 1)));
+	}
+
+	private static Map<Long, String> colorsByUserBook(List<Map<String, Object>> items) {
+		Map<Long, String> colors = new HashMap<>();
+		items.forEach(item -> colors.put(((Number) item.get("userBookId")).longValue(), (String) item.get("color")));
+		return colors;
+	}
+
+	/** 달력 응답의 서재 항목별 책등 색 */
+	private Map<Long, String> calendarColors(Long memberId, String month) throws Exception {
+		String body = mockMvc.perform(get("/api/me/calendar").param("month", month).with(login(memberId)))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString(StandardCharsets.UTF_8);
+		Map<String, Object> json = jsonMapper.readValue(body, new TypeReference<>() {
+		});
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> days = (List<Map<String, Object>>) json.get("days");
+		Map<Long, String> colors = new HashMap<>();
+		for (Map<String, Object> day : days) {
+			@SuppressWarnings("unchecked")
+			List<Map<String, Object>> spines = (List<Map<String, Object>>) day.get("spines");
+			colors.putAll(colorsByUserBook(spines));
+		}
+		return colors;
 	}
 
 	// --- 보안 ---

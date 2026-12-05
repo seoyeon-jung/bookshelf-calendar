@@ -23,7 +23,7 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 	 */
 	@Query("""
 			select new com.bookshelf.calendar.domain.userbook.ShelfRow(
-			    ub.id, ub.status, ub.createdAt, b.source, b.yes24ItemId)
+			    ub.id, ub.status, ub.createdAt, b.source, b.yes24ItemId, b.id)
 			from UserBook ub join ub.book b
 			where ub.user.id = :userId and (:status is null or ub.status = :status)
 			order by ub.createdAt desc, ub.id desc

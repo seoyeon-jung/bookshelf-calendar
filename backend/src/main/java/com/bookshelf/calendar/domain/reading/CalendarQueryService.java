@@ -159,8 +159,8 @@ public class CalendarQueryService {
 		return 4;
 	}
 
-	/** 책등 색 토큰 키. book id로 정해 같은 책은 날짜·사용자·회독과 관계없이 같은 색이다 */
-	static String colorKey(long bookId) {
+	/** 책등 색 토큰 키. book id로 정해 같은 책은 날짜·사용자·회독과 관계없이 같은 색이다 (달력·연간 책장·서재 공용) */
+	public static String colorKey(long bookId) {
 		return "spine-" + (Math.floorMod(bookId, SPINE_COLOR_COUNT) + 1);
 	}
 

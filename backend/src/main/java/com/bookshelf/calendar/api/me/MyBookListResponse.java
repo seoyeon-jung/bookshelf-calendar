@@ -2,6 +2,7 @@ package com.bookshelf.calendar.api.me;
 
 import com.bookshelf.calendar.domain.book.BookSource;
 import com.bookshelf.calendar.domain.book.info.BookInfo;
+import com.bookshelf.calendar.domain.reading.CalendarQueryService;
 import com.bookshelf.calendar.domain.reading.CurrentCycle;
 import com.bookshelf.calendar.domain.reading.FinishedPrecision;
 import com.bookshelf.calendar.domain.userbook.ShelfQueryService.ShelfItem;
@@ -30,9 +31,11 @@ public record MyBookListResponse(List<Item> items, Attribution attribution) {
 	 * @param currentCycle 현재 회독(cycle_no 최대). WISH는 null
 	 * @param bookInfo 도서 정보. 조회 실패·CUSTOM 책이면 null
 	 * @param bookInfoUnavailableReason YES24 책인데 bookInfo가 null일 때 이유. 그 밖에는 null
+	 * @param color 책등 색 토큰 키 ("spine-1" ~ "spine-6"). 달력과 같은 규칙(book id 기준)이라 같은 책은 같은 색이다
 	 */
 	public record Item(Long userBookId, UserBookStatus status, LocalDateTime addedAt, BookSource source, Long itemId,
-			String detailUrl, Cycle currentCycle, Info bookInfo, BookInfoUnavailableReason bookInfoUnavailableReason) {
+			String detailUrl, Cycle currentCycle, Info bookInfo, BookInfoUnavailableReason bookInfoUnavailableReason,
+			String color) {
 
 		static Item from(ShelfItem item) {
 			ShelfRow row = item.row();
@@ -46,7 +49,7 @@ public record MyBookListResponse(List<Item> items, Attribution attribution) {
 				}
 			}
 			return new Item(row.userBookId(), row.status(), row.addedAt(), row.source(), row.itemId(), detailUrl,
-					Cycle.from(item.currentCycle()), info, reason);
+					Cycle.from(item.currentCycle()), info, reason, CalendarQueryService.colorKey(row.bookId()));
 		}
 
 	}
