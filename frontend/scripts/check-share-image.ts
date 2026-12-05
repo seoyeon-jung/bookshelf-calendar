@@ -142,7 +142,7 @@ check("선반 13칸(1~12월 + 달 모름)이 캔버스 안에, 서로 겹치지 
       }
     }
     assert.equal(l.shelves[12].label, null, "달 모름 선반은 이름이 없다");
-    assert.equal(l.shelves[0].label, "1월");
+    assert.equal(l.shelves[0].label?.text, "1월");
   }
 });
 
