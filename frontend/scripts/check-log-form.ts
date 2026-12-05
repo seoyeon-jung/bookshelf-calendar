@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import {
+  draftSummary,
   isLoggableStatus,
   logLinkLabel,
   MEMO_MAX,
@@ -270,6 +271,38 @@ check("스크린리더 이름: 제목이 있으면 '제목 오늘 기록하기',
 check("움직임 줄이기 설정이면 즉시 스크롤, 아니면 부드럽게", () => {
   assert.equal(scrollBehaviorFor(true), "auto");
   assert.equal(scrollBehaviorFor(false), "smooth");
+});
+
+// 고른 카드의 쪽수·메모 요약 (시트 다시 열기 버튼 글자)
+
+check("적은 내용이 없으면 '쪽수·메모 적기' (공백만 적어도 없는 것)", () => {
+  assert.equal(draftSummary(draft()), "쪽수·메모 적기");
+  assert.equal(draftSummary(draft("  ", " ", "   ")), "쪽수·메모 적기");
+});
+
+check("시작·끝 쪽과 메모가 있으면 '12~40쪽 · 메모 있음'", () => {
+  assert.equal(draftSummary(draft("12", "40", "좋았다")), "12~40쪽 · 메모 있음");
+});
+
+check("쪽만 있으면 쪽만: 둘 다·시작만·끝만·같은 쪽", () => {
+  assert.equal(draftSummary(draft("12", "40")), "12~40쪽");
+  assert.equal(draftSummary(draft("12", "")), "12쪽부터");
+  assert.equal(draftSummary(draft("", "40")), "40쪽까지");
+  assert.equal(draftSummary(draft("12", "12")), "12쪽");
+});
+
+check("메모만 있으면 '메모 있음'", () => {
+  assert.equal(draftSummary(draft("", "", "메모")), "메모 있음");
+});
+
+check("쪽수는 숫자로 읽어 보여 준다 (앞뒤 공백·앞의 0)", () => {
+  assert.equal(draftSummary(draft(" 012 ", "40")), "12~40쪽");
+});
+
+check("잘못된 쪽수는 '쪽수를 확인해 주세요', 메모가 있으면 함께", () => {
+  assert.equal(draftSummary(draft("abc", "40")), "쪽수를 확인해 주세요");
+  assert.equal(draftSummary(draft("12", "0")), "쪽수를 확인해 주세요");
+  assert.equal(draftSummary(draft("-1", "", "메모")), "쪽수를 확인해 주세요 · 메모 있음");
 });
 
 console.log(`\n${passed}개 확인 통과`);
