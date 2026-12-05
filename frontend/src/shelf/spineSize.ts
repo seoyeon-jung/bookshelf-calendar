@@ -23,6 +23,18 @@ export function spineWidth(pagesRead: number | null, heightLevel: number): numbe
   return Math.min(SPINE_MAX_WIDTH, Math.max(SPINE_MIN_WIDTH, w));
 }
 
+/**
+ * 쪽수 → 분량 단계(1~4): ~200 / ~350 / ~500 / 501 이상. 쪽수를 모르면(null, 0 이하) 2.
+ * 서버 CalendarQueryService.heightLevel과 같은 규칙 (빠른 등록 화면처럼 서버 응답에 단계가 없을 때 쓴다)
+ */
+export function heightLevelOf(pages: number | null): number {
+  if (pages === null || pages <= 0) return 2;
+  if (pages <= 200) return 1;
+  if (pages <= 350) return 2;
+  if (pages <= 500) return 3;
+  return 4;
+}
+
 export function spineHeight(heightLevel: number): number {
   return HEIGHT_BY_LEVEL[heightLevel] ?? HEIGHT_BY_LEVEL[2];
 }
