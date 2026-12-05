@@ -72,38 +72,42 @@ export function libraryShelfName(status: LibraryStatus, count: number): string {
   return `${STATUS_LABEL[status]}, ${count}권`;
 }
 
-// ---- 책등 크기 ----
-// 실제 책 크기를 그대로 줄이면 390px에서 얇은 책이 너무 가늘어져서, 높이는 3단계로 묶고 두께는 24~44px 안으로 맞춘다.
-// 폭 24px은 WCAG 2.2 AA 2.5.8(최소 터치 크기 24px) 기준. 프로젝트의 44px 규칙 대신 이 기준을 쓰는 것은 사용자 승인(12/5).
-// 대신 높이를 120px 이상으로 둬서 누르는 면적을 확보한다.
+// ---- 책등 크기 (실제 비율, 사용자 결정 12/5) ----
+// 서재는 책 1권이 한 번만 놓이므로 실제 판형 비율로 그린다: 1mm = 1.1px (세로 200mm 책 → 220px).
+// 아주 작거나 큰 판형은 높이 170~260px로 보정한다. [추측] 배율·보정 범위는 390px 화면을 기준으로 정한 값.
+// 폭 24px 하한은 WCAG 2.2 AA 2.5.8(최소 터치 크기 24px) 기준. 프로젝트의 44px 규칙 대신 이 기준을 쓰는 것은 사용자 승인(12/5).
+// 높이가 170px 이상이라 누르는 면적은 충분하다.
 
-/** 높이 3단계(px): 세로 200mm 이하(46판 등) / 230mm 이하(국판·신국판) / 그보다 큰 책 */
-export const SPINE_HEIGHTS = [120, 136, 152] as const;
-export const SPINE_HEIGHT_DEFAULT = SPINE_HEIGHTS[1];
-const HEIGHT_STEPS_MM = [200, 230];
+export const SPINE_PX_PER_MM = 1.1;
+export const SPINE_HEIGHT_MIN = 170;
+export const SPINE_HEIGHT_MAX = 260;
+/** 세로를 모를 때의 높이(px) = 200mm */
+export const SPINE_HEIGHT_DEFAULT = 220;
 
 export const SPINE_WIDTH_MIN = 24;
-export const SPINE_WIDTH_MAX = 44;
-/** 두께를 모를 때의 폭(px) */
-export const SPINE_WIDTH_DEFAULT = 30;
-/** 이 두께(mm) 이하는 가장 얇게, 이 두께 이상은 가장 두껍게 */
-const THICKNESS_MIN_MM = 10;
-const THICKNESS_MAX_MM = 40;
+/** 두께를 모를 때의 폭(px) ≈ 25mm */
+export const SPINE_WIDTH_DEFAULT = 28;
 
-/** 책 세로(mm) → 책등 높이(px). 모르면(null, 0 이하) 가운데 단계 */
+/** 책 세로(mm) → 책등 높이(px). 1.1px/mm, 170~260px, 모르면(null, 0 이하) 220px */
 export function libraryHeight(lengthMm: number | null): number {
   if (lengthMm === null || lengthMm <= 0) return SPINE_HEIGHT_DEFAULT;
-  if (lengthMm <= HEIGHT_STEPS_MM[0]) return SPINE_HEIGHTS[0];
-  if (lengthMm <= HEIGHT_STEPS_MM[1]) return SPINE_HEIGHTS[1];
-  return SPINE_HEIGHTS[2];
+  const h = Math.round(lengthMm * SPINE_PX_PER_MM);
+  return Math.min(SPINE_HEIGHT_MAX, Math.max(SPINE_HEIGHT_MIN, h));
 }
 
-/** 책 두께(mm) → 책등 폭(px). 10~40mm를 24~44px로 선형 변환(두께 순서 유지), 모르면 기본 폭 */
-export function libraryWidth(thicknessMm: number | null): number {
+/**
+ * 책등 폭 상한(px) = 높이 × 플레이스홀더 기준 비율(0.35), 내림.
+ * 이보다 넓은 이미지는 진짜 책등이 아니라고 보므로 폭도 여기까지 (정수 계산이라 소수 오차 없음)
+ */
+export function spineWidthMax(height: number): number {
+  return Math.floor((height * PLACEHOLDER_PERCENT) / 100);
+}
+
+/** 책 두께(mm) → 책등 폭(px). 높이와 같은 배율, 24px ~ 높이 × 0.35, 모르면 기본 폭 */
+export function libraryWidth(thicknessMm: number | null, height: number): number {
   if (thicknessMm === null || thicknessMm <= 0) return SPINE_WIDTH_DEFAULT;
-  const mm = Math.min(THICKNESS_MAX_MM, Math.max(THICKNESS_MIN_MM, thicknessMm));
-  const ratio = (mm - THICKNESS_MIN_MM) / (THICKNESS_MAX_MM - THICKNESS_MIN_MM);
-  return Math.round(SPINE_WIDTH_MIN + ratio * (SPINE_WIDTH_MAX - SPINE_WIDTH_MIN));
+  const w = Math.round(thicknessMm * SPINE_PX_PER_MM);
+  return Math.min(spineWidthMax(height), Math.max(SPINE_WIDTH_MIN, w));
 }
 
 // ---- 줄 나누기 ----
@@ -164,11 +168,12 @@ export type SpineFace = {
 export function spineFace(book: LibraryBook): SpineFace {
   const info = book.bookInfo;
   const url = book.source === "YES24" && info?.spineUrl ? info.spineUrl : null;
+  const height = libraryHeight(info?.length ?? null);
   return {
     kind: url ? "image" : "color",
     url,
-    width: libraryWidth(info?.height ?? null),
-    height: libraryHeight(info?.length ?? null),
+    width: libraryWidth(info?.height ?? null, height),
+    height,
     reread: (book.currentCycle?.cycleNo ?? 0) >= 2,
     colorKey: book.color,
     title: libraryBookTitle(book),
@@ -177,17 +182,15 @@ export function spineFace(book: LibraryBook): SpineFace {
 
 // ---- 책등 이미지 실제 비율 ----
 // 판형 mm로 정한 폭에 이미지를 꽉 채우면(cover) 위아래·좌우가 잘려 책등 글자가 잘린다.
-// 그래서 높이는 3단계 그대로 두고, 폭은 불러온 이미지의 실제 비율로 다시 정한다.
-
-/** 이미지 책등 폭 상한(px). 높이 152px × 플레이스홀더 기준 0.35 = 53px라 진짜 책등은 거의 닿지 않는다 */
-export const IMAGE_SPINE_MAX_WIDTH = 56;
+// 그래서 높이는 판형 그대로 두고, 폭은 불러온 이미지의 실제 비율로 다시 정한다.
 
 /**
  * 진짜 책등 이미지는 아주 세로로 길다 (폭/높이 대략 0.05~0.25).
  * 예스24는 책등 이미지가 없을 때 404 대신 "이미지 준비중" 흰 이미지를 돌려줘서 onError가 불리지 않는다.
  * 이 비율보다 넓으면 그 대체 이미지로 보고 색 책등으로 바꾼다. [추측] 기준값 0.35는 실제 이미지 크기를 재 보지 않고 정한 값
  */
-export const PLACEHOLDER_RATIO = 0.35;
+const PLACEHOLDER_PERCENT = 35;
+export const PLACEHOLDER_RATIO = PLACEHOLDER_PERCENT / 100;
 
 export type SpineImageState = { kind: "loaded"; naturalWidth: number; naturalHeight: number } | { kind: "failed" };
 
@@ -197,10 +200,10 @@ export function isPlaceholderSpine(naturalWidth: number, naturalHeight: number):
   return naturalWidth / naturalHeight > PLACEHOLDER_RATIO;
 }
 
-/** 이미지 비율 × 책등 높이 = 폭. 24px보다 좁으면 24px(이미지는 가운데, 남는 폭은 책 색), 56px까지 */
+/** 이미지 비율 × 책등 높이 = 폭. 24px보다 좁으면 24px(이미지는 가운데, 남는 폭은 책 색), 높이 × 0.35까지 */
 export function imageSpineWidth(naturalWidth: number, naturalHeight: number, height: number): number {
   const w = Math.round((naturalWidth / naturalHeight) * height);
-  return Math.min(IMAGE_SPINE_MAX_WIDTH, Math.max(SPINE_WIDTH_MIN, w));
+  return Math.min(spineWidthMax(height), Math.max(SPINE_WIDTH_MIN, w));
 }
 
 /**

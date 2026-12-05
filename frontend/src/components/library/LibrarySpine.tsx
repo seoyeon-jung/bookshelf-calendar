@@ -19,7 +19,7 @@ type LibrarySpineProps = {
  * 서재 선반에 꽂힌 책등 한 권 = 버튼 (#77). 누르면 그 책의 바텀 시트가 열린다.
  * 예스24 책등 이미지가 있으면 이미지(화면 표시만, 저장 없음)를 잘리지 않게(contain) 그리고, 폭은 실제 비율로 정한다(LibraryShelf).
  * 이미지가 없거나, 불러오기에 실패하거나, "이미지 준비중" 대체 이미지면 서버 색 + 세로 제목 + 띠·회독 표시(월간 책장 규칙).
- * 터치 영역: 폭 24px 이상 × 높이 120px 이상. 프로젝트 44px 규칙의 예외로, WCAG 2.2 AA 2.5.8(최소 24px) 기준 (사용자 승인 12/5).
+ * 터치 영역: 폭 24px 이상 × 높이 170px 이상(실제 판형 비율). 프로젝트 44px 규칙의 예외로, WCAG 2.2 AA 2.5.8(최소 24px) 기준 (사용자 승인 12/5).
  */
 export function LibrarySpine({ face, loading, label, selected, onOpen, onImageLoad, onImageError }: LibrarySpineProps) {
   const isImage = face.kind === "image" && face.url !== null;

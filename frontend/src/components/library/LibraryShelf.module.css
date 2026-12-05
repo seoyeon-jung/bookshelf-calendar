@@ -31,7 +31,7 @@
   box-shadow: var(--shadow-shelf-frame);
 }
 
-/* 선반 한 줄: 밝은 뒤판 + 아래 나무 받침. 책등은 아래쪽 정렬, 간격 4px (LIBRARY_SPINE_GAP) */
+/* 선반 한 줄: 밝은 뒤판 + 아래 나무 받침. 키가 다른 책들이 바닥에 맞춰 서고(flex-end), 줄 높이는 그 줄의 가장 큰 책 기준. 간격 4px (LIBRARY_SPINE_GAP) */
 .row {
   display: flex;
   align-items: flex-end;
