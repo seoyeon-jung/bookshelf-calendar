@@ -4,7 +4,14 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
-import { finishedLabel, monthLabel, selectableMonths, somedayLabel } from "../src/shelf/quickDone.ts";
+import {
+  addedSummary,
+  finishedLabel,
+  monthLabel,
+  quickAddState,
+  selectableMonths,
+  somedayLabel,
+} from "../src/shelf/quickDone.ts";
 import { todayKst } from "../src/shelf/date.ts";
 
 let passed = 0;
@@ -52,6 +59,40 @@ check("완독 시점 표시: YEAR는 1월 1일로 보이지 않는다", () => {
   assert.equal(finishedLabel("2026-03-01", "MONTH"), "2026-03");
   assert.equal(finishedLabel("2026-01-01", "YEAR"), "2026");
   assert.equal(finishedLabel("2026-11-15", null), "2026-11-15");
+});
+
+// 탭 한 번 꽂기 (#56): 결과 행 버튼 상태. 우선순위 꽂음 > 꽂는 중 > 달 없음 > 꽂기 가능
+const none = new Set<number>();
+
+check("탭 한 번 꽂기: 달이 없으면 needs-pick (지금처럼 책 선택 → 달 선택)", () => {
+  assert.equal(quickAddState(1, false, none, none), "needs-pick");
+});
+
+check("탭 한 번 꽂기: 달이 있고 처음 보는 책이면 ready", () => {
+  assert.equal(quickAddState(1, true, none, none), "ready");
+});
+
+check("탭 한 번 꽂기: 꽂는 중이면 pending (같은 책 두 번 꽂기 방지)", () => {
+  assert.equal(quickAddState(1, true, new Set([1]), none), "pending");
+});
+
+check("탭 한 번 꽂기: 이번 방문에 꽂은 책이면 added", () => {
+  assert.equal(quickAddState(1, true, none, new Set([1])), "added");
+});
+
+check("탭 한 번 꽂기: 꽂은 책은 달이 없거나 꽂는 중이어도 added", () => {
+  assert.equal(quickAddState(1, false, none, new Set([1])), "added");
+  assert.equal(quickAddState(1, true, new Set([1]), new Set([1])), "added");
+});
+
+check("탭 한 번 꽂기: 다른 책이 꽂는 중이거나 꽂혔어도 이 책은 ready", () => {
+  assert.equal(quickAddState(1, true, new Set([2]), new Set([3])), "ready");
+});
+
+check("N권 꽂음 문구: 0권이면 숨김(null)", () => {
+  assert.equal(addedSummary(0), null);
+  assert.equal(addedSummary(1), "1권 꽂음");
+  assert.equal(addedSummary(3), "3권 꽂음");
 });
 
 console.log(`\n${passed}개 통과`);
