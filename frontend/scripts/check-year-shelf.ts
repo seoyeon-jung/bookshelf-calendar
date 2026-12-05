@@ -13,8 +13,10 @@ import {
   lyingStackWidth,
   lyingThickness,
   propKind,
+  shelfCountLabel,
   spinesWidth,
   yearFinishedLabel,
+  yearStats,
   yearSummary,
 } from "../src/shelf/yearShelf.ts";
 
@@ -104,6 +106,61 @@ check("소품: 달마다 정해져 있다", () => {
   assert.equal(propKind(3), "frame");
   assert.equal(propKind(4), "plant");
   assert.equal(propKind(12), "frame");
+});
+
+check("숫자 카드: 완독 0권이면 empty", () => {
+  assert.deepEqual(yearStats({ totalFinished: 0, mostReadMonths: [], mostReadCount: 0, rereadBooks: 0 }), {
+    empty: true,
+  });
+});
+
+check("숫자 카드: 총 권수, 가장 많이 읽은 달 1개와 그 달 권수, 재독 권수", () => {
+  assert.deepEqual(yearStats({ totalFinished: 12, mostReadMonths: [8], mostReadCount: 5, rereadBooks: 2 }), {
+    empty: false,
+    total: "12권",
+    mostRead: "8월",
+    mostReadCount: "5권",
+    reread: "2권",
+  });
+});
+
+check("숫자 카드: 가장 많이 읽은 달 동률이면 모두 (권수는 한 번)", () => {
+  assert.deepEqual(yearStats({ totalFinished: 4, mostReadMonths: [3, 11], mostReadCount: 2, rereadBooks: 0 }), {
+    empty: false,
+    total: "4권",
+    mostRead: "3월·11월",
+    mostReadCount: "2권",
+    reread: "0권",
+  });
+  const three = yearStats({ totalFinished: 3, mostReadMonths: [1, 5, 12], mostReadCount: 1, rereadBooks: 0 });
+  assert.ok(!three.empty);
+  assert.equal(three.mostRead, "1월·5월·12월");
+  assert.equal(three.mostReadCount, "1권");
+});
+
+check("숫자 카드: 달 모름 완독만 있으면 가장 많이 읽은 달 없음, 재독 0권도 카드는 표시", () => {
+  assert.deepEqual(yearStats({ totalFinished: 2, mostReadMonths: [], mostReadCount: 0, rereadBooks: 0 }), {
+    empty: false,
+    total: "2권",
+    mostRead: null,
+    mostReadCount: null,
+    reread: "0권",
+  });
+});
+
+check("선반 권수: N권, 0권이면 숨긴다(null)", () => {
+  assert.equal(shelfCountLabel(0), null);
+  assert.equal(shelfCountLabel(1), "1권");
+  assert.equal(shelfCountLabel(12), "12권");
+});
+
+check("책등: 12월에 지금 읽는 책을 눕혀도 기본 선반 너비를 넘지 않는다", () => {
+  const stack = lyingStackWidth([58, 46]);
+  const available = DEFAULT_SHELF_WIDTH - stack;
+  for (const count of [1, 5, 20, 60]) {
+    const fit = fitSpines(count, available);
+    assert.ok(spinesWidth(fit) + stack <= DEFAULT_SHELF_WIDTH, `넘침: count=${count}`);
+  }
 });
 
 console.log(`\n${passed}개 통과`);
