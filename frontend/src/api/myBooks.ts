@@ -89,3 +89,42 @@ export function quickDone(body: QuickDoneRequest): Promise<QuickDoneResponse> {
     body: JSON.stringify(body),
   });
 }
+
+/** 서재 담기 요청. 이 화면들에서는 WISH·READING만 보낸다 (DONE은 빠른 등록으로) */
+export type AddBookRequest = { itemId: number; status: "WISH" | "READING" };
+
+/** 서재 담기 응답. 도서 정보는 없다 */
+export type AddBookResponse = {
+  userBookId: number;
+  bookId: number;
+  itemId: number;
+  status: UserBookStatus;
+};
+
+/** POST /api/me/books: 서재에 담기 (로그인 사용자 기준). 이미 담은 책은 409 ALREADY_IN_SHELF */
+export function addBook(body: AddBookRequest): Promise<AddBookResponse> {
+  return api<AddBookResponse>("/me/books", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** 상태 변경·다시 읽기 응답. 도서 정보는 없다 */
+export type ChangeStatusResponse = {
+  userBookId: number;
+  status: UserBookStatus;
+  currentCycle: MyBookCycle | null;
+};
+
+/** PATCH /api/me/books/{userBookId}: 상태 변경 (WISH → READING 등). 남의 id·없는 id는 404 */
+export function changeBookStatus(userBookId: number, status: UserBookStatus): Promise<ChangeStatusResponse> {
+  return api<ChangeStatusResponse>(`/me/books/${userBookId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+/** POST /api/me/books/{userBookId}/reread: 다 읽은 책 다시 읽기 (새 회독, READING) */
+export function rereadBook(userBookId: number): Promise<ChangeStatusResponse> {
+  return api<ChangeStatusResponse>(`/me/books/${userBookId}/reread`, { method: "POST" });
+}
