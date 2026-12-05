@@ -51,7 +51,7 @@
   /* 폰트 */
   --font-logo: "Jua", sans-serif;
   --font-title: "Gowun Batang", serif;
-  --font-body: "Noto Sans KR", sans-serif;
+  --font-body: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   /* 크기 */
   --radius-card: 14px;
   --radius-pill: 999px;
