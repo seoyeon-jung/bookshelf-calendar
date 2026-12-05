@@ -1,25 +1,6 @@
-.card {
-  margin: 16px 20px 0;
-  padding: 16px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-}
-
-.head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-}
-
+/* 바텀 시트 안 목록 (#61) */
 .count {
+  margin: 4px 0 0;
   font-size: 12px;
   color: var(--color-ink-muted);
 }
