@@ -20,6 +20,30 @@ export function somedayLabel(year: string): string {
   return `${year} 언젠가`;
 }
 
+/** 검색 결과 행의 꽂기 버튼 상태 (#56) */
+export type QuickAddState = "added" | "pending" | "needs-pick" | "ready";
+
+/**
+ * 결과 행 버튼 상태. 우선순위: 이번 방문에 꽂음 > 꽂는 중 > 달을 아직 안 고름 > 탭 한 번으로 꽂기 가능.
+ * needs-pick이면 지금처럼 책 선택 → 달 선택으로 간다
+ */
+export function quickAddState(
+  itemId: number,
+  hasPick: boolean,
+  pendingIds: ReadonlySet<number>,
+  addedIds: ReadonlySet<number>,
+): QuickAddState {
+  if (addedIds.has(itemId)) return "added";
+  if (pendingIds.has(itemId)) return "pending";
+  if (!hasPick) return "needs-pick";
+  return "ready";
+}
+
+/** 상단 고정 바 문구 "3권 꽂음". 0권이면 null(바를 숨긴다) */
+export function addedSummary(count: number): string | null {
+  return count > 0 ? `${count}권 꽂음` : null;
+}
+
 /**
  * 완독 시점 표시. MONTH·YEAR는 finishedAt이 그 달 1일·그 해 1월 1일로 저장된 값이라 날짜로 보여주지 않는다.
  * DAY "2026-03-14", MONTH "2026-03", YEAR "2026" (서재 목록 "1회독 · 2026 완독", #50)
