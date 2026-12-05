@@ -45,6 +45,8 @@ export type MyBookItem = {
   bookInfo: MyBookInfo | null;
   /** YES24 책인데 bookInfo가 null일 때만 값이 있다 */
   bookInfoUnavailableReason: BookInfoUnavailableReason | null;
+  /** 책등 색 키 ("spine-1" ~ "spine-6"). 달력과 같은 규칙(book id 기준)이라 같은 책은 같은 색 (#77) */
+  color: string;
 };
 
 export type MyBookListResponse = {

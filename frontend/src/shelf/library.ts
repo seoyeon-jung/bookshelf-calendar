@@ -189,3 +189,12 @@ export function spineLabel(book: LibraryBook): string {
   if (book.currentCycle) parts.push(`${book.currentCycle.cycleNo}회독`);
   return parts.join(", ");
 }
+
+/**
+ * 색 키("spine-3") → BookCard의 colorSeed(2). BookCard는 seed를 6색에 나눠 표지 대체 색을 정하므로,
+ * 이 값을 넘기면 시트의 대체 표지가 선반의 책등과 같은 색이 된다. 모르는 키는 0(spine-1)
+ */
+export function coverColorSeed(colorKey: string): number {
+  const n = Number(/^spine-([1-6])$/.exec(colorKey)?.[1]);
+  return Number.isNaN(n) ? 0 : n - 1;
+}

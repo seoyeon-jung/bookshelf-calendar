@@ -12,6 +12,7 @@ import {
   finderButtonLabel,
   resolveButtonLabel,
 } from "../../shelf/logForm";
+import { spineColorKey } from "../../shelf/spineSize";
 import { BookCard } from "../BookCard";
 import styles from "./BookFinder.module.css";
 
@@ -48,6 +49,8 @@ function toAddedItem(book: BookSearchItem, res: AddBookResponse): MyBookItem {
       height: null,
     },
     bookInfoUnavailableReason: null,
+    // 서버 목록과 같은 색 규칙(book id 기준, #77). 다시 받은 목록의 값과 같다
+    color: spineColorKey(res.bookId),
   };
 }
 

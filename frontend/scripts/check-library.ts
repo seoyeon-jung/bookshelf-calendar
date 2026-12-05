@@ -13,6 +13,7 @@ import {
   SPINE_WIDTH_DEFAULT,
   SPINE_WIDTH_MAX,
   SPINE_WIDTH_MIN,
+  coverColorSeed,
   cycleText,
   emptyShelfText,
   groupShelves,
@@ -242,6 +243,14 @@ check("책등 aria-label: '제목, 상태, N회독', 회독이 없으면 상태�
   );
   assert.equal(spineLabel(book(7, { status: "WISH", currentCycle: null })), "책 7, 읽고 싶은 책");
   assert.equal(spineLabel(book(7, { source: "CUSTOM", bookInfo: null, status: "PAUSED" })), "직접 등록한 책, 잠시 멈춤, 1회독");
+});
+
+check("시트 대체 표지 색: 색 키 → BookCard seed (spine-N → N-1), 모르는 키는 0", () => {
+  assert.equal(coverColorSeed("spine-1"), 0);
+  assert.equal(coverColorSeed("spine-3"), 2);
+  assert.equal(coverColorSeed("spine-6"), 5);
+  assert.equal(coverColorSeed("spine-7"), 0);
+  assert.equal(coverColorSeed("#ffffff"), 0);
 });
 
 console.log(`\n${passed}개 확인 통과`);

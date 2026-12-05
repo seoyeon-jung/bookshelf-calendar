@@ -1,0 +1,64 @@
+.section {
+  margin-top: 20px;
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.count {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--color-ink-sub);
+}
+
+/* 진한 나무 틀 (연간 책장과 같은 색). 좌우 4px + 줄 안쪽 4px = 화면 기준 줄 너비 342px (DEFAULT_ROW_WIDTH) */
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  background: var(--color-wood-dark);
+  border-radius: 8px;
+  box-shadow: var(--shadow-shelf-frame);
+}
+
+/* 선반 한 줄: 밝은 뒤판 + 아래 나무 받침. 책등은 아래쪽 정렬, 간격 4px (LIBRARY_SPINE_GAP) */
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 4px 0;
+  list-style: none;
+  background: var(--color-shelf-inner);
+  border-bottom: 7px solid var(--color-wood);
+  border-radius: 3px 3px 2px 2px;
+  box-shadow: var(--shadow-shelf-inner);
+}
+
+.slot {
+  display: flex;
+  flex: none;
+}
+
+.emptyRow {
+  align-items: center;
+  min-height: 64px;
+  padding-bottom: 0;
+}
+
+.empty {
+  margin: 0 auto;
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
