@@ -167,3 +167,83 @@ export function splitResults(results: readonly LogResult[]): {
   }
   return { succeeded, failed };
 }
+
+/**
+ * 기록 화면 목록 = 이번 방문에 검색으로 담은(또는 상태를 바꿔 넣은) 책 + 읽는 중 + 멈춤 (#71).
+ * 담은 책을 앞에 두고 같은 id는 처음 것만 남긴다. 담은 뒤 서버 목록을 다시 받아 같은 책이 들어와도
+ * 한 번만 보이고 자리도 그대로라, 고르던 중에 카드가 움직이지 않는다
+ */
+export function mergeLoggableBooks<T extends { userBookId: number }>(
+  added: readonly T[],
+  reading: readonly T[] | undefined,
+  paused: readonly T[] | undefined,
+): T[] {
+  return orderLoggableBooks([...added, ...(reading ?? [])], paused);
+}
+
+/**
+ * 이미 서재에 있는 책(409 ALREADY_IN_SHELF)을 어떻게 할지. 409 응답에는 userBookId가 없어 내 목록에서 itemId로 찾는다.
+ * - pick: 읽는 중·멈춤 → 그 책을 고른다
+ * - reread: 다 읽음 → 다시 읽기(POST .../reread)를 권한다
+ * - start-reading: 읽고 싶음 → 읽는 중으로 바꾸기(PATCH)를 권한다
+ * - unknown: 목록에 없음 (목록을 못 받았거나 100권 밖)
+ * 직접 등록한 책(itemId null)은 검색 결과와 같은 책일 수 없어 맞추지 않는다
+ */
+export type AlreadyInShelfAction =
+  | { kind: "pick"; userBookId: number }
+  | { kind: "reread"; userBookId: number }
+  | { kind: "start-reading"; userBookId: number }
+  | { kind: "unknown" };
+
+export function alreadyInShelfAction(
+  itemId: number,
+  books: readonly { userBookId: number; status: string; itemId: number | null }[] | undefined,
+): AlreadyInShelfAction {
+  const book = books?.find((b) => b.itemId !== null && b.itemId === itemId);
+  if (!book) return { kind: "unknown" };
+  if (isLoggableStatus(book.status)) return { kind: "pick", userBookId: book.userBookId };
+  if (book.status === "DONE") return { kind: "reread", userBookId: book.userBookId };
+  if (book.status === "WISH") return { kind: "start-reading", userBookId: book.userBookId };
+  return { kind: "unknown" };
+}
+
+/** 서재에 있는데 바로 고를 수 없는 책의 안내 (합니다체) */
+export function alreadyInShelfMessage(kind: "reread" | "start-reading" | "unknown"): string {
+  switch (kind) {
+    case "reread":
+      return "다 읽은 책입니다. 다시 읽기를 시작하면 바로 고를 수 있습니다.";
+    case "start-reading":
+      return "읽고 싶은 책에 담겨 있습니다. 읽는 중으로 바꾸면 바로 고를 수 있습니다.";
+    case "unknown":
+      return "이미 서재에 있는 책입니다. 서재에서 확인해 주세요.";
+  }
+}
+
+/** 다 읽음·읽고 싶음 안내 아래 버튼 글자 */
+export function resolveButtonLabel(kind: "reread" | "start-reading", pending: boolean): string {
+  if (pending) return "바꾸는 중…";
+  return kind === "reread" ? "다시 읽기 시작하고 고르기" : "읽는 중으로 바꾸고 고르기";
+}
+
+/** 검색 결과 행 버튼 글자. 위 목록에 이미 있는 책은 서버에 보내지 않고 고르기만 한다 */
+export function finderButtonLabel({ inList, pending }: { inList: boolean; pending: boolean }): string {
+  if (pending) return "담는 중…";
+  return inList ? "위 목록에서 고르기" : "담고 고르기";
+}
+
+/**
+ * 담기·읽는 중으로 바꾸기·다시 읽기 실패 중 이 화면에서 문구를 정하는 코드 (합니다체).
+ * null이면 공통 문구(quickDoneErrorMessage: 네트워크·CSRF·도서 없음 등)로 넘긴다
+ */
+export function bookPickErrorText(code: string | undefined): string | null {
+  switch (code) {
+    case "READING_LIMIT_EXCEEDED":
+      return "지금 10권을 읽고 있습니다. 한 권을 잠시 멈춤으로 바꿔 주세요.";
+    case "INVALID_STATUS_TRANSITION":
+      return "지금 상태에서는 바꿀 수 없습니다. 새로고침해 주세요.";
+    case "NOT_FOUND":
+      return "서재에서 찾을 수 없는 책입니다. 새로고침해 주세요.";
+    default:
+      return null;
+  }
+}
