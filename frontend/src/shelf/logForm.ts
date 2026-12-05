@@ -247,3 +247,11 @@ export function bookPickErrorText(code: string | undefined): string | null {
       return null;
   }
 }
+
+/**
+ * 기록 화면 맨 위 검색창 (#71): 검색어에 글자가 있으면 목록 자리에 검색 결과를 보여 준다.
+ * 공백뿐이면 검색하지 않으므로(useBookSearch도 trim 후 빈 값이면 요청하지 않는다) 목록 화면이다
+ */
+export function isSearching(input: string): boolean {
+  return input.trim().length > 0;
+}
