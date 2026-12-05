@@ -7,33 +7,43 @@ import { ShelfPage } from "./pages/ShelfPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
+import styles from "./App.module.css";
 
-// 하단 nav 링크: 터치 영역 44px 이상 (--tap-min)
-const navLinkStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  minHeight: "var(--tap-min)",
-  padding: 12,
-  textAlign: "center",
+// 하단 탭 아이콘 (#62). 시안과 같은 24 viewBox 선 아이콘, 색은 currentColor로 탭 글자색을 따른다
+const iconProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  "aria-hidden": true,
 } as const;
+
+const ShelfIcon = (
+  <svg {...iconProps}>
+    <path d="M3 20h18M5 20V8M9 20V5M13 20V9M17 20l-2-12 3-1 3 13" />
+  </svg>
+);
+const YearShelfIcon = (
+  <svg {...iconProps}>
+    <path d="M4 4h16v16H4zM4 9h16M4 14h16" />
+  </svg>
+);
+// 검색은 시안에 없어 같은 선 스타일의 돋보기로 그린다
+const SearchIcon = (
+  <svg {...iconProps}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="M20 20l-4.5-4.5" />
+  </svg>
+);
+const LibraryIcon = (
+  <svg {...iconProps}>
+    <path d="M5 4h4v16H5zM10 4h4v16h-4zM15 5l3.5-1 2.5 15-3.5 1z" />
+  </svg>
+);
 
 // 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 KST 올해
 function YearBadge() {
-  return (
-    <span
-      style={{
-        padding: "3px 9px",
-        fontSize: 11,
-        fontWeight: 700,
-        color: "var(--color-badge-ink)",
-        background: "var(--color-accent-soft)",
-        borderRadius: "var(--radius-pill)",
-      }}
-    >
-      {todayKst().slice(0, 4)} 결산
-    </span>
-  );
+  return <span className={styles.yearBadge}>{todayKst().slice(0, 4)} 결산</span>;
 }
 
 export default function App() {
@@ -43,14 +53,7 @@ export default function App() {
   return (
     <>
       {!hideHeader && (
-        <header
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "20px 20px 4px",
-          }}
-        >
+        <header className={styles.header}>
           <Logo />
           <Routes>
             <Route path="/year" element={<YearBadge />} />
@@ -66,24 +69,21 @@ export default function App() {
         <Route path="/search" element={<SearchPage />} />
         <Route path="/library" element={<LibraryPage />} />
       </Routes>
-      <nav
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          borderTop: "1px solid var(--color-border)",
-          background: "var(--color-surface)",
-        }}
-      >
-        <NavLink to="/" end style={navLinkStyle}>
+      <nav className={styles.tabBar}>
+        <NavLink to="/" end className={styles.tab}>
+          {ShelfIcon}
           책장
         </NavLink>
-        <NavLink to="/year" style={navLinkStyle}>
+        <NavLink to="/year" className={styles.tab}>
+          {YearShelfIcon}
           올해 책장
         </NavLink>
-        <NavLink to="/search" style={navLinkStyle}>
+        <NavLink to="/search" className={styles.tab}>
+          {SearchIcon}
           검색
         </NavLink>
-        <NavLink to="/library" style={navLinkStyle}>
+        <NavLink to="/library" className={styles.tab}>
+          {LibraryIcon}
           서재
         </NavLink>
       </nav>

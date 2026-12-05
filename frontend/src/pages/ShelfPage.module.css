@@ -105,11 +105,11 @@
   color: var(--color-ink-muted);
 }
 
-/* 오늘 읽은 책 꽂기 (동작은 다음 이슈). 앱 너비(최대 430px) 안쪽 오른쪽 아래, 하단 nav 위 */
+/* 오늘 읽은 책 꽂기. 앱 너비(최대 430px) 안쪽 오른쪽 아래, 하단 탭(+ 안전 영역) 위 12px (#62) */
 .fab {
   position: fixed;
   right: max(16px, calc((100vw - var(--app-max-width)) / 2 + 16px));
-  bottom: 72px;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 12px);
   display: flex;
   align-items: center;
   justify-content: center;
