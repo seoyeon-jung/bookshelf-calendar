@@ -118,6 +118,11 @@ export function buildMockMonth(month: string, today: string = todayKst()): Calen
         continuesToNextDay: readOn(addDays(date, 1), userBookId, today),
         bookInfoUnavailableReason: null,
         detailUrl: null,
+        // #73: 날짜·책마다 겹치지 않는 가짜 기록 id. 쪽수는 1쪽부터 읽은 것으로 둔다 (pagesRead와 맞게)
+        logId: Number(date.replaceAll("-", "")) * 100 + userBookId,
+        startPage: pagesRead === null ? null : 1,
+        endPage: pagesRead,
+        memo: null,
       };
     });
     days.push({ date, spines });

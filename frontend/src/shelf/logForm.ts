@@ -255,3 +255,31 @@ export function bookPickErrorText(code: string | undefined): string | null {
 export function isSearching(input: string): boolean {
   return input.trim().length > 0;
 }
+
+/** 이미 남긴 기록의 쪽수·메모 (달력 응답 책등에 있는 값, #73) */
+export type SavedLogContent = { startPage: number | null; endPage: number | null; memo: string | null };
+
+/** 기존 기록 → 수정 입력 초기값. 숫자는 문자열로, 없는 값(null·undefined: 예전 서버 응답)은 빈 칸으로 (저장 시 validateLogDraft가 다시 null로 바꾼다) */
+export function logDraftFromLog(log: SavedLogContent): LogDraft {
+  return {
+    startPage: log.startPage == null ? "" : String(log.startPage),
+    endPage: log.endPage == null ? "" : String(log.endPage),
+    memo: log.memo ?? "",
+  };
+}
+
+/**
+ * 기록 고치기·지우기 실패 중 이 화면에서 문구를 정하는 코드 (#73, 합니다체).
+ * NOT_FOUND는 다른 기기에서 이미 지웠거나 남의 기록일 때 (서버는 둘을 구분하지 않는다).
+ * null이면 공통 문구(quickDoneErrorMessage: 네트워크·CSRF 등)로 넘긴다
+ */
+export function logEditErrorText(code: string | undefined): string | null {
+  switch (code) {
+    case "NOT_FOUND":
+      return "이미 지워졌거나 찾을 수 없는 기록입니다. 새로고침해 주세요.";
+    case "INVALID_REQUEST":
+      return "쪽수와 메모를 확인해 주세요.";
+    default:
+      return null;
+  }
+}

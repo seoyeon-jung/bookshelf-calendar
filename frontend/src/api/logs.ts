@@ -28,3 +28,23 @@ export function createLog(body: CreateLogRequest): Promise<LogResponse> {
     body: JSON.stringify(body),
   });
 }
+
+/** 하루 기록 수정 요청. 세 값 전체 교체 (null이면 지운다). 날짜와 책은 바꾸지 않는다 */
+export type UpdateLogRequest = {
+  startPage: number | null;
+  endPage: number | null;
+  memo: string | null;
+};
+
+/** PATCH /api/me/logs/{logId}: 내 기록의 쪽수·메모 고치기. 남의 기록·없는 기록은 404 */
+export function updateLog(logId: number, body: UpdateLogRequest): Promise<LogResponse> {
+  return api<LogResponse>(`/me/logs/${logId}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+/** DELETE /api/me/logs/{logId}: 내 기록 지우기 (204). 남의 기록·없는 기록은 404 */
+export function deleteLog(logId: number): Promise<void> {
+  return api<void>(`/me/logs/${logId}`, { method: "DELETE" });
+}

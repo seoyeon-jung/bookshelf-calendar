@@ -1,0 +1,148 @@
+/* 날짜 시트 안 기록 고치기·지우기 (#73). 입력 칸 모양은 기록 화면(LogPage.module.css) 시트와 같다 */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.book {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.input {
+  min-height: var(--tap-min);
+  padding: 0 12px;
+}
+
+.textarea {
+  min-height: 88px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.error {
+  margin: 4px 0 0;
+  color: var(--color-sunday);
+  font-size: 14px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.button,
+.primary,
+.danger,
+.dangerText {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 15px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.button {
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.primary {
+  flex: 1;
+  min-height: var(--tap-primary);
+  color: var(--color-bg);
+  background: var(--color-ink);
+  border: 1px solid var(--color-ink);
+}
+
+.danger {
+  flex: 1;
+  color: var(--color-bg);
+  background: var(--color-sunday);
+  border: 1px solid var(--color-sunday);
+}
+
+/* 지우기 첫 단계: 저장보다 눈에 덜 띄게 글자만 */
+.dangerText {
+  align-self: center;
+  color: var(--color-sunday);
+  background: none;
+  border: none;
+}
+
+.button:disabled,
+.primary:disabled,
+.danger:disabled,
+.dangerText:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.confirm {
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--color-shelf-inner);
+  border-radius: var(--radius-card);
+}
+
+.confirmText {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-ink);
+}
+
+.input:focus-visible,
+.textarea:focus-visible,
+.button:focus-visible,
+.primary:focus-visible,
+.danger:focus-visible,
+.dangerText:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

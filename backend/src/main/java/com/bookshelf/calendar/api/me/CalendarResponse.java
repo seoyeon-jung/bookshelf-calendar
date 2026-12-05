@@ -37,16 +37,22 @@ public record CalendarResponse(String month, List<Day> days, Attribution attribu
 	 * @param continuesToNextDay 다음 날에도 같은 책·같은 회독을 읽었는지
 	 * @param bookInfoUnavailableReason YES24 책인데 title이 null일 때 이유. 그 밖에는 null
 	 * @param detailUrl 예스24 상품 상세 링크. DB의 itemId로 만들어 조회 실패와 관계없이 있다. CUSTOM 책은 null
+	 * @param logId 기록 id. PATCH·DELETE /api/me/logs/{logId}로 고치거나 지운다 (#73)
+	 * @param startPage 사용자가 적은 시작 쪽. 없으면 null
+	 * @param endPage 사용자가 적은 끝 쪽. 없으면 null
+	 * @param memo 사용자가 쓴 메모 (사용자 데이터, YES24 정보 아님). 없으면 null
 	 */
 	public record Spine(Long userBookId, int cycleNo, String title, String color, Integer pagesRead, int heightLevel,
 			boolean continuesFromPrevDay, boolean continuesToNextDay,
-			BookInfoUnavailableReason bookInfoUnavailableReason, String detailUrl) {
+			BookInfoUnavailableReason bookInfoUnavailableReason, String detailUrl, Long logId, Integer startPage,
+			Integer endPage, String memo) {
 
 		static Spine from(CalendarQueryService.Spine spine) {
 			return new Spine(spine.userBookId(), spine.cycleNo(), spine.title(), spine.color(), spine.pagesRead(),
 					spine.heightLevel(), spine.continuesFromPrevDay(), spine.continuesToNextDay(),
 					BookInfoUnavailableReason.from(spine.missingReason()),
-					(spine.itemId() == null) ? null : YES24_DETAIL_URL + spine.itemId());
+					(spine.itemId() == null) ? null : YES24_DETAIL_URL + spine.itemId(), spine.logId(),
+					spine.startPage(), spine.endPage(), spine.memo());
 		}
 
 	}
