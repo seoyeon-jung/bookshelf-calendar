@@ -85,8 +85,8 @@ export type ShareLayout = {
   attribution: TextBox;
 };
 
-/** 세로 제목 위아래 여백(px, 캔버스) */
-const TITLE_PAD = 6;
+/** 세로 제목 위아래 여백(px, 캔버스). 그리기도 같은 값으로 시작 위치를 정한다 */
+export const TITLE_PAD = 6;
 /** 세로 제목 최소·최대 글자 크기(px, 캔버스) */
 const TITLE_MIN_FONT = 10;
 const TITLE_MAX_FONT = 18;
