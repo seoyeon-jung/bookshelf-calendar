@@ -1,20 +1,20 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useYearShelf } from "../api/useYearShelf";
 import type { YearShelf } from "../api/yearShelf";
+import { Attribution } from "../components/Attribution";
+import { BottomSheet } from "../components/BottomSheet";
 import { MonthShelf } from "../components/yearShelf/MonthShelf";
 import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { todayKst } from "../shelf/date";
+import { yearSheetTitle, type YearShelfKey } from "../shelf/sheet";
 import { propKind, yearStats } from "../shelf/yearShelf";
 import styles from "./YearShelfPage.module.css";
 
-/** 선택한 선반: 1~12월 또는 달 모름 선반 */
-type ShelfKey = number | "someday";
-
-const cardId = (key: ShelfKey) => `year-shelf-card-${key}`;
-const SHARE_PANEL_ID = "year-shelf-share-panel";
+/** 열린 바텀 시트 (#61): 공유 이미지 또는 선반 하나의 책 목록 */
+type Sheet = { kind: "share" } | { kind: "shelf"; key: YearShelfKey };
 
 /**
  * 숫자 카드 3개 (#58): 1행 올해 꽂은 책 | 다시 읽은 책, 2행 가장 많이 읽은 달(전체 너비, 동률이면 여러 달).
@@ -53,12 +53,12 @@ export function YearShelfPage() {
   // 올해는 화면을 연 시점 기준 (KST)
   const [year] = useState(() => Number(todayKst().slice(0, 4)));
   const { data, isPending, isError, error } = useYearShelf(year);
-  const [selected, setSelected] = useState<ShelfKey | null>(null);
-  // "이미지로 저장"을 누르면 같은 화면에서 공유 이미지 패널을 펼친다. 포커스는 버튼에 그대로 둔다 (디스클로저)
-  const [shareOpen, setShareOpen] = useState(false);
+  // "이미지로 저장"·선반을 누르면 바텀 시트로 연다. 시트는 하나만 두고 내용만 바꾼다
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const canShare = data !== undefined && data.summary.totalFinished > 0;
+  const selected = sheet?.kind === "shelf" ? sheet.key : null;
 
-  const toggle = (key: ShelfKey) => setSelected((current) => (current === key ? null : key));
+  const sheetTitle = sheet === null ? "" : sheet.kind === "share" ? "이미지로 저장" : yearSheetTitle(sheet.key, year);
 
   return (
     <main className={styles.page}>
@@ -93,9 +93,8 @@ export function YearShelfPage() {
           <button
             type="button"
             className={`${styles.action} ${styles.actionOutline}`}
-            aria-expanded={shareOpen}
-            aria-controls={SHARE_PANEL_ID}
-            onClick={() => setShareOpen((open) => !open)}
+            aria-haspopup="dialog"
+            onClick={() => setSheet({ kind: "share" })}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
@@ -105,52 +104,34 @@ export function YearShelfPage() {
         )}
       </div>
 
-      {data && canShare && shareOpen && (
-        <div id={SHARE_PANEL_ID}>
-          <ShareImagePanel data={data} />
-        </div>
-      )}
-
       {data && (
         <section className={styles.frame} aria-label={`${year}년 월별 책장`}>
           {data.months.map(({ month, books }) => {
             const reading = month === 12 ? data.reading : [];
-            const isSelected = selected === month;
             return (
-              <Fragment key={month}>
-                <MonthShelf
-                  label={`${month}월`}
-                  name={`${month}월 선반`}
-                  books={books}
-                  reading={reading}
-                  prop={propKind(month)}
-                  selected={isSelected}
-                  cardId={cardId(month)}
-                  onToggle={() => toggle(month)}
-                />
-                {isSelected && (
-                  <YearBookCard id={cardId(month)} title={`${month}월`} books={books} reading={reading} />
-                )}
-              </Fragment>
+              <MonthShelf
+                key={month}
+                label={`${month}월`}
+                name={`${month}월 선반`}
+                books={books}
+                reading={reading}
+                prop={propKind(month)}
+                selected={selected === month}
+                onOpen={() => setSheet({ kind: "shelf", key: month })}
+              />
             );
           })}
 
           {/* 달을 모르는 완독: 12월 아래 선반 하나. 이름은 화면에 표시하지 않는다. 책이 없으면 숨긴다 */}
           {data.someday.length > 0 && (
-            <>
-              <MonthShelf
-                label={null}
-                name="달을 모르는 완독"
-                books={data.someday}
-                prop={null}
-                selected={selected === "someday"}
-                cardId={cardId("someday")}
-                onToggle={() => toggle("someday")}
-              />
-              {selected === "someday" && (
-                <YearBookCard id={cardId("someday")} title={null} books={data.someday} />
-              )}
-            </>
+            <MonthShelf
+              label={null}
+              name="달을 모르는 완독"
+              books={data.someday}
+              prop={null}
+              selected={selected === "someday"}
+              onOpen={() => setSheet({ kind: "shelf", key: "someday" })}
+            />
           )}
         </section>
       )}
@@ -165,6 +146,24 @@ export function YearShelfPage() {
           </a>
         </p>
       )}
+
+      {/* 바텀 시트 (#61). 책 목록 시트에도 출처를 둔다 (시트가 하단 출처를 가린다) */}
+      <BottomSheet open={sheet !== null} onClose={() => setSheet(null)} title={sheetTitle}>
+        {data && sheet?.kind === "share" && canShare && <ShareImagePanel data={data} />}
+        {data && sheet?.kind === "shelf" && (
+          <>
+            {sheet.key === "someday" ? (
+              <YearBookCard books={data.someday} />
+            ) : (
+              <YearBookCard
+                books={data.months.find((m) => m.month === sheet.key)?.books ?? []}
+                reading={sheet.key === 12 ? data.reading : []}
+              />
+            )}
+            <Attribution attribution={data.attribution} />
+          </>
+        )}
+      </BottomSheet>
     </main>
   );
 }
