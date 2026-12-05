@@ -6,10 +6,21 @@
 import assert from "node:assert/strict";
 import {
   DEFAULT_SHELF_WIDTH,
+  MORE_BADGE_WIDTH,
   SHELF_SPINE_AREA,
+  YEAR_HEIGHT_DEFAULT,
+  YEAR_HEIGHT_MIN,
+  YEAR_PX_PER_MM,
+  YEAR_SPINE_GAP,
+  YEAR_WIDTH_DEFAULT,
   YEAR_SPINE_MIN_WIDTH,
   YEAR_SPINE_WIDTH,
   fitSpines,
+  fitVariableSpines,
+  variableSpinesWidth,
+  yearImageWidth,
+  yearSpineHeight,
+  yearSpineWidth,
   lyingStackWidth,
   lyingThickness,
   propKind,
@@ -160,6 +171,120 @@ check("책등: 12월에 지금 읽는 책을 눕혀도 기본 선반 너비를 �
   for (const count of [1, 5, 20, 60]) {
     const fit = fitSpines(count, available);
     assert.ok(spinesWidth(fit) + stack <= DEFAULT_SHELF_WIDTH, `넘침: count=${count}`);
+  }
+});
+
+// ---- 실제 비율 책등 (#79): 1mm = 0.25px, 지금 선반 높이(58px) 안 ----
+check("실제 비율 높이: 세로(mm) × 0.25px, 40~58px로 보정 (200mm → 50px), 모르면 50px", () => {
+  assert.equal(YEAR_PX_PER_MM, 0.25);
+  assert.equal(YEAR_HEIGHT_MIN, 40);
+  assert.equal(YEAR_HEIGHT_DEFAULT, 50);
+  assert.equal(yearSpineHeight(200), 50);
+  assert.equal(yearSpineHeight(188), 47);
+  assert.equal(yearSpineHeight(210), 53);
+  assert.equal(yearSpineHeight(225), 56);
+  assert.equal(yearSpineHeight(170), 43);
+  assert.equal(yearSpineHeight(160), 40);
+  assert.equal(yearSpineHeight(150), 40);
+  assert.equal(yearSpineHeight(232), 58);
+  assert.equal(yearSpineHeight(300), 58);
+  assert.equal(yearSpineHeight(null), 50);
+  assert.equal(yearSpineHeight(0), 50);
+});
+
+check("실제 비율 높이: 세로 순서 유지, 언제나 선반 책등 영역(58px) 안", () => {
+  let prev = 0;
+  for (let mm = 1; mm <= 400; mm++) {
+    const h = yearSpineHeight(mm);
+    assert.ok(h >= prev && h >= 40 && h <= SHELF_SPINE_AREA, `${mm}mm`);
+    prev = h;
+  }
+});
+
+check("실제 비율 폭(이미지 전·대체): 두께(mm) × 0.25px, 최소 4px, 상한 높이 × 0.35, 모르면 5px", () => {
+  assert.equal(YEAR_WIDTH_DEFAULT, 5);
+  assert.equal(yearSpineWidth(20, 50), 5);
+  assert.equal(yearSpineWidth(40, 50), 10);
+  assert.equal(yearSpineWidth(15, 50), 4);
+  assert.equal(yearSpineWidth(10, 50), 4);
+  assert.equal(yearSpineWidth(100, 50), 17);
+  assert.equal(yearSpineWidth(100, 40), 14);
+  assert.equal(yearSpineWidth(null, 50), 5);
+  assert.equal(yearSpineWidth(0, 50), 5);
+  let prev = 0;
+  for (let mm = 1; mm <= 200; mm++) {
+    const w = yearSpineWidth(mm, 50);
+    assert.ok(w >= prev && w >= YEAR_SPINE_MIN_WIDTH && w <= 17, `${mm}mm`);
+    prev = w;
+  }
+});
+
+check("실제 비율 폭(이미지): 이미지 폭/높이 × 책등 높이, 최소 4px, 상한 높이 × 0.35", () => {
+  assert.equal(yearImageWidth(30, 300, 50), 5);
+  assert.equal(yearImageWidth(60, 300, 50), 10);
+  assert.equal(yearImageWidth(10, 300, 50), 4);
+  assert.equal(yearImageWidth(60, 200, 58), 17);
+  assert.equal(yearImageWidth(100, 200, 50), 17);
+});
+
+check("가변 폭 줄이기: 0권이면 빈 결과, 들어가면 원래 폭 그대로 (딱 맞는 경우 포함)", () => {
+  assert.deepEqual(fitVariableSpines([], 100), { widths: [], visible: 0, hidden: 0 });
+  assert.deepEqual(fitVariableSpines([5, 10, 6], 100), { widths: [5, 10, 6], visible: 3, hidden: 0 });
+  // 5 + 2 + 10 + 2 + 6 = 25
+  assert.deepEqual(fitVariableSpines([5, 10, 6], 25), { widths: [5, 10, 6], visible: 3, hidden: 0 });
+});
+
+check("가변 폭 줄이기: 넘치면 같은 비율로 줄이고(내림) 순서·권수 유지", () => {
+  // 1px 모자람: 남는 너비 20 / 원래 합 21 → [4.76, 9.52, 5.71] 내림
+  assert.deepEqual(fitVariableSpines([5, 10, 6], 24), { widths: [4, 9, 5], visible: 3, hidden: 0 });
+});
+
+check("가변 폭 줄이기: 최소 폭(4px)에 닿은 책은 그대로 두고 나머지만 다시 줄인다", () => {
+  // 간격 4, 남는 16: 처음 비율이면 [2, 2, 11] → 앞 두 권은 4px로 두고 남는 8을 마지막 책에
+  assert.deepEqual(fitVariableSpines([4, 4, 20], 20), { widths: [4, 4, 8], visible: 3, hidden: 0 });
+});
+
+check("가변 폭 줄이기: 최소 폭으로도 안 들어가면 앞에서부터 들어가는 만큼 + '+N' (배지 너비 포함)", () => {
+  const fit = fitVariableSpines(Array(100).fill(5), DEFAULT_SHELF_WIDTH);
+  // (316 - 24) / (4 + 2) = 48.6 → 48권
+  assert.equal(fit.visible, 48);
+  assert.equal(fit.hidden, 52);
+  assert.ok(fit.widths.every((w) => w === YEAR_SPINE_MIN_WIDTH));
+  assert.equal(fit.widths.length, 48);
+  assert.ok(variableSpinesWidth(fit) <= DEFAULT_SHELF_WIDTH);
+  assert.equal(variableSpinesWidth(fit), 48 * 4 + 47 * YEAR_SPINE_GAP + YEAR_SPINE_GAP + MORE_BADGE_WIDTH);
+});
+
+check("가변 폭 줄이기: 여러 경우에 합계가 너비 안, 권수 보존, 최소 폭 이상, 두꺼운 책이 더 얇아지지 않음", () => {
+  const cases: [number[], number][] = [
+    [[5, 17, 4, 9, 12, 6], 40],
+    [[17, 17, 17, 17], 50],
+    [Array.from({ length: 30 }, (_, i) => 4 + (i % 14)), 316],
+    [Array.from({ length: 60 }, (_, i) => 4 + ((i * 7) % 14)), 200],
+    [[10], 3],
+  ];
+  for (const [widths, available] of cases) {
+    const fit = fitVariableSpines(widths, available);
+    assert.equal(fit.visible + fit.hidden, widths.length);
+    assert.equal(fit.widths.length, fit.visible);
+    assert.ok(fit.widths.every((w) => w >= YEAR_SPINE_MIN_WIDTH));
+    if (fit.visible > 0 || widths.length === 0) {
+      assert.ok(variableSpinesWidth(fit) <= available, `넘침: ${available}`);
+    }
+    for (let i = 0; i < fit.visible; i++) {
+      for (let j = 0; j < fit.visible; j++) {
+        if (widths[i] > widths[j]) assert.ok(fit.widths[i] >= fit.widths[j], `순서: ${i}, ${j}`);
+      }
+    }
+  }
+});
+
+check("가변 폭 줄이기: 12월에 눕힌 책(실제 비율 길이)이 있어도 선반 너비를 넘지 않는다", () => {
+  const stack = lyingStackWidth([yearSpineHeight(225), yearSpineHeight(188)]);
+  const available = DEFAULT_SHELF_WIDTH - stack;
+  for (const count of [1, 5, 20, 60]) {
+    const fit = fitVariableSpines(Array(count).fill(10), available);
+    assert.ok(variableSpinesWidth(fit) + stack <= DEFAULT_SHELF_WIDTH, `넘침: count=${count}`);
   }
 });
 
