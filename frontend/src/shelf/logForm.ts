@@ -259,11 +259,11 @@ export function isSearching(input: string): boolean {
 /** 이미 남긴 기록의 쪽수·메모 (달력 응답 책등에 있는 값, #73) */
 export type SavedLogContent = { startPage: number | null; endPage: number | null; memo: string | null };
 
-/** 기존 기록 → 수정 입력 초기값. 숫자는 문자열로, 없는 값은 빈 칸으로 (저장 시 validateLogDraft가 다시 null로 바꾼다) */
+/** 기존 기록 → 수정 입력 초기값. 숫자는 문자열로, 없는 값(null·undefined: 예전 서버 응답)은 빈 칸으로 (저장 시 validateLogDraft가 다시 null로 바꾼다) */
 export function logDraftFromLog(log: SavedLogContent): LogDraft {
   return {
-    startPage: log.startPage === null ? "" : String(log.startPage),
-    endPage: log.endPage === null ? "" : String(log.endPage),
+    startPage: log.startPage == null ? "" : String(log.startPage),
+    endPage: log.endPage == null ? "" : String(log.endPage),
     memo: log.memo ?? "",
   };
 }

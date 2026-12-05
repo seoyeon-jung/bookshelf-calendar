@@ -27,6 +27,7 @@ import {
   submitLabel,
   validateLogDraft,
 } from "../src/shelf/logForm.ts";
+import type { SavedLogContent } from "../src/shelf/logForm.ts";
 import { todayKst } from "../src/shelf/date.ts";
 
 let passed = 0;
@@ -465,6 +466,12 @@ check("기존 기록 → 입력 초기값: 숫자는 문자열, 없으면 빈 �
     endPage: "",
     memo: "",
   });
+});
+
+check("기존 기록 → 입력 초기값: 응답에 칸이 아예 없어도(undefined) 'undefined' 글자가 아니라 빈 칸", () => {
+  // 프론트가 먼저 배포되고 서버가 아직 예전 응답(필드 없음)을 줄 때
+  const legacy = {} as SavedLogContent;
+  assert.deepEqual(logDraftFromLog(legacy), { startPage: "", endPage: "", memo: "" });
 });
 
 check("수정 요청 본문: 그대로 저장하면 원래 값, 빈 칸으로 지우면 null (전체 교체)", () => {
