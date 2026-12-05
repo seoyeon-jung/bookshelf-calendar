@@ -51,6 +51,43 @@ export function yearSummary(summary: SummaryInput): SummaryText {
   };
 }
 
+export type StatsInput = SummaryInput & {
+  /** 가장 많이 읽은 달의 완독 권수 */
+  mostReadCount: number;
+};
+
+export type YearStats =
+  | { empty: true }
+  | {
+      empty: false;
+      /** 올해 꽂은 책: "12권" */
+      total: string;
+      /** 가장 많이 읽은 달: "8월", 동률이면 "3월·11월". 달을 아는 완독이 없으면 null */
+      mostRead: string | null;
+      /** 그 달 권수: "5권". mostRead가 null이면 null */
+      mostReadCount: string | null;
+      /** 다시 읽은 책: "2권" (0권도 표시) */
+      reread: string;
+    };
+
+/** 연간 책장 숫자 카드 3개 (#58). 완독 0권이면 empty (화면은 기존 안내 문구를 보여 준다) */
+export function yearStats(summary: StatsInput): YearStats {
+  if (summary.totalFinished === 0) return { empty: true };
+  const hasMonth = summary.mostReadMonths.length > 0;
+  return {
+    empty: false,
+    total: `${summary.totalFinished}권`,
+    mostRead: hasMonth ? summary.mostReadMonths.map((m) => `${m}월`).join("·") : null,
+    mostReadCount: hasMonth ? `${summary.mostReadCount}권` : null,
+    reread: `${summary.rereadBooks}권`,
+  };
+}
+
+/** 선반 오른쪽 위 완독 권수 "3권". 0권이면 null (소품이 있는 빈 선반은 숨긴다) */
+export function shelfCountLabel(count: number): string | null {
+  return count > 0 ? `${count}권` : null;
+}
+
 /**
  * 카드의 완독 시점 문구. MONTH·YEAR의 finishedAt은 그 달 1일·그 해 1월 1일이라 날짜로 보여 주지 않는다.
  * DAY "3월 14일 완독", MONTH "3월 중 완독", YEAR "2026 완독"
