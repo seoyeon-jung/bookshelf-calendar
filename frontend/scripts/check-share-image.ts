@@ -1,5 +1,5 @@
 /**
- * 공유 이미지 배치 계산 확인 스크립트 (#54, 테스트 도구 없이 Node 내장 assert만 사용)
+ * 공유 이미지 배치 계산 확인 스크립트 (#54, #66 새 디자인: 두 열·닉네임·숫자 3개. 테스트 도구 없이 Node 내장 assert만 사용)
  * 실행: cd frontend && node scripts/check-share-image.ts
  * canvas 없이 배치(좌표·크기)만 검사한다. 글자 폭은 "글자 수 × 글자 크기"인 가짜 측정 함수로 잰다.
  * 실패하면 assert 에러로 종료 코드 1이 된다. 도서 제목은 출력하지 않는다 (가짜 제목만 쓴다).
@@ -7,16 +7,21 @@
 import assert from "node:assert/strict";
 import {
   CANVAS_SIZE,
+  fitOwnerLine,
+  fitStatValue,
   fitVerticalTitle,
   layoutShareImage,
   shareFileName,
+  shareStats,
   spineColorIndex,
   spineTitleFont,
+  textBounds,
   type Rect,
   type ShareInput,
   type ShareLayout,
   type ShareRatio,
   type ShelfBox,
+  type TextBox,
 } from "../src/shelf/shareImageLayout.ts";
 import { YEAR_SPINE_MIN_WIDTH, propKind } from "../src/shelf/yearShelf.ts";
 
@@ -86,8 +91,18 @@ const inside = (inner: Rect, outer: Rect) =>
   inner.x >= outer.x - 1e-6 && inner.y >= outer.y - 1e-6 && right(inner) <= right(outer) + 1e-6 && bottom(inner) <= bottom(outer) + 1e-6;
 const overlaps = (a: Rect, b: Rect) => a.x < right(b) && b.x < right(a) && a.y < bottom(b) && b.y < bottom(a);
 
-/** 워터마크·출처 글자 윗선 중 더 위쪽 */
-const footerTop = (l: ShareLayout) => Math.min(l.watermark.y - l.watermark.fontPx, l.attribution.y - l.attribution.fontPx);
+/** 글자 상자 (가짜 측정 기준) */
+const tb = (box: TextBox) => textBounds(box, measure);
+/** 머리말(로고·2026·닉네임 두 줄) 아래선 */
+const headingBottom = (l: ShareLayout) =>
+  Math.max(bottom(l.logo.icon), ...[l.logo.text, l.year, ...l.owner].map((b) => bottom(tb(b))));
+const statBoxes = (l: ShareLayout) => l.stats.flatMap((s) => [tb(s.value), tb(s.label)]);
+/** 숫자 3개 윗선·아래선 */
+const statsTop = (l: ShareLayout) => Math.min(...statBoxes(l).map((r) => r.y));
+const statsBottom = (l: ShareLayout) => Math.max(...statBoxes(l).map(bottom));
+/** 하단 문구·출처 글자 윗선 중 더 위쪽 */
+const footerTop = (l: ShareLayout) => Math.min(tb(l.footer).y, tb(l.attribution).y);
+const NICK_50 = "가나다라마바사아자차".repeat(5);
 
 /** 선반 한 칸에서 책등·"+N"·눕힌 책이 책등 영역 안에 있고 서로 겹치지 않는지 */
 function assertShelfFits(s: ShelfBox, label: string) {
@@ -120,39 +135,47 @@ check("비율별 캔버스 크기: 9:16 = 1080×1920, 1:1 = 1080×1080", () => {
   }
 });
 
-check("선반 13칸(1~12월 + 달 모름)이 캔버스 안에, 서로 겹치지 않고, 제목 아래·워터마크 위에 들어감", () => {
+check("선반 12칸(1~12월)이 나무 틀 안에, 서로 겹치지 않고, 머리말 아래·숫자 위에 들어감 (달 모름 책이 있어도 12칸)", () => {
   for (const ratio of RATIOS) {
     const l = layoutShareImage(input({ perMonth: () => 1, someday: 1 }), ratio, measure);
     const canvas = { x: 0, y: 0, w: l.width, h: l.height };
-    assert.equal(l.shelves.length, 13, ratio);
+    assert.equal(l.shelves.length, 12, ratio);
     assert.deepEqual(
       l.shelves.map((s) => s.key),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, "someday"],
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
     );
-    const top = Math.max(l.title.y, l.summary ? l.summary.y : 0);
+    assert.ok(inside(l.frame, canvas), `${ratio}: 나무 틀이 캔버스 밖`);
+    assert.ok(l.frame.y >= headingBottom(l), `${ratio}: 나무 틀이 머리말과 겹침`);
+    assert.ok(bottom(l.frame) <= statsTop(l), `${ratio}: 나무 틀이 숫자와 겹침`);
     for (const s of l.shelves) {
       assert.ok(inside(s.row, canvas), `${ratio} ${s.key}: 캔버스 밖`);
-      assert.ok(inside(s.area, s.row) && inside(s.board, s.row), `${ratio} ${s.key}: 선반 구성이 칸 밖`);
-      assert.ok(s.row.y >= top, `${ratio} ${s.key}: 요약과 겹침`);
-      assert.ok(bottom(s.row) <= footerTop(l), `${ratio} ${s.key}: 워터마크와 겹침`);
+      assert.ok(inside(s.row, l.frame), `${ratio} ${s.key}: 나무 틀 밖`);
+      assert.ok(
+        inside(s.area, s.row) && inside(s.board, s.row) && inside(s.body, s.row),
+        `${ratio} ${s.key}: 선반 구성이 칸 밖`,
+      );
+      assert.ok(s.row.y >= headingBottom(l), `${ratio} ${s.key}: 머리말과 겹침`);
+      assert.ok(bottom(s.row) <= statsTop(l), `${ratio} ${s.key}: 숫자와 겹침`);
     }
     for (let i = 0; i < l.shelves.length; i++) {
       for (let j = i + 1; j < l.shelves.length; j++) {
         assert.ok(!overlaps(l.shelves[i].row, l.shelves[j].row), `${ratio}: ${l.shelves[i].key}·${l.shelves[j].key} 겹침`);
       }
     }
-    assert.equal(l.shelves[12].label, null, "달 모름 선반은 이름이 없다");
     assert.equal(l.shelves[0].label?.text, "1월");
+    assert.equal(l.shelves[11].label?.text, "12월");
   }
 });
 
-check("1:1은 1~6월 왼쪽 열, 7~12월 오른쪽 열, 달 모름은 맨 아래 전체 너비", () => {
-  const l = layoutShareImage(input({ perMonth: () => 1, someday: 1 }), "1x1", measure);
-  const [jan, jul, some] = [l.shelves[0], l.shelves[6], l.shelves[12]];
-  assert.ok(right(jan.row) <= jul.row.x, "7월이 1월 오른쪽");
-  assert.equal(jan.row.y, jul.row.y, "1월과 7월은 같은 줄");
-  assert.ok(some.row.y >= bottom(l.shelves[5].row) && some.row.y >= bottom(l.shelves[11].row), "달 모름은 맨 아래");
-  assert.ok(some.area.w > jan.area.w * 1.5, "달 모름은 전체 너비");
+check("9:16·1:1 모두 1~6월 왼쪽 열, 7~12월 오른쪽 열, 달 모름 선반 없음", () => {
+  for (const ratio of RATIOS) {
+    const l = layoutShareImage(input({ perMonth: () => 1, someday: 1 }), ratio, measure);
+    const [jan, jul] = [l.shelves[0], l.shelves[6]];
+    assert.ok(right(jan.row) <= jul.row.x, `${ratio}: 7월이 1월 오른쪽`);
+    assert.equal(jan.row.y, jul.row.y, `${ratio}: 1월과 7월은 같은 줄`);
+    assert.equal(l.shelves.length, 12, ratio);
+    assert.ok(!l.shelves.some((s) => (s.key as unknown) === "someday"), `${ratio}: 달 모름 선반이 있음`);
+  }
 });
 
 check("달 모름 책이 없으면 그 선반은 생략 (12칸)", () => {
@@ -163,11 +186,11 @@ check("달 모름 책이 없으면 그 선반은 생략 (12칸)", () => {
   }
 });
 
-check("책 1·10·50·200권: 책등이 선반 너비를 넘지 않음 (12월은 눕힌 책 10권 포함, 달 모름 포함)", () => {
+check("책 1·10·50·200권: 책등이 선반 너비를 넘지 않음 (12월은 눕힌 책 10권 포함, 달 모름 책은 선반에 없음)", () => {
   for (const ratio of RATIOS) {
     for (const n of [1, 10, 50, 200]) {
       const l = layoutShareImage(input({ perMonth: (m) => (m === 3 || m === 12 ? n : 0), someday: n, reading: 10 }), ratio, measure);
-      for (const key of [3, 12, "someday"] as const) {
+      for (const key of [3, 12] as const) {
         const s = l.shelves.find((x) => x.key === key)!;
         const label = `${ratio} ${n}권 ${key}`;
         assertShelfFits(s, label);
@@ -261,21 +284,160 @@ check("배치: 제목 없는 책은 색만, 가는 책등은 제목 생략, 긴 
   }
 });
 
-check("제목·요약·워터마크·출처 문구 (사용자 1: 3월 2권 + 달 모름 1권 = 총 3권)", () => {
+check("제목·숫자·로고·하단 문구 (사용자 1: 3월 2권 + 달 모름 1권 = 총 3권)", () => {
   const data = input({ perMonth: (m) => (m === 3 ? 2 : 0), someday: 1, reading: 10 });
   data.summary = { totalFinished: 3, mostReadMonths: [3], mostReadCount: 2, rereadBooks: 0 };
   for (const ratio of RATIOS) {
     const l = layoutShareImage(data, ratio, measure);
-    assert.equal(l.title.text, "나의 2026 책장");
-    assert.equal(l.summary?.text, "총 3권 · 가장 많이 읽은 달 3월");
-    assert.equal(l.watermark.text, "독서잉");
-    assert.equal(l.attribution.text, "도서 정보 제공: 예스24");
+    assert.equal(l.titleText, "나의 2026 책장");
+    assert.equal(l.year.text, "2026");
+    assert.deepEqual(l.owner.map((t) => t.text), ["나의", "책장"]);
+    assert.deepEqual(l.stats.map((s) => s.value.text), ["3권", "3월", "0권"]);
+    assert.deepEqual(l.stats.map((s) => s.label.text), ["올해 꽂은 책", "가장 많이 읽은 달", "다시 읽은 책"]);
+    assert.equal(l.logo.text.text, "독서잉");
+    assert.equal(l.footer.text, "독서잉에서 나만의 2026 책장");
+    assert.equal(l.attribution.text, "도서 정보: 예스24");
     assert.equal(l.shelves[2].spines.length, 2);
-    assert.equal(l.shelves.find((s) => s.key === "someday")?.spines.length, 1);
+    assert.equal(l.shelves.length, 12, "달 모름 책은 선반에 그리지 않고 숫자에만 포함");
     assert.equal(l.shelves[11].lying.length, 10);
   }
   data.summary = { totalFinished: 1, mostReadMonths: [], mostReadCount: 0, rereadBooks: 0 };
-  assert.equal(layoutShareImage(data, "9x16", measure).summary?.text, "총 1권");
+  assert.deepEqual(layoutShareImage(data, "9x16", measure).stats.map((s) => s.value.text), ["1권", "-", "0권"]);
+});
+
+check("N1 두 열: 1~6월은 왼쪽 열 같은 x, 7~12월은 오른쪽 열 같은 x, n월과 n+6월은 같은 줄, 위에서 아래로", () => {
+  for (const ratio of RATIOS) {
+    const l = layoutShareImage(input({ perMonth: () => 2 }), ratio, measure);
+    const left = l.shelves.slice(0, 6);
+    const rightCol = l.shelves.slice(6);
+    assert.deepEqual(left.map((s) => s.key), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(rightCol.map((s) => s.key), [7, 8, 9, 10, 11, 12]);
+    for (let i = 0; i < 6; i++) {
+      assert.equal(left[i].row.x, left[0].row.x, `${ratio}: 왼쪽 열 x`);
+      assert.equal(rightCol[i].row.x, rightCol[0].row.x, `${ratio}: 오른쪽 열 x`);
+      assert.equal(left[i].row.y, rightCol[i].row.y, `${ratio}: ${i + 1}월·${i + 7}월 같은 줄`);
+      if (i > 0) assert.ok(left[i].row.y >= bottom(left[i - 1].row), `${ratio}: 위에서 아래로`);
+    }
+    assert.ok(right(left[0].row) <= rightCol[0].row.x, `${ratio}: 두 열이 겹침`);
+  }
+});
+
+check("N2 캔버스 밖으로 나가는 상자 없음, 머리말 < 틀 < 숫자 < 하단, 숫자 3열·하단 두 문구 겹치지 않음", () => {
+  const data = input({ perMonth: () => 3, someday: 2, reading: 10 });
+  data.summary = { totalFinished: 38, mostReadMonths: [1, 5, 12], mostReadCount: 3, rereadBooks: 12 };
+  for (const ratio of RATIOS) {
+    for (const nickname of [null, "책벌레", NICK_50]) {
+      const l = layoutShareImage(data, ratio, measure, nickname);
+      const canvas = { x: 0, y: 0, w: l.width, h: l.height };
+      const label = `${ratio} ${nickname?.length ?? "없음"}`;
+      assert.ok(inside(l.logo.icon, canvas), `${label}: 로고 아이콘`);
+      const texts = [l.logo.text, l.year, ...l.owner, ...l.stats.flatMap((s) => [s.value, s.label]), l.footer, l.attribution];
+      for (const t of texts) assert.ok(inside(tb(t), canvas), `${label}: "${t.text.length}글자" 문구가 캔버스 밖`);
+      assert.ok(headingBottom(l) <= l.frame.y, `${label}: 머리말 < 틀`);
+      assert.ok(bottom(l.frame) <= statsTop(l), `${label}: 틀 < 숫자`);
+      assert.ok(statsBottom(l) <= footerTop(l), `${label}: 숫자 < 하단`);
+      // 닉네임 줄은 2026 오른쪽
+      for (const o of l.owner) assert.ok(tb(o).x >= right(tb(l.year)), `${label}: 닉네임이 2026과 겹침`);
+      // 숫자 3열: 열 사이 겹치지 않음
+      for (let i = 1; i < 3; i++) {
+        const prev = [tb(l.stats[i - 1].value), tb(l.stats[i - 1].label)];
+        const cur = [tb(l.stats[i].value), tb(l.stats[i].label)];
+        for (const a of prev) for (const b of cur) assert.ok(!overlaps(a, b), `${label}: 숫자 ${i}·${i + 1}열 겹침`);
+      }
+      assert.ok(!overlaps(tb(l.footer), tb(l.attribution)), `${label}: 하단 문구와 출처 겹침`);
+    }
+  }
+});
+
+check("N3 달 모름 책: 선반에는 그리지 않고 '올해 꽂은 책'(서버 totalFinished, 달 모름 포함)에 들어감", () => {
+  for (const ratio of RATIOS) {
+    const data = input({ perMonth: (m) => (m === 3 ? 2 : 0), someday: 5 });
+    assert.equal(data.summary.totalFinished, 7);
+    const l = layoutShareImage(data, ratio, measure);
+    assert.equal(l.shelves.length, 12);
+    assert.equal(
+      l.shelves.reduce((s, x) => s + x.spines.length + (x.more ? Number(x.more.text.slice(1)) : 0), 0),
+      2,
+      `${ratio}: 선반에는 달을 아는 책만`,
+    );
+    assert.equal(l.stats[0].value.text, "7권", `${ratio}: 달 모름 포함 총 권수`);
+  }
+});
+
+check("N4 숫자 3개: 일반·동률·달 모름만·재독 0·완독 0, 긴 값은 글자를 줄이고 그래도 넘치면 말줄임", () => {
+  assert.deepEqual(shareStats({ totalFinished: 12, mostReadMonths: [8], mostReadCount: 5, rereadBooks: 2 }), {
+    total: "12권",
+    mostRead: "8월",
+    reread: "2권",
+  });
+  assert.deepEqual(shareStats({ totalFinished: 4, mostReadMonths: [3, 11], mostReadCount: 2, rereadBooks: 0 }), {
+    total: "4권",
+    mostRead: "3월·11월",
+    reread: "0권",
+  });
+  assert.equal(shareStats({ totalFinished: 2, mostReadMonths: [], mostReadCount: 0, rereadBooks: 0 }).mostRead, "-");
+  assert.deepEqual(shareStats({ totalFinished: 0, mostReadMonths: [], mostReadCount: 0, rereadBooks: 0 }), {
+    total: "0권",
+    mostRead: "-",
+    reread: "0권",
+  });
+
+  assert.deepEqual(fitStatValue("8월", 300, 66, 36, measure), { text: "8월", fontPx: 66 });
+  const tie = fitStatValue("3월·11월", 300, 66, 36, measure);
+  assert.equal(tie.text, "3월·11월", "동률 두 달은 글자만 줄임");
+  assert.ok(tie.fontPx < 66 && tie.fontPx >= 36);
+  assert.ok(measure(tie.text, tie.fontPx) <= 300);
+  const all = fitStatValue("1월·2월·3월·4월·5월·6월·7월·8월·9월·10월·11월·12월", 300, 66, 36, measure);
+  assert.ok(all.text.endsWith("…"), "최소 크기로도 넘치면 말줄임");
+  assert.equal(all.fontPx, 36);
+  assert.ok(measure(all.text, all.fontPx) <= 300);
+
+  // 배치: 동률 세 달도 열 너비 안 (N2에서 겹침 검사), 값은 yearStats 문구 그대로
+  const data = input({ perMonth: () => 1 });
+  data.summary = { totalFinished: 12, mostReadMonths: [3, 11], mostReadCount: 1, rereadBooks: 0 };
+  for (const ratio of RATIOS) {
+    assert.deepEqual(layoutShareImage(data, ratio, measure).stats.map((s) => s.value.text), ["12권", "3월·11월", "0권"]);
+  }
+});
+
+check("N5 닉네임: 'OO의'/'책장', 길면 말줄임, 없으면 '나의 2026 책장'", () => {
+  assert.equal(fitOwnerLine("책벌레", 500, 51, measure), "책벌레의");
+  assert.equal(fitOwnerLine("  책벌레 ", 500, 51, measure), "책벌레의");
+  const long = fitOwnerLine(NICK_50, 300, 30, measure);
+  assert.ok(long.endsWith("…의"), "긴 닉네임은 말줄임 + 의");
+  assert.ok(measure(long, 30) <= 300);
+  assert.ok(NICK_50.startsWith(long.slice(0, -2)));
+  assert.equal(fitOwnerLine("😀".repeat(10), 120, 30, measure), "😀😀…의", "서로게이트 쌍을 쪼개지 않음");
+  for (const empty of [null, "", "   "]) assert.equal(fitOwnerLine(empty, 300, 30, measure), "나의");
+  assert.equal(fitOwnerLine("책벌레", 60, 30, measure), "나의", "한 글자 + 말줄임도 안 들어가면 '나의'");
+
+  for (const ratio of RATIOS) {
+    const data = input({ perMonth: () => 1 });
+    const named = layoutShareImage(data, ratio, measure, "책벌레");
+    assert.equal(named.titleText, "책벌레의 2026 책장");
+    assert.equal(named.owner[1].text, "책장");
+    for (const empty of [null, undefined, "", "  "]) {
+      const l = layoutShareImage(data, ratio, measure, empty);
+      assert.equal(l.titleText, "나의 2026 책장");
+      assert.deepEqual(l.owner.map((t) => t.text), ["나의", "책장"]);
+    }
+    const longL = layoutShareImage(data, ratio, measure, NICK_50);
+    assert.equal(longL.titleText, `${NICK_50}의 2026 책장`, "데이터 문구는 전체 닉네임");
+    assert.ok(longL.owner[0].text.endsWith("…의") || longL.owner[0].text === "나의", `${ratio}: 긴 닉네임 줄`);
+    assert.ok(right(tb(longL.owner[0])) <= longL.width, `${ratio}: 닉네임 줄이 캔버스 밖`);
+  }
+});
+
+check("N6 로고는 왼쪽 위(아이콘 → 글자), 하단 문구는 왼쪽·출처는 오른쪽 같은 줄", () => {
+  for (const ratio of RATIOS) {
+    const l = layoutShareImage(input({ perMonth: () => 1 }), ratio, measure);
+    assert.ok(l.logo.icon.x < l.width / 4 && l.logo.icon.y < l.height / 8, `${ratio}: 로고 위치`);
+    assert.ok(tb(l.logo.text).x >= right(l.logo.icon), `${ratio}: 로고 글자는 아이콘 오른쪽`);
+    assert.ok(tb(l.year).y >= l.logo.icon.y, `${ratio}: 2026은 로고 아래`);
+    assert.equal(l.footer.align, "left");
+    assert.equal(l.attribution.align, "right");
+    assert.equal(l.footer.y, l.attribution.y);
+  }
 });
 
 check("책등 색 키 → 토큰 번호 (모르는 값은 1)", () => {

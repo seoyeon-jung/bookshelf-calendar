@@ -1,4 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { meQueryOptions } from "../../api/useMe";
 import type { YearShelf } from "../../api/yearShelf";
 import { saveImage } from "../../shelf/saveImage";
 import { renderShareImage } from "../../shelf/shareImageDraw";
@@ -16,9 +18,10 @@ type Made = { file: File; url: string; data: YearShelf; ratio: ShareRatio };
 /**
  * 공유 이미지 만들기·저장 (#54). 만들기 → 미리보기 → 저장 2단계.
  * 저장 버튼을 누르면 다른 작업을 기다리지 않고 바로 공유 시트를 연다 (iOS Safari의 사용자 제스처 제약).
- * 데이터는 이미 받은 연간 책장 응답만 쓰고, 이미지는 서버로 보내지 않는다.
+ * 데이터는 이미 받은 연간 책장 응답과 닉네임(GET /api/me)만 쓰고, 이미지는 서버로 보내지 않는다.
  */
 export function ShareImagePanel({ data }: { data: YearShelf }) {
+  const queryClient = useQueryClient();
   const [ratio, setRatio] = useState<ShareRatio>("9x16");
   const [made, setMade] = useState<Made | null>(null);
   const [making, setMaking] = useState(false);
@@ -42,7 +45,12 @@ export function ShareImagePanel({ data }: { data: YearShelf }) {
     setMaking(true);
     setMessage(null);
     try {
-      const file = await renderShareImage(data, ratio);
+      // 닉네임은 만들 때 확보한다 (캐시에 있으면 바로). 못 가져오면 "나의 2026 책장"으로 만든다
+      const nickname = await queryClient.ensureQueryData(meQueryOptions).then(
+        (me) => me.nickname,
+        () => null,
+      );
+      const file = await renderShareImage(data, ratio, nickname);
       if (!aliveRef.current) return;
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       const url = URL.createObjectURL(file);
