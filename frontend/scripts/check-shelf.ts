@@ -14,6 +14,7 @@ import {
 import { heightLevelOf, spineColorVar, spineHeight, spineWidth } from "../src/shelf/spineSize.ts";
 import { weekRibbons, type RibbonCell } from "../src/shelf/ribbons.ts";
 import { buildMockMonth } from "../src/mocks/calendar.ts";
+import { miniSpineColor, monthSummary, readingPreview, summaryLine } from "../src/shelf/monthShelf.ts";
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -196,6 +197,79 @@ check("쪽수 → 분량 단계: 서버 CalendarQueryService.heightLevel과 같�
   assert.equal(heightLevelOf(500), 3);
   assert.equal(heightLevelOf(501), 4);
   assert.equal(spineHeight(heightLevelOf(239)), 42);
+});
+
+// ---- 월간 책장 요약·펼쳐둔 책 카드 (#75) ----
+const msp = (userBookId: number, cycleNo: number, color = "spine-1") => ({ userBookId, cycleNo, color });
+
+check("요약: 같은 책을 여러 날 읽으면 1권, 기록한 날은 날 수", () => {
+  const days = [
+    { date: "2026-12-01", spines: [msp(1, 1), msp(2, 1)] },
+    { date: "2026-12-02", spines: [msp(1, 1)] },
+    { date: "2026-12-03", spines: [msp(2, 1)] },
+  ];
+  assert.deepEqual(monthSummary(days), { recordDays: 3, bookCount: 2 });
+});
+
+check("요약: 같은 책 1회독·2회독이 같은 달에 있어도 1권 (서로 다른 책 수)", () => {
+  const days = [
+    { date: "2026-12-01", spines: [msp(7, 1)] },
+    { date: "2026-12-04", spines: [msp(7, 1), msp(7, 2)] },
+    { date: "2026-12-05", spines: [msp(7, 2)] },
+  ];
+  assert.deepEqual(monthSummary(days), { recordDays: 3, bookCount: 1 });
+});
+
+check("요약: 기록 없는 달은 0일 0권", () => {
+  assert.deepEqual(monthSummary([]), { recordDays: 0, bookCount: 0 });
+});
+
+check("요약 문구: 이번 달·지난 달·기록 없음·다음 달 (합니다체)", () => {
+  assert.deepEqual(summaryLine("2026-12", "2026-12", { recordDays: 14, bookCount: 6 }), {
+    kind: "count",
+    label: "이번 달",
+    days: "14일",
+    books: "6권",
+  });
+  assert.deepEqual(summaryLine("2026-11", "2026-12", { recordDays: 3, bookCount: 1 }), {
+    kind: "count",
+    label: "11월에는",
+    days: "3일",
+    books: "1권",
+  });
+  assert.deepEqual(summaryLine("2026-12", "2026-12", { recordDays: 0, bookCount: 0 }), {
+    kind: "text",
+    text: "이번 달에는 아직 기록이 없습니다.",
+  });
+  assert.deepEqual(summaryLine("2026-09", "2026-12", { recordDays: 0, bookCount: 0 }), {
+    kind: "text",
+    text: "9월에는 기록이 없습니다.",
+  });
+  assert.deepEqual(summaryLine("2027-01", "2026-12", { recordDays: 0, bookCount: 0 }), {
+    kind: "text",
+    text: "아직 오지 않은 달입니다.",
+  });
+});
+
+check("펼쳐둔 책 카드: 4권까지 보이고 나머지는 +N권", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => i + 1);
+  assert.deepEqual(readingPreview(ten), { shown: [1, 2, 3, 4], more: 6 });
+  assert.deepEqual(readingPreview([1, 2, 3, 4, 5]), { shown: [1, 2, 3, 4], more: 1 });
+  assert.deepEqual(readingPreview([1, 2, 3, 4]), { shown: [1, 2, 3, 4], more: 0 });
+  assert.deepEqual(readingPreview([1, 2]), { shown: [1, 2], more: 0 });
+  assert.deepEqual(readingPreview([]), { shown: [], more: 0 });
+});
+
+check("작은 책등 색: 이번 달 달력에 같은 책이 있으면 그 색, 없으면 기본 규칙", () => {
+  const days = [
+    { date: "2026-12-01", spines: [msp(3, 1, "spine-5")] },
+    { date: "2026-12-02", spines: [msp(4, 2, "spine-2")] },
+  ];
+  assert.equal(miniSpineColor(3, days), "spine-5");
+  assert.equal(miniSpineColor(4, days), "spine-2");
+  // 달력에 없으면 지금 규칙(userBookId를 6색에 나눔): 9 → spine-4
+  assert.equal(miniSpineColor(9, days), "spine-4");
+  assert.equal(miniSpineColor(9, []), "spine-4");
 });
 
 console.log(`\n${passed}개 확인 통과`);

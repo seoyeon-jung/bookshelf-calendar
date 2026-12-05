@@ -32,6 +32,8 @@
   --shadow-spine: inset -2px 0 0 rgba(0, 0, 0, 0.2), inset 1px 0 0 rgba(255, 255, 255, 0.15);
   --shadow-shelf: 0 2px 3px rgba(60, 40, 20, 0.25);
   --shadow-fab: 0 6px 16px rgba(36, 32, 27, 0.3);
+  --color-ink-day: #4a433b; /* 날짜 숫자 (#75) */
+  --color-border-strong: #d3dbcf; /* 이전·다음 달 버튼 테두리 (#75) */
   /* 연간 책장 나무 틀 (#58) */
   --color-wood-frame-edge: #5c3f2a; /* 틀 안쪽 테두리선 */
   --shadow-shelf-frame: inset 0 0 0 2px var(--color-wood-frame-edge), 0 8px 20px rgba(60, 40, 20, 0.25);
