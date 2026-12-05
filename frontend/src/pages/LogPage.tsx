@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { errorMessage, isUnauthorized, LOGIN_URL, logErrorMessage } from "../api/errorMessage";
 import type { CreateLogRequest } from "../api/logs";
@@ -12,7 +12,9 @@ import {
   logDraftErrorMessage,
   MEMO_MAX,
   orderLoggableBooks,
+  parseBookParam,
   parseReadDateParam,
+  scrollBehaviorFor,
   splitResults,
   validateLogDraft,
   type LogDraft,
@@ -50,6 +52,26 @@ export function LogPage() {
   const attribution = reading.data?.attribution ?? paused.data?.attribution;
   const yesterday = addDays(today, -1);
   const hasFailed = Object.keys(bookErrors).length > 0;
+
+  // 서재에서 넘긴 ?book=은 목록을 다 받은 뒤 한 번만 반영한다 (렌더 중 상태 조정, effect 없이).
+  // 한 번만 하므로 사용자가 선택을 풀어도 다시 골라지지 않는다. 잘못된 값·목록 오류면 무시하고 평소처럼 연다
+  const [bookParamApplied, setBookParamApplied] = useState(false);
+  const [scrollTargetId, setScrollTargetId] = useState<number | null>(null);
+  if (!bookParamApplied && !isListPending) {
+    setBookParamApplied(true);
+    const picked = listError ? null : parseBookParam(searchParams.get("book"), books);
+    if (picked !== null) {
+      setSelected(new Set([picked]));
+      setScrollTargetId(picked);
+    }
+  }
+
+  // 고른 책 카드가 화면에 붙을 때 한 번 가운데로 스크롤한다. 함수가 바뀌지 않아 다시 그려져도 다시 부르지 않는다
+  const scrollToPicked = useCallback((el: HTMLLIElement | null) => {
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: scrollBehaviorFor(reduce) });
+  }, []);
 
   const toggleSet = (set: Set<number>, id: number) => {
     const next = new Set(set);
@@ -131,7 +153,7 @@ export function LogPage() {
     const error = bookErrors[id];
     const fieldId = `log-${id}`;
     return (
-      <li key={id}>
+      <li key={id} ref={id === scrollTargetId ? scrollToPicked : undefined}>
         <BookCard
           title={book.bookInfo?.title ?? null}
           author={book.bookInfo?.author ?? null}

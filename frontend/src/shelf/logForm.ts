@@ -92,6 +92,37 @@ export function orderLoggableBooks<T extends { userBookId: number }>(
   return result;
 }
 
+/** 하루 기록을 남길 수 있는 서재 상태 (서버 규칙: 읽는 중·멈춤만). 다 읽은 책·읽고 싶은 책은 false */
+export function isLoggableStatus(status: string): boolean {
+  return status === "READING" || status === "PAUSED";
+}
+
+/**
+ * 서재에서 넘긴 ?book= 값을 처음 고를 책 id로 쓸 수 있으면 그 id, 아니면 null.
+ * 1 이상 정수(숫자만)이고, 기록할 수 있는 목록에 있고, 그 책이 읽는 중·멈춤일 때만 쓴다.
+ * URL은 사용자가 고칠 수 있는 값이라 그대로 믿지 않는다 (다른 사용자의 id도 목록에 없으니 무시된다).
+ */
+export function parseBookParam(
+  raw: string | null,
+  books: readonly { userBookId: number; status: string }[] | undefined,
+): number | null {
+  if (!raw || !/^\d+$/.test(raw)) return null;
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id) || id < 1) return null;
+  const book = books?.find((b) => b.userBookId === id);
+  return book && isLoggableStatus(book.status) ? id : null;
+}
+
+/** 서재 카드 링크의 스크린리더 이름. 제목이 없으면(도서 정보 실패·직접 등록) 대체 문구 */
+export function logLinkLabel(title: string | null): string {
+  return title ? `${title} 오늘 기록하기` : "이 책 오늘 기록하기";
+}
+
+/** 고른 책으로 스크롤할 때의 움직임. 사용자가 움직임 줄이기를 켰으면 부드러운 스크롤을 끈다 */
+export function scrollBehaviorFor(prefersReducedMotion: boolean): "auto" | "smooth" {
+  return prefersReducedMotion ? "auto" : "smooth";
+}
+
 /** 책 한 권의 기록 요청 결과 */
 export type LogResult = { userBookId: number; ok: true } | { userBookId: number; ok: false; error: unknown };
 
