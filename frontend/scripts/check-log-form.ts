@@ -11,6 +11,7 @@ import {
   draftSummary,
   finderButtonLabel,
   isLoggableStatus,
+  isSearching,
   mergeLoggableBooks,
   resolveButtonLabel,
   logLinkLabel,
@@ -429,6 +430,19 @@ check("담기·상태 바꾸기 오류 문구 (합니다체, 10권 초과는 정
   // 나머지(네트워크·CSRF·도서 없음 등)는 null → 공통 문구(quickDoneErrorMessage)로 넘긴다
   assert.equal(bookPickErrorText("BOOK_NOT_FOUND"), null);
   assert.equal(bookPickErrorText(undefined), null);
+});
+
+// 기록 화면 맨 위 검색창: 검색어가 있으면 목록 대신 검색 결과 (#71)
+
+check("검색어가 비었거나 공백뿐이면 목록 화면", () => {
+  assert.equal(isSearching(""), false);
+  assert.equal(isSearching("   "), false);
+  assert.equal(isSearching("\t\n "), false);
+});
+
+check("글자가 하나라도 있으면 검색 결과 화면 (앞뒤 공백 상관없이)", () => {
+  assert.equal(isSearching("a"), true);
+  assert.equal(isSearching(" 소설 "), true);
 });
 
 console.log(`\n${passed}개 확인 통과`);
