@@ -6,6 +6,7 @@ import { useCalendarMonth } from "../api/useCalendarMonth";
 import { useMyBooks } from "../api/useMyBooks";
 import { BottomSheet } from "../components/BottomSheet";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
+import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf } from "../components/shelf/WeekShelf";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
@@ -43,6 +44,8 @@ export function ShelfPage() {
   // 열린 바텀 시트 (#61): 날짜를 누르면 그날 기록, "펼쳐둔 책" 줄을 누르면 목록.
   // ?date=로 돌아올 때는 날짜 선택만 하고 시트는 열지 않는다
   const [sheet, setSheet] = useState<"day" | "reading" | null>(null);
+  // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 쪽수·메모 고치기
+  const [editingLogId, setEditingLogId] = useState<number | null>(null);
 
   const spinesByDate = useMemo(
     () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
@@ -54,6 +57,13 @@ export function ShelfPage() {
   }, [month]);
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
+  const daySpines = spinesByDate.get(selected) ?? [];
+  // 고치던 기록이 목록에서 사라지면(지운 뒤 다시 불러옴) 그날 목록을 보여 준다
+  const editingSpine = editingLogId === null ? undefined : daySpines.find((s) => s.logId === editingLogId);
+  const closeSheet = () => {
+    setSheet(null);
+    setEditingLogId(null);
+  };
   const isCurrentMonth = month === currentMonth;
   // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반). 기록은 미래 날짜가 금지라 없다
   const isFutureMonth = month > currentMonth;
@@ -157,6 +167,7 @@ export function ShelfPage() {
               const target = monthOf(date);
               if (target !== month) setMonth(target);
               setPicked({ month: target, date });
+              setEditingLogId(null);
               setSheet("day");
             }}
           />
@@ -167,15 +178,24 @@ export function ShelfPage() {
 
       <BottomSheet
         open={sheet !== null}
-        onClose={() => setSheet(null)}
+        onClose={closeSheet}
         title={sheet === "reading" ? "지금 펼쳐둔 책" : dayTitle(selected)}
       >
-        {sheet === "day" && (
+        {sheet === "day" && editingSpine && (
+          <LogEditForm
+            key={editingSpine.logId}
+            spine={editingSpine}
+            onDone={() => setEditingLogId(null)}
+            onBack={() => setEditingLogId(null)}
+          />
+        )}
+        {sheet === "day" && !editingSpine && (
           <SelectedDayCard
             loading={isPending}
             future={selected > today}
-            spines={spinesByDate.get(selected) ?? []}
+            spines={daySpines}
             attribution={data?.attribution}
+            onEdit={(spine) => setEditingLogId(spine.logId)}
           />
         )}
         {sheet === "reading" && readingNow.data && (
