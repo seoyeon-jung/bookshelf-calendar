@@ -1,0 +1,23 @@
+# 운영 프록시. DOMAIN은 deploy/.env (예: xxx.duckdns.org) → HTTPS 인증서 자동 발급·갱신
+{$DOMAIN} {
+	encode zstd gzip
+
+	# 개발용 로그인 경로는 운영에서 외부에 열지 않는다 (backend에도 local 프로필 전용이라 없음)
+	@dev path /dev /dev/*
+	handle @dev {
+		respond 404
+	}
+
+	# API·카카오 로그인·로그아웃은 backend로. X-Forwarded-Proto/Host는 Caddy가 넣는다
+	@backend path /api /api/* /oauth2/* /login/oauth2/* /logout
+	handle @backend {
+		reverse_proxy backend:8080
+	}
+
+	# 나머지는 SPA. 새로고침해도 404가 아니게 없는 경로는 index.html로
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
