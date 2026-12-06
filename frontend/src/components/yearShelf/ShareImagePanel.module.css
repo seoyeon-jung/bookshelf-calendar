@@ -30,6 +30,13 @@
   border-color: var(--color-ink);
 }
 
+/* 저장·공유 버튼 한 줄 (#87) */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .action {
   min-height: var(--tap-min);
   padding: 0 18px;

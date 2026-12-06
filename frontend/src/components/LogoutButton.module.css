@@ -1,0 +1,22 @@
+/*
+  머리글 오른쪽 로그아웃 (#87). 눈에 덜 띄는 글자 버튼, 터치 영역은 44px 이상.
+  로고(24px)보다 높은 만큼 위아래 음수 여백으로 머리글 높이는 그대로 둔다
+*/
+.button {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  margin-block: calc((24px - var(--tap-min)) / 2);
+  margin-inline-end: -10px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-ink-sub);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

@@ -1,5 +1,7 @@
 import { Routes, Route, NavLink, Navigate, useMatch } from "react-router-dom";
+import { LOGOUT_PATHS } from "./api/logout";
 import { Logo } from "./components/Logo";
+import { LogoutButton } from "./components/LogoutButton";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
 import { ShelfPage } from "./pages/ShelfPage";
@@ -49,6 +51,9 @@ export default function App() {
           <Logo />
           <Routes>
             <Route path="/year" element={<YearBadge />} />
+            {LOGOUT_PATHS.map((path) => (
+              <Route key={path} path={path} element={<LogoutButton />} />
+            ))}
             <Route path="*" element={null} />
           </Routes>
         </header>
