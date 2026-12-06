@@ -1,0 +1,51 @@
+import type { BookSearchAttribution } from "../../api/books";
+import type { MyBookItem } from "../../api/myBooks";
+import { Attribution } from "../Attribution";
+import { MiniSpine } from "./Spine";
+import styles from "./ReadingNowCard.module.css";
+
+type ReadingNowCardProps = {
+  /** READING 상태의 책 (서재 목록 응답의 items) */
+  items: MyBookItem[];
+  limit: number;
+  /** userBookId → 책등 색 키 (첫 화면 카드·이번 달 선반과 같은 색, #75) */
+  colorOf: (userBookId: number) => string;
+  /** 출처 표기 (서재 목록 응답). 책이 있을 때만 목록 하단에 보여 준다 */
+  attribution: BookSearchAttribution;
+};
+
+/**
+ * "펼쳐둔 책 N/10권"을 누르면 열리는 바텀 시트(#61)의 내용: N권 / 10권, 책별 예스24 링크, 2회독 이상이면 배지.
+ * 제목("지금 펼쳐둔 책")은 시트 머리에 있다
+ */
+export function ReadingNowCard({ items, limit, colorOf, attribution }: ReadingNowCardProps) {
+  return (
+    <div>
+      <p className={styles.count}>
+        {items.length}권 / {limit}권
+      </p>
+      {items.length === 0 ? (
+        <p className={styles.empty}>지금 펼쳐둔 책이 없습니다.</p>
+      ) : (
+        <ul className={styles.list}>
+          {items.map((item) => {
+            const cycleNo = item.currentCycle?.cycleNo ?? 1;
+            return (
+              <li key={item.userBookId} className={styles.item}>
+                <MiniSpine color={colorOf(item.userBookId)} reread={cycleNo >= 2} />
+                <span className={styles.bookTitle}>{item.bookInfo?.title ?? "책 정보 없음"}</span>
+                {cycleNo >= 2 && <span className={styles.badge}>{cycleNo}회독</span>}
+                {item.detailUrl && (
+                  <a className={styles.link} href={item.detailUrl} target="_blank" rel="noopener noreferrer">
+                    예스24에서 보기
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {items.length > 0 && <Attribution attribution={attribution} />}
+    </div>
+  );
+}

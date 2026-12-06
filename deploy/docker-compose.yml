@@ -1,0 +1,65 @@
+# 운영: mysql + backend + caddy(HTTPS, 프론트 정적 파일)
+# 사용 (저장소 루트에서): docker compose -f deploy/docker-compose.yml up -d --build
+# 비밀값은 같은 폴더의 .env(deploy/.env)에서만 읽는다 (.env.example 참고)
+# 개발용 backend/docker-compose.yml(bookshelf-mysql)과 겹치지 않게 container_name을 쓰지 않는다
+name: bookshelf-prod
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?deploy/.env에 DB_ROOT_PASSWORD가 필요합니다}
+      MYSQL_DATABASE: ${DB_NAME:-bookshelf}
+      MYSQL_USER: ${DB_USERNAME:?deploy/.env에 DB_USERNAME이 필요합니다}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?deploy/.env에 DB_PASSWORD가 필요합니다}
+      TZ: Asia/Seoul
+    # ports 없음: 3306은 compose 내부 네트워크에서만 열린다
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: Asia/Seoul
+      DB_HOST: mysql
+      DB_NAME: ${DB_NAME:-bookshelf}
+      DB_USERNAME: ${DB_USERNAME:?deploy/.env에 DB_USERNAME이 필요합니다}
+      DB_PASSWORD: ${DB_PASSWORD:?deploy/.env에 DB_PASSWORD가 필요합니다}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:?deploy/.env에 KAKAO_CLIENT_ID가 필요합니다}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:?deploy/.env에 KAKAO_CLIENT_SECRET이 필요합니다}
+      YES24_API_KEY: ${YES24_API_KEY:?deploy/.env에 YES24_API_KEY가 필요합니다}
+      FRONTEND_URL: https://${DOMAIN:?deploy/.env에 DOMAIN이 필요합니다}
+    # ports 없음: 8080은 Caddy만 접근한다 (forward-headers-strategy: framework 전제)
+
+  caddy:
+    build: ../frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      DOMAIN: ${DOMAIN:?deploy/.env에 DOMAIN이 필요합니다}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # 인증서 보관. 지우면 재발급되며 Let's Encrypt 발급 제한에 걸릴 수 있다
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  mysql-data:
+  caddy-data:
+  caddy-config:

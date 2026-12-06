@@ -1,0 +1,291 @@
+/**
+ * 서재 책장 계산 (#77): 상태별 선반, 책등 크기(실제 판형 → 서비스 비율), 줄 나누기, 책등 모양·글자.
+ * (Node 확인 스크립트에서도 import하므로 확장자를 붙인 shelf/* 파일만 import한다)
+ */
+import { finishedLabel } from "./quickDone.ts";
+import { imageStatus, ratioWidth, widthCapFor, type SpineImageState } from "./spineImage.ts";
+
+// 책등 이미지 판정은 세 화면 공용(spineImage.ts, #79). 서재 쪽 이름으로도 그대로 쓸 수 있게 다시 내보낸다
+export { PLACEHOLDER_RATIO, isPlaceholderSpine, type SpineImageState } from "./spineImage.ts";
+
+export type LibraryStatus = "READING" | "PAUSED" | "DONE" | "WISH";
+
+/** 계산에 필요한 서재 항목 필드만 (MyBookItem과 구조가 같으면 그대로 넘길 수 있다) */
+export type LibraryBook = {
+  userBookId: number;
+  status: LibraryStatus;
+  source: "YES24" | "CUSTOM";
+  /** 서버가 정한 책등 색 키 ("spine-1" ~ "spine-6"). 달력과 같은 규칙 */
+  color: string;
+  currentCycle: {
+    cycleNo: number;
+    finishedAt: string | null;
+    finishedPrecision: "DAY" | "MONTH" | "YEAR" | null;
+  } | null;
+  bookInfo: {
+    title: string | null;
+    spineUrl: string | null;
+    /** 세로(책 높이) mm. 예스24 판형 값 */
+    length: number | null;
+    /** 두께 mm. 예스24 판형 값 */
+    height: number | null;
+  } | null;
+  bookInfoUnavailableReason: "NOT_FOUND" | "TEMPORARY" | null;
+};
+
+/** 선반 순서 = 앱의 상태 순서 */
+export const SHELF_ORDER: LibraryStatus[] = ["READING", "PAUSED", "DONE", "WISH"];
+
+/** 앱의 기존 상태 이름 (하루 기록 화면 "잠시 멈춤", 안내 문구 "읽고 싶은 책"과 같은 표기) */
+export const STATUS_LABEL: Record<LibraryStatus, string> = {
+  READING: "읽는 중",
+  PAUSED: "잠시 멈춤",
+  DONE: "완독",
+  WISH: "읽고 싶은 책",
+};
+
+const EMPTY_TEXT: Record<LibraryStatus, string> = {
+  READING: "읽는 중인 책이 없습니다.",
+  PAUSED: "잠시 멈춘 책이 없습니다.",
+  DONE: "완독한 책이 없습니다.",
+  WISH: "읽고 싶은 책이 없습니다.",
+};
+
+export type LibraryShelf<T> = {
+  status: LibraryStatus;
+  label: string;
+  books: T[];
+  /** "2권" */
+  countText: string;
+};
+
+/** 상태별 선반 4개 (책이 없어도 선반은 둔다). 선반 안은 받은 순서(최근 담은 순) 그대로 */
+export function groupShelves<T extends { status: LibraryStatus }>(items: T[]): LibraryShelf<T>[] {
+  return SHELF_ORDER.map((status) => {
+    const books = items.filter((b) => b.status === status);
+    return { status, label: STATUS_LABEL[status], books, countText: `${books.length}권` };
+  });
+}
+
+export function emptyShelfText(status: LibraryStatus): string {
+  return EMPTY_TEXT[status];
+}
+
+/** 선반의 스크린리더 이름: "읽는 중, 2권" */
+export function libraryShelfName(status: LibraryStatus, count: number): string {
+  return `${STATUS_LABEL[status]}, ${count}권`;
+}
+
+// ---- 책등 크기 (실제 비율, 사용자 결정 12/5) ----
+// 서재는 책 1권이 한 번만 놓이므로 실제 판형 비율로 그린다: 1mm = 0.75px (세로 200mm 책 → 150px). 1.1px는 화면에 너무 커서 줄였다 (사용자 피드백 12/5).
+// 아주 작거나 큰 판형은 높이 120~180px로 보정한다. [추측] 배율·보정 범위는 390px 화면을 기준으로 정한 값.
+// 폭 24px 하한은 WCAG 2.2 AA 2.5.8(최소 터치 크기 24px) 기준. 프로젝트의 44px 규칙 대신 이 기준을 쓰는 것은 사용자 승인(12/5).
+// 높이가 120px 이상이라 누르는 면적은 충분하다.
+
+export const SPINE_PX_PER_MM = 0.75;
+export const SPINE_HEIGHT_MIN = 120;
+export const SPINE_HEIGHT_MAX = 180;
+/** 세로를 모를 때의 높이(px) = 200mm */
+export const SPINE_HEIGHT_DEFAULT = 150;
+
+export const SPINE_WIDTH_MIN = 24;
+/** 두께를 모를 때의 폭(px). 하한 24px보다 조금 넓게 둬서 "두께 정보 없음"이 가장 얇은 책처럼 보이지 않게 한다 */
+export const SPINE_WIDTH_DEFAULT = 28;
+
+/** 책 세로(mm) → 책등 높이(px). 0.75px/mm, 120~180px, 모르면(null, 0 이하) 150px */
+export function libraryHeight(lengthMm: number | null): number {
+  if (lengthMm === null || lengthMm <= 0) return SPINE_HEIGHT_DEFAULT;
+  const h = Math.round(lengthMm * SPINE_PX_PER_MM);
+  return Math.min(SPINE_HEIGHT_MAX, Math.max(SPINE_HEIGHT_MIN, h));
+}
+
+/**
+ * 책등 폭 상한(px) = 높이 × 플레이스홀더 기준 비율(0.35), 내림.
+ * 이보다 넓은 이미지는 진짜 책등이 아니라고 보므로 폭도 여기까지 (정수 계산이라 소수 오차 없음)
+ */
+export function spineWidthMax(height: number): number {
+  return widthCapFor(height);
+}
+
+/** 책 두께(mm) → 책등 폭(px). 높이와 같은 배율, 24px ~ 높이 × 0.35, 모르면 기본 폭 */
+export function libraryWidth(thicknessMm: number | null, height: number): number {
+  if (thicknessMm === null || thicknessMm <= 0) return SPINE_WIDTH_DEFAULT;
+  const w = Math.round(thicknessMm * SPINE_PX_PER_MM);
+  return Math.min(spineWidthMax(height), Math.max(SPINE_WIDTH_MIN, w));
+}
+
+// ---- 줄 나누기 ----
+
+/** 390px 화면의 선반 줄 안쪽 너비(px). 실제 너비를 재지 못했을 때 쓴다 (화면 390 - 좌우 여백 16·2 - 선반 안쪽 여백 8·2) */
+export const DEFAULT_ROW_WIDTH = 342;
+/** 책등 사이 간격(px) */
+export const LIBRARY_SPINE_GAP = 4;
+
+/**
+ * 앞에서부터 한 줄에 들어갈 만큼 채우고, 넘치면 다음 줄로 (가로 스크롤 없음).
+ * 줄보다 넓은 책등도 혼자 한 줄을 차지한다 (빠뜨리지 않는다)
+ */
+export function splitRows<T>(items: T[], widthOf: (item: T) => number, rowWidth: number, gap: number): T[][] {
+  const rows: T[][] = [];
+  let row: T[] = [];
+  let used = 0;
+  for (const item of items) {
+    const w = widthOf(item);
+    const next = row.length === 0 ? w : used + gap + w;
+    if (row.length > 0 && next > rowWidth) {
+      rows.push(row);
+      row = [item];
+      used = w;
+    } else {
+      row.push(item);
+      used = next;
+    }
+  }
+  if (row.length > 0) rows.push(row);
+  return rows;
+}
+
+// ---- 책등 모양·글자 ----
+
+/** 제목 자리에 보여 줄 글자: 도서 정보 제목, 없으면 대체 문구 (기록과 링크는 그대로 둔다) */
+export function libraryBookTitle(book: LibraryBook): string {
+  if (book.bookInfo?.title) return book.bookInfo.title;
+  if (book.source === "CUSTOM") return "직접 등록한 책";
+  if (book.bookInfoUnavailableReason === "TEMPORARY") return "책 정보를 불러오지 못했습니다";
+  return "책 정보 없음";
+}
+
+export type SpineFace = {
+  /** image: 예스24 책등 이미지, color: 서버 색 + 세로 제목 (이미지 없음·조회 실패·CUSTOM) */
+  kind: "image" | "color";
+  url: string | null;
+  width: number;
+  height: number;
+  /** 2회독 이상 */
+  reread: boolean;
+  /** 대체 책등 색 (이미지를 불러오지 못했을 때도 쓴다) */
+  colorKey: string;
+  title: string;
+};
+
+/** 책등 한 권의 모양. 이미지 불러오기 실패(onError)는 화면에서 kind를 color로 바꿔 그린다 */
+export function spineFace(book: LibraryBook): SpineFace {
+  const info = book.bookInfo;
+  const url = book.source === "YES24" && info?.spineUrl ? info.spineUrl : null;
+  const height = libraryHeight(info?.length ?? null);
+  return {
+    kind: url ? "image" : "color",
+    url,
+    width: libraryWidth(info?.height ?? null, height),
+    height,
+    reread: (book.currentCycle?.cycleNo ?? 0) >= 2,
+    colorKey: book.color,
+    title: libraryBookTitle(book),
+  };
+}
+
+// ---- 책등 이미지 실제 비율 ----
+// 판형 mm로 정한 폭에 이미지를 꽉 채우면(cover) 위아래·좌우가 잘려 책등 글자가 잘린다.
+// 그래서 높이는 판형 그대로 두고, 폭은 불러온 이미지의 실제 비율로 다시 정한다.
+
+/** 이미지 비율 × 책등 높이 = 폭. 24px보다 좁으면 24px(이미지는 가운데, 남는 폭은 책 색), 높이 × 0.35까지 */
+export function imageSpineWidth(naturalWidth: number, naturalHeight: number, height: number): number {
+  const w = ratioWidth(naturalWidth, naturalHeight, height);
+  return Math.min(spineWidthMax(height), Math.max(SPINE_WIDTH_MIN, w));
+}
+
+/**
+ * 이미지를 불러온 결과를 책등 모양에 반영한다. 불러오기 전(undefined)은 판형 폭으로 자리만 잡고,
+ * 진짜 책등이면 실제 비율 폭, 플레이스홀더·실패면 색 책등 + 세로 제목 (폭은 판형 폭)
+ */
+export function resolveFace(face: SpineFace, state: SpineImageState | undefined): SpineFace {
+  if (face.kind !== "image" || state === undefined) return face;
+  if (state.kind === "failed" || imageStatus(state) === "fallback") {
+    return { ...face, kind: "color", url: null };
+  }
+  return { ...face, width: imageSpineWidth(state.naturalWidth, state.naturalHeight, face.height) };
+}
+
+/** 시트의 회독 문구: "2회독 · 2026-11-15 완독". 회독이 없으면(WISH) null */
+export function cycleText(book: LibraryBook): string | null {
+  const cycle = book.currentCycle;
+  if (!cycle) return null;
+  const finished = cycle.finishedAt ? ` · ${finishedLabel(cycle.finishedAt, cycle.finishedPrecision)} 완독` : "";
+  return `${cycle.cycleNo}회독${finished}`;
+}
+
+/** 책등 버튼의 스크린리더 이름: "제목, 상태, N회독" (이미지 위에 글자를 겹치지 않으므로 제목은 여기로 준다) */
+export function spineLabel(book: LibraryBook): string {
+  const parts = [libraryBookTitle(book), STATUS_LABEL[book.status]];
+  if (book.currentCycle) parts.push(`${book.currentCycle.cycleNo}회독`);
+  return parts.join(", ");
+}
+
+/**
+ * 색 키("spine-3") → BookCard의 colorSeed(2). BookCard는 seed를 6색에 나눠 표지 대체 색을 정하므로,
+ * 이 값을 넘기면 시트의 대체 표지가 선반의 책등과 같은 색이 된다. 모르는 키는 0(spine-1)
+ */
+export function coverColorSeed(colorKey: string): number {
+  const n = Number(/^spine-([1-6])$/.exec(colorKey)?.[1]);
+  return Number.isNaN(n) ? 0 : n - 1;
+}
+
+// ---- 화면 나누기: 읽는 중은 위에 항상, 나머지 3개는 탭 (사용자 결정 12/5) ----
+
+export type LibraryTab = "paused" | "done" | "wish";
+
+/** 탭 순서와 URL 값(?tab=) */
+export const LIBRARY_TABS: { tab: LibraryTab; status: LibraryStatus }[] = [
+  { tab: "paused", status: "PAUSED" },
+  { tab: "done", status: "DONE" },
+  { tab: "wish", status: "WISH" },
+];
+
+/** 처음 보이는 탭 = 완독 */
+export const DEFAULT_TAB: LibraryTab = "done";
+
+/** URL의 ?tab= 값. 아는 값만 쓰고, 없거나 모르는 값이면 완독 */
+export function parseTab(value: string | null): LibraryTab {
+  return LIBRARY_TABS.find((t) => t.tab === value)?.tab ?? DEFAULT_TAB;
+}
+
+export type LibraryTabItem = {
+  tab: LibraryTab;
+  label: string;
+  count: number;
+  selected: boolean;
+};
+
+/** 서재 화면: 읽는 중 선반, 탭 3개(이름·권수·선택), 고른 탭의 선반 */
+export function libraryView<T extends { status: LibraryStatus }>(
+  items: T[],
+  tab: LibraryTab,
+): { reading: LibraryShelf<T>; tabs: LibraryTabItem[]; selected: LibraryShelf<T> } {
+  const shelves = groupShelves(items);
+  const shelfOf = (status: LibraryStatus) => shelves.find((s) => s.status === status)!;
+  const selectedStatus = LIBRARY_TABS.find((t) => t.tab === tab)!.status;
+  return {
+    reading: shelfOf("READING"),
+    tabs: LIBRARY_TABS.map((t) => {
+      const shelf = shelfOf(t.status);
+      return { tab: t.tab, label: shelf.label, count: shelf.books.length, selected: t.tab === tab };
+    }),
+    selected: shelfOf(selectedStatus),
+  };
+}
+
+/** 탭 키보드 이동 (WAI-ARIA tabs): 오른쪽·왼쪽은 돌아가며, Home·End는 처음·끝. 다른 키는 null */
+export function nextTabIndex(current: number, key: string, count: number): number | null {
+  switch (key) {
+    case "ArrowRight":
+      return (current + 1) % count;
+    case "ArrowLeft":
+      return (current - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}

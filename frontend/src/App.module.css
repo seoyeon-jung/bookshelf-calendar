@@ -1,0 +1,59 @@
+/* 공통 머리글: 로고 + 오른쪽 배지 */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 20px 4px;
+}
+
+/* 연간 책장(/year) 머리글 오른쪽 배지 (#58) */
+.yearBadge {
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-badge-ink);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-pill);
+}
+
+/*
+  하단 탭 (#62). #root 세로 flex의 맨 끝이라 sticky만으로 스크롤 내내 화면 아래에 붙고,
+  흐름 안에서 자기 높이를 차지하므로 본문 마지막 내용을 가리지 않는다.
+  높이 = 탭 높이 + iPhone 하단 안전 영역 (border-box라 위 테두리 포함)
+*/
+.tabBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)); /* 책장 · 올해 책장 · 서재 (#71에서 검색 탭 제거) */
+  height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+/* 탭 한 칸: 아이콘 + 글자, 터치 영역 44px 이상 */
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: var(--tap-min);
+  font-size: 11px;
+  color: var(--color-ink-muted);
+  text-decoration: none;
+}
+
+/* 현재 탭: NavLink가 붙이는 aria-current="page"로 강조 (접근성 속성과 겉모양을 한 정보로) */
+.tab[aria-current="page"] {
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.tab svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}

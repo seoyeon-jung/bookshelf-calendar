@@ -1,0 +1,132 @@
+import { api } from "./client";
+import type { BookSearchAttribution } from "./books";
+
+/** 서재 상태 (기획서 4.2) */
+export type UserBookStatus = "READING" | "PAUSED" | "DONE" | "WISH";
+
+/** 현재 회독 요약. 날짜는 yyyy-MM-dd */
+export type MyBookCycle = {
+  cycleNo: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** MONTH면 finishedAt은 그 달 1일, YEAR(달 모름)면 그 해 1월 1일이다. 실제 날짜가 아니므로 날짜로 표시하지 않는다 */
+  finishedPrecision: "DAY" | "MONTH" | "YEAR" | null;
+};
+
+/** 화면 표시용 도서 정보. 예스24에서 조회한 값이라 저장하지 않고 표시만 한다 */
+export type MyBookInfo = {
+  title: string | null;
+  subTitle: string | null;
+  author: string | null;
+  publisher: string | null;
+  coverUrl: string | null;
+  spineUrl: string | null;
+  pages: number | null;
+  width: number | null;
+  length: number | null;
+  height: number | null;
+};
+
+/** NOT_FOUND: 상품 없음, TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음 */
+export type BookInfoUnavailableReason = "NOT_FOUND" | "TEMPORARY";
+
+export type MyBookItem = {
+  userBookId: number;
+  status: UserBookStatus;
+  addedAt: string;
+  source: "YES24" | "CUSTOM";
+  /** CUSTOM 책은 null */
+  itemId: number | null;
+  /** 예스24 상품 상세 링크. 도서 정보 조회가 실패해도 있다. CUSTOM 책은 null */
+  detailUrl: string | null;
+  /** WISH는 null */
+  currentCycle: MyBookCycle | null;
+  /** 조회 실패·CUSTOM 책이면 null */
+  bookInfo: MyBookInfo | null;
+  /** YES24 책인데 bookInfo가 null일 때만 값이 있다 */
+  bookInfoUnavailableReason: BookInfoUnavailableReason | null;
+  /** 책등 색 키 ("spine-1" ~ "spine-6"). 달력과 같은 규칙(book id 기준)이라 같은 책은 같은 색 (#77) */
+  color: string;
+};
+
+export type MyBookListResponse = {
+  items: MyBookItem[];
+  /** 목록 하단 출처 표기 (검색 응답과 같은 형태) */
+  attribution: BookSearchAttribution;
+};
+
+/** GET /api/me/books. status를 생략하면 전체 (로그인 사용자 기준, 최근 담은 순) */
+export function getMyBooks(
+  status?: UserBookStatus,
+  signal?: AbortSignal,
+): Promise<MyBookListResponse> {
+  const query = status ? `?${new URLSearchParams({ status })}` : "";
+  return api<MyBookListResponse>(`/me/books${query}`, { signal });
+}
+
+/**
+ * 빠른 등록 요청. finishedMonth("yyyy-MM"), finishedDate("yyyy-MM-dd"), finishedYear(예: 2026, 달을 모를 때) 중
+ * 정확히 하나만 보낸다
+ */
+export type QuickDoneRequest =
+  | { itemId: number; finishedMonth: string; finishedDate?: never; finishedYear?: never }
+  | { itemId: number; finishedDate: string; finishedMonth?: never; finishedYear?: never }
+  | { itemId: number; finishedYear: number; finishedMonth?: never; finishedDate?: never };
+
+/** 빠른 등록 응답. 도서 정보는 없다 */
+export type QuickDoneResponse = {
+  userBookId: number;
+  bookId: number;
+  itemId: number;
+  status: UserBookStatus;
+  currentCycle: MyBookCycle;
+  /** 위시리스트에 있던 책을 완독으로 옮겼으면 true */
+  fromWish: boolean;
+};
+
+/** POST /api/me/books/quick-done: 올해 읽은 책 빠른 등록 (완독 + 회독 1, 로그인 사용자 기준) */
+export function quickDone(body: QuickDoneRequest): Promise<QuickDoneResponse> {
+  return api<QuickDoneResponse>("/me/books/quick-done", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** 서재 담기 요청. 이 화면들에서는 WISH·READING만 보낸다 (DONE은 빠른 등록으로) */
+export type AddBookRequest = { itemId: number; status: "WISH" | "READING" };
+
+/** 서재 담기 응답. 도서 정보는 없다 */
+export type AddBookResponse = {
+  userBookId: number;
+  bookId: number;
+  itemId: number;
+  status: UserBookStatus;
+};
+
+/** POST /api/me/books: 서재에 담기 (로그인 사용자 기준). 이미 담은 책은 409 ALREADY_IN_SHELF */
+export function addBook(body: AddBookRequest): Promise<AddBookResponse> {
+  return api<AddBookResponse>("/me/books", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** 상태 변경·다시 읽기 응답. 도서 정보는 없다 */
+export type ChangeStatusResponse = {
+  userBookId: number;
+  status: UserBookStatus;
+  currentCycle: MyBookCycle | null;
+};
+
+/** PATCH /api/me/books/{userBookId}: 상태 변경 (WISH → READING 등). 남의 id·없는 id는 404 */
+export function changeBookStatus(userBookId: number, status: UserBookStatus): Promise<ChangeStatusResponse> {
+  return api<ChangeStatusResponse>(`/me/books/${userBookId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+}
+
+/** POST /api/me/books/{userBookId}/reread: 다 읽은 책 다시 읽기 (새 회독, READING) */
+export function rereadBook(userBookId: number): Promise<ChangeStatusResponse> {
+  return api<ChangeStatusResponse>(`/me/books/${userBookId}/reread`, { method: "POST" });
+}

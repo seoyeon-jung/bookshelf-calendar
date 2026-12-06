@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    # 운영은 docker compose 네트워크의 mysql 서비스로 접속한다 (application.yml의 localhost를 덮어씀)
+    url: jdbc:mysql://${DB_HOST:mysql}:3306/${DB_NAME:bookshelf}
+
+server:
+  # Caddy(HTTPS 종료)가 보낸 X-Forwarded-Proto/Host로 {baseUrl}을 https://도메인으로 만든다 (카카오 Redirect URI)
+  # backend 8080은 외부에 공개하지 않는다: 이 헤더를 보낼 수 있는 건 Caddy뿐이어야 한다
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        # 운영은 https에서만 세션 쿠키를 보낸다
+        secure: true
+
+app:
+  # 운영은 기본값 없이 환경변수로만 받는다 (빠지면 기동 실패)
+  frontend-url: ${FRONTEND_URL}

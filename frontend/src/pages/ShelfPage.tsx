@@ -1,0 +1,214 @@
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import type { CalendarMonth, CalendarSpine } from "../api/calendar";
+import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
+import { useCalendarMonth } from "../api/useCalendarMonth";
+import { useMyBooks } from "../api/useMyBooks";
+import { Attribution } from "../components/Attribution";
+import { BottomSheet } from "../components/BottomSheet";
+import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
+import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
+import { LogEditForm } from "../components/shelf/LogEditForm";
+import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
+import { WeekShelf } from "../components/shelf/WeekShelf";
+import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
+import { parseReadDateParam } from "../shelf/logForm";
+import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
+import { dayTitle } from "../shelf/sheet";
+import styles from "./ShelfPage.module.css";
+
+/** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
+const READING_LIMIT = 10;
+
+/** 처음 선택된 날: 이번 달이면 오늘, 지난 달이면 마지막 기록일, 기록이 없으면 1일 */
+function defaultSelected(month: string, today: string, data: CalendarMonth | undefined): string {
+  if (month === monthOf(today)) return today;
+  const last = data?.days.at(-1);
+  return last ? last.date : `${month}-01`;
+}
+
+/** 월별 책장 (시안 A안: 주간 선반). 기록은 캘린더 API, 지금 펼쳐둔 책은 서재 API(READING) */
+export function ShelfPage() {
+  // 오늘은 화면을 연 시점 기준 (KST)
+  const [today] = useState(todayKst);
+  const currentMonth = monthOf(today);
+  // 하루 기록 화면에서 꽂고 돌아오면 ?date=기록한날로 온다. 그 날의 달을 열고 그 날을 선택한다 (첫 화면 상태로만 읽는다)
+  const [searchParams] = useSearchParams();
+  const [initialDate] = useState(() => parseReadDateParam(searchParams.get("date"), today));
+  const [month, setMonth] = useState(initialDate ? monthOf(initialDate) : currentMonth);
+  // 사용자가 고른 날. 다른 달로 가면 무시하고 그 달의 기본값을 쓴다 (effect로 초기화하지 않기 위해)
+  const [picked, setPicked] = useState<{ month: string; date: string } | null>(
+    initialDate ? { month: monthOf(initialDate), date: initialDate } : null,
+  );
+
+  const { data, isPending, isError, error } = useCalendarMonth(month);
+  // 실패하면 "펼쳐둔 책" 줄을 숨긴다 (비로그인·오류 안내는 위 요약 줄에서 한 번만)
+  const readingNow = useMyBooks("READING");
+  // 열린 바텀 시트 (#61): 날짜를 누르면 그날 기록, "펼쳐둔 책" 줄을 누르면 목록.
+  // ?date=로 돌아올 때는 날짜 선택만 하고 시트는 열지 않는다
+  const [sheet, setSheet] = useState<"day" | "reading" | null>(null);
+  // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 쪽수·메모 고치기
+  const [editingLogId, setEditingLogId] = useState<number | null>(null);
+
+  const spinesByDate = useMemo(
+    () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
+    [data],
+  );
+  const weeks = useMemo(() => {
+    const grid = monthGrid(month);
+    return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7));
+  }, [month]);
+
+  const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
+  const daySpines = spinesByDate.get(selected) ?? [];
+  // 고치던 기록이 목록에서 사라지면(지운 뒤 다시 불러옴) 그날 목록을 보여 준다
+  const editingSpine = editingLogId === null ? undefined : daySpines.find((s) => s.logId === editingLogId);
+  const closeSheet = () => {
+    setSheet(null);
+    setEditingLogId(null);
+  };
+  const isCurrentMonth = month === currentMonth;
+
+  // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반, "아직 오지 않은 달입니다."). 기록은 미래 날짜가 금지라 없다
+  // 요약 권수는 서로 다른 책(userBookId) 수. 같은 책의 1·2회독도 1권 (#75)
+  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []));
+  // 작은 책등 색: 서재 응답의 서버 색(달력과 같은 규칙, #77). 응답에 없을 때만 이번 달 선반 색·기존 규칙 (#75)
+  const colorOf = (userBookId: number) =>
+    readingNow.data?.items.find((b) => b.userBookId === userBookId)?.color ??
+    miniSpineColor(userBookId, data?.days ?? []);
+
+  const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
+
+  return (
+    <main className={styles.page}>
+      <section className={styles.monthNav}>
+        <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        <h1 className={styles.monthTitle}>{formatMonthTitle(month)}</h1>
+        <button
+          type="button"
+          className={styles.navButton}
+          aria-label="다음 달"
+          onClick={() => moveMonth(1)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+        {!isCurrentMonth && (
+          <button
+            type="button"
+            className={styles.todayButton}
+            onClick={() => {
+              setMonth(currentMonth);
+              setPicked(null);
+            }}
+          >
+            오늘
+          </button>
+        )}
+      </section>
+
+      <p className={styles.summary}>
+        {isError ? (
+          isUnauthorized(error) ? (
+            <>
+              로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
+            </>
+          ) : (
+            errorMessage(error)
+          )
+        ) : isPending ? (
+          "책장을 불러오는 중입니다."
+        ) : line.kind === "text" ? (
+          line.text
+        ) : (
+          <>
+            {line.label} <b>{line.days}</b> 동안 <b>{line.books}</b>을 펼쳤습니다
+          </>
+        )}
+      </p>
+
+      <div className={styles.weekdays} aria-hidden="true">
+        {DAY_NAMES.map((name, i) => (
+          <span key={name} className={i === 0 ? styles.sunday : undefined}>
+            {name}
+          </span>
+        ))}
+      </div>
+
+      <div className={styles.weeks}>
+        {weeks.map((cells) => (
+          <WeekShelf
+            key={cells[0].date}
+            cells={cells}
+            spinesByDate={spinesByDate}
+            today={today}
+            selected={selected}
+            onSelect={(date) => {
+              // 이웃 달 날짜를 누르면 그 달로 넘어가면서 그 날을 선택한다
+              const target = monthOf(date);
+              if (target !== month) setMonth(target);
+              setPicked({ month: target, date });
+              setEditingLogId(null);
+              setSheet("day");
+            }}
+          />
+        ))}
+      </div>
+
+      <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
+
+      {/* 책장이 첫 화면의 주인공이라 펼쳐둔 책은 책장 아래에 둔다 (사용자 피드백) */}
+      {readingNow.data && (
+        <>
+          <ReadingNowStrip
+            items={readingNow.data.items}
+            limit={READING_LIMIT}
+            colorOf={colorOf}
+            onOpen={() => setSheet("reading")}
+          />
+          {/* 카드에 책 제목이 보이므로 아래에 출처 한 줄 (링크는 버튼 안에 넣을 수 없어 카드 밖에 둔다) */}
+          {readingNow.data.items.length > 0 && <Attribution attribution={readingNow.data.attribution} />}
+        </>
+      )}
+
+      <BottomSheet
+        open={sheet !== null}
+        onClose={closeSheet}
+        title={sheet === "reading" ? "지금 펼쳐둔 책" : dayTitle(selected)}
+      >
+        {sheet === "day" && editingSpine && (
+          <LogEditForm
+            key={editingSpine.logId}
+            spine={editingSpine}
+            onDone={() => setEditingLogId(null)}
+            onBack={() => setEditingLogId(null)}
+          />
+        )}
+        {sheet === "day" && !editingSpine && (
+          <SelectedDayCard
+            loading={isPending}
+            future={selected > today}
+            spines={daySpines}
+            attribution={data?.attribution}
+            onEdit={(spine) => setEditingLogId(spine.logId)}
+          />
+        )}
+        {sheet === "reading" && readingNow.data && (
+          <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />
+        )}
+      </BottomSheet>
+
+      {/* 선택한 날이 오늘보다 앞이면 그 날로 기록을 시작한다. 오늘·미래면 기본값(오늘) */}
+      <Link to={selected < today ? `/add?date=${selected}` : "/add"} className={styles.fab} aria-label="오늘 읽은 책 꽂기">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </Link>
+    </main>
+  );
+}

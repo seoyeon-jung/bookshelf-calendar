@@ -1,0 +1,87 @@
+.page {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 20px 32px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.summary {
+  margin: 14px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* 버튼 2개 나란히: 48px 알약 (터치 44px 이상). 완독 0권이면 꽂기 버튼만 전체 너비 */
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.action {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.actionFilled {
+  color: var(--color-bg);
+  background: var(--color-ink);
+  border: 1px solid var(--color-ink);
+}
+
+.actionOutline {
+  color: var(--color-ink);
+  background: transparent;
+  border: 1px solid var(--color-ink);
+}
+
+/* 선반 12개 + 달 모름 선반을 진한 나무 틀로 감싼다. 가로 스크롤 없음 */
+.frame {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 20px;
+  padding: 10px;
+  background: var(--color-wood-dark);
+  border-radius: 10px;
+  box-shadow: var(--shadow-shelf-frame);
+}
+
+/* 하단 한 줄. 출처 링크는 터치 영역 44px 이상 */
+.footnote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--color-ink-muted);
+}
+
+.footnoteLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  color: var(--color-ink-muted);
+}

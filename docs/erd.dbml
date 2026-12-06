@@ -1,0 +1,110 @@
+// 독서잉 (bookshelf-calendar) ERD — dbdiagram.io 형식
+// 기준: 노션 기획서 5.1 + 2026-11-30 YES24 답변 (CLAUDE.md "외부 API: YES24")
+// YES24 상품 정보(제목, 부제, 저자, 출판사, 출간일, 쪽수, 판형, 분류, 가격, 별점, 책 소개, 표지·책등 이미지 URL)는
+// DB에 저장하지 않는다. 화면 표시 시 YES24에서 조회하고 메모리 캐시(Caffeine, 짧은 TTL)로만 보관한다.
+
+Enum book_source {
+  YES24
+  CUSTOM
+}
+
+Enum user_book_status {
+  READING [note: '최대 10권 (동시 요청에서도 보장, 1차: 비관적 락)']
+  PAUSED
+  DONE
+  WISH [note: 'reading_cycle 없이 user_book만 존재']
+}
+
+Enum finished_precision {
+  DAY
+  MONTH [note: '2026 책장 빠른 등록: finished_at = 해당 월 1일']
+  YEAR [note: '2026 책장 빠른 등록 달 모름(#47): finished_at = 그 해 1월 1일']
+}
+
+Enum shelf_visibility {
+  PRIVATE
+  LINK
+  PUBLIC
+}
+
+Table users {
+  id bigint [pk, increment]
+  nickname varchar(50) [not null]
+  oauth_provider varchar(20) [not null, note: '예: KAKAO']
+  oauth_id varchar(100) [not null]
+  shelf_visibility shelf_visibility [not null, default: 'PRIVATE']
+  created_at datetime [not null]
+
+  indexes {
+    (oauth_provider, oauth_id) [unique]
+  }
+}
+
+Table book {
+  id bigint [pk, increment]
+  source book_source [not null]
+  isbn13 char(13) [null, unique, note: 'YES24 책만. 978/979로 시작. CUSTOM은 NULL (MySQL UNIQUE는 NULL 여러 개 허용)']
+  yes24_item_id bigint [null, unique, note: 'YES24 상품번호(itemId). 상품 상세 링크 https://www.yes24.com/product/goods/{itemId}']
+  owner_user_id bigint [null, ref: > users.id, note: 'CUSTOM 책 등록자. 사용 시 owner 검증']
+  custom_title varchar(255) [null, note: 'CUSTOM 전용 (사용자 직접 입력)']
+  custom_author varchar(255) [null, note: 'CUSTOM 전용']
+  custom_page_count int [null, note: 'CUSTOM 전용']
+  custom_spine_color char(7) [null, note: 'CUSTOM 전용. #RRGGBB (표지가 없으므로 사용자가 선택)']
+  created_at datetime [not null]
+
+  Note: '''
+  도서 식별자만 저장한다. 상품 정보는 저장 금지 (YES24 약관 + 2026-11-30 답변).
+
+  source별 필수 규칙 (서비스 계층에서 검증):
+  - YES24: isbn13, yes24_item_id 필수 / owner_user_id, custom_* 는 비움(NULL)
+  - CUSTOM: owner_user_id, custom_title 필수 / isbn13 NULL
+  공용 재사용은 YES24만. CUSTOM은 owner만 조회·사용 가능 (다른 사용자 접근은 404).
+  '''
+}
+
+Table user_book {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  book_id bigint [not null, ref: > book.id]
+  status user_book_status [not null, note: '현재 상태 (READING 10권 제한 카운트용)']
+  created_at datetime [not null, note: '서재에 담은 시각']
+
+  indexes {
+    (user_id, book_id) [unique]
+    (user_id, status)
+  }
+
+  Note: '삭제는 하드 삭제. cascade REMOVE 금지 → reading_log → reading_cycle → user_book 순서로 벌크 삭제'
+}
+
+Table reading_cycle {
+  id bigint [pk, increment]
+  user_book_id bigint [not null, ref: > user_book.id]
+  user_id bigint [not null, ref: > users.id, note: '연간 책장 조회용 비정규화. 서버가 채움 (요청 값을 믿지 않음)']
+  cycle_no int [not null, note: '1, 2, 3... 새 회독은 DONE에서만 생성']
+  started_at date [null]
+  finished_at date [null]
+  finished_precision finished_precision [null, note: 'finished_at이 있을 때 DAY | MONTH | YEAR']
+  current_page int [null]
+  rating tinyint [null, note: '사용자가 매긴 회독별 평점 (YES24 별점 아님)']
+
+  indexes {
+    (user_book_id, cycle_no) [unique]
+    (user_id, finished_at)
+  }
+}
+
+Table reading_log {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id, note: '월별 조회용 비정규화. 서버가 채움']
+  cycle_id bigint [not null, ref: > reading_cycle.id]
+  read_date date [not null, note: '미래 날짜 금지']
+  start_page int [null]
+  end_page int [null]
+  memo text [null]
+
+  indexes {
+    (cycle_id, read_date) [unique]
+    (user_id, read_date)
+  }
+}

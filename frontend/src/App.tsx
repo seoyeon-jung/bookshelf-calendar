@@ -1,39 +1,78 @@
-import { Routes, Route, NavLink } from "react-router-dom";
+import { Routes, Route, NavLink, Navigate, useMatch } from "react-router-dom";
 import { Logo } from "./components/Logo";
+import { LibraryPage } from "./pages/LibraryPage";
+import { LogPage } from "./pages/LogPage";
+import { ShelfPage } from "./pages/ShelfPage";
+import { YearAddPage } from "./pages/YearAddPage";
+import { YearShelfPage } from "./pages/YearShelfPage";
+import { todayKst } from "./shelf/date";
+import styles from "./App.module.css";
 
-const Page = ({ title }: { title: string }) => (
-  <main style={{ flex: 1, padding: 20 }}>
-    <h1 style={{ fontFamily: "var(--font-title)" }}>{title}</h1>
-  </main>
+// 하단 탭 아이콘 (#62). 시안과 같은 24 viewBox 선 아이콘, 색은 currentColor로 탭 글자색을 따른다
+const iconProps = {
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+  "aria-hidden": true,
+} as const;
+
+const ShelfIcon = (
+  <svg {...iconProps}>
+    <path d="M3 20h18M5 20V8M9 20V5M13 20V9M17 20l-2-12 3-1 3 13" />
+  </svg>
+);
+const YearShelfIcon = (
+  <svg {...iconProps}>
+    <path d="M4 4h16v16H4zM4 9h16M4 14h16" />
+  </svg>
+);
+const LibraryIcon = (
+  <svg {...iconProps}>
+    <path d="M5 4h4v16H5zM10 4h4v16h-4zM15 5l3.5-1 2.5 15-3.5 1z" />
+  </svg>
 );
 
+// 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 KST 올해
+function YearBadge() {
+  return <span className={styles.yearBadge}>{todayKst().slice(0, 4)} 결산</span>;
+}
+
 export default function App() {
+  // 빠른 등록(/year/add)은 페이지 안에 뒤로 가기 머리글이 있어 공통 로고 머리글을 숨긴다 (#60)
+  const hideHeader = useMatch("/year/add") !== null;
+
   return (
     <>
-      <header style={{ padding: "20px 20px 4px" }}>
-        <Logo />
-      </header>
+      {!hideHeader && (
+        <header className={styles.header}>
+          <Logo />
+          <Routes>
+            <Route path="/year" element={<YearBadge />} />
+            <Route path="*" element={null} />
+          </Routes>
+        </header>
+      )}
       <Routes>
-        <Route path="/" element={<Page title="책장" />} />
-        <Route path="/year" element={<Page title="나의 2026 책장" />} />
-        <Route path="/add" element={<Page title="올해 읽은 책 꽂기" />} />
-        <Route path="/library" element={<Page title="서재" />} />
+        <Route path="/" element={<ShelfPage />} />
+        <Route path="/year" element={<YearShelfPage />} />
+        <Route path="/year/add" element={<YearAddPage />} />
+        <Route path="/add" element={<LogPage />} />
+        {/* 검색 탭은 하루 기록의 "다른 책 찾기"로 합쳤다 (#71). 예전 링크는 기록 화면으로 보내고 방문 기록에 남기지 않는다 */}
+        <Route path="/search" element={<Navigate to="/add" replace />} />
+        <Route path="/library" element={<LibraryPage />} />
       </Routes>
-      <nav
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(3, 1fr)",
-          borderTop: "1px solid var(--color-border)",
-          background: "var(--color-surface)",
-        }}
-      >
-        <NavLink to="/" end style={{ padding: 12, textAlign: "center" }}>
+      <nav className={styles.tabBar}>
+        <NavLink to="/" end className={styles.tab}>
+          {ShelfIcon}
           책장
         </NavLink>
-        <NavLink to="/year" style={{ padding: 12, textAlign: "center" }}>
+        <NavLink to="/year" className={styles.tab}>
+          {YearShelfIcon}
           올해 책장
         </NavLink>
-        <NavLink to="/library" style={{ padding: 12, textAlign: "center" }}>
+        <NavLink to="/library" className={styles.tab}>
+          {LibraryIcon}
           서재
         </NavLink>
       </nav>

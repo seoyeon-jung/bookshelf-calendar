@@ -1,0 +1,67 @@
+/* 책등 버튼. 폭·높이는 inline style(판형 → 서비스 비율) */
+.spine {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: var(--spine-ink);
+  border: none;
+  border-radius: 2px 2px 1px 1px;
+  box-shadow: var(--shadow-spine);
+  cursor: pointer;
+}
+
+.spine:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* 시트가 열린 책: 살짝 들어 올린다 */
+.selected {
+  transform: translateY(-4px);
+}
+
+/* 이미지 책등: 띠 없이 이미지만 (배경색은 inline style의 책 색) */
+.image {
+  background-image: none;
+}
+
+/* 책등 이미지(SpineImage, contain)는 폭을 실제 비율로 정해서 보통 빈틈이 없고,
+   24px 하한에 걸린 아주 얇은 책만 좌우에 책 색이 남는다 */
+
+/* 색 책등: 위아래 띠 (월간 책장 Spine과 같은 규칙) */
+.color {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 5px,
+    var(--spine-band) 5px,
+    var(--spine-band) 6px,
+    transparent 6px,
+    transparent calc(100% - 7px),
+    var(--spine-band) calc(100% - 7px),
+    var(--spine-band) calc(100% - 6px),
+    transparent calc(100% - 6px)
+  );
+}
+
+/* 2회독 이상: 책등 윗줄 (월간 책장과 같은 규칙) */
+.reread {
+  border-top: 3px solid var(--spine-reread);
+}
+
+/* 세로 제목: writing-mode로 글자 흐름을 세로로 (한글은 똑바로 선 채 위에서 아래로). 넘치면 말줄임 */
+.title {
+  max-height: calc(100% - 20px);
+  overflow: hidden;
+  font-family: var(--font-title);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  writing-mode: vertical-rl;
+}

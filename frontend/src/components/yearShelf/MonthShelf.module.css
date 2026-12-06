@@ -1,0 +1,132 @@
+/* 선반 한 칸 = 버튼 (나무 틀 안). 뒤판 64px + 받침 7px (터치 44px 이상) */
+.shelf {
+  display: block;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.shelf:disabled {
+  cursor: default;
+}
+
+/* 뒤판: 왼쪽 위 달 이름 | 책등 영역(58px) | 오른쪽 위 권수 */
+.body {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 64px;
+  min-width: 0;
+  padding: 0 8px;
+  background: var(--color-shelf-inner);
+  border-radius: 3px 3px 0 0;
+  box-shadow: var(--shadow-shelf-inner);
+}
+
+/* 선택한 선반: 밝은 뒤판 위에 강조색을 겹친다 (반투명 색만 두면 나무 틀이 비쳐 어두워진다) */
+.selected .body {
+  background: linear-gradient(var(--color-selected), var(--color-selected)), var(--color-shelf-inner);
+}
+
+.label {
+  flex: none;
+  align-self: flex-start;
+  width: 26px;
+  padding-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-wood);
+}
+
+/* 완독 권수. 0권이면 글자 없이 자리만 둔다 */
+.count {
+  flex: none;
+  align-self: flex-start;
+  min-width: 24px;
+  padding-top: 6px;
+  font-size: 10px;
+  text-align: right;
+  color: var(--color-ink-sub);
+}
+
+/* 책등은 아래쪽 정렬, 왼쪽부터. 넘치는 일은 없지만(fitSpines) 계산이 어긋나도 가로 스크롤이 생기지 않게 자른다 */
+.spines {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+  height: 58px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.spine {
+  display: block;
+  flex: none;
+  /* 책등 이미지(#79)가 책등 밖으로 나오지 않게 */
+  overflow: hidden;
+  border-radius: 2px 2px 1px 1px;
+  box-shadow: var(--shadow-spine);
+  background-image: linear-gradient(
+    to bottom,
+    transparent 5px,
+    var(--spine-band) 5px,
+    var(--spine-band) 6px,
+    transparent 6px,
+    transparent calc(100% - 7px),
+    var(--spine-band) calc(100% - 7px),
+    var(--spine-band) calc(100% - 6px),
+    transparent calc(100% - 6px)
+  );
+}
+
+/* 이미지 책등: 띠는 그리지 않는다 (색 책등으로 대체될 때만 띠) */
+.image {
+  background-image: none;
+}
+
+.reread {
+  border-top: 3px solid var(--spine-reread);
+}
+
+/* "+N" 표시 너비는 MORE_BADGE_WIDTH(24px)와 같다 */
+.more {
+  flex: none;
+  width: 24px;
+  padding-bottom: 2px;
+  font-size: 10px;
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+/* 지금 읽는 책: 선반 끝에 눕혀 쌓는다. 너비는 가장 긴 책.
+   책등과의 간격 = flex gap 2px + padding 4px = LYING_GAP(6px) */
+.lying {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  padding-left: 4px;
+  box-sizing: content-box;
+}
+
+.lyingBook {
+  display: block;
+  border-radius: 1px 2px 2px 1px;
+  box-shadow: var(--shadow-spine);
+}
+
+.board {
+  display: block;
+  height: 7px;
+  border-radius: 0 0 2px 2px;
+  background: linear-gradient(var(--color-wood-light), var(--color-wood));
+}

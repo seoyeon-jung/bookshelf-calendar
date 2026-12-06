@@ -3,3 +3,66 @@ spring:
     name: bookshelf-calendar
   config:
     import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://localhost:${DB_PORT:3306}/${DB_NAME:bookshelf}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  security:
+    oauth2:
+      client:
+        registration:
+          kakao:
+            client-id: ${KAKAO_CLIENT_ID}
+            client-secret: ${KAKAO_CLIENT_SECRET}
+            client-authentication-method: client_secret_post
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: profile_nickname
+            client-name: Kakao
+        provider:
+          kakao:
+            authorization-uri: https://kauth.kakao.com/oauth/authorize
+            token-uri: https://kauth.kakao.com/oauth/token
+            user-info-uri: https://kapi.kakao.com/v2/user/me
+            user-name-attribute: id
+
+server:
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        # 로컬은 http라 false. 운영(application-prod.yml)에서 true
+        secure: false
+
+app:
+  # 로그인 성공·실패 후 돌아갈 프론트 주소 (외부 redirect 파라미터는 받지 않는다)
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  yes24:
+    # 상품 검색: {base-url}/goods/itemList. 키는 backend/.env의 YES24_API_KEY (없으면 빈 값 → 호출하지 않고 거부)
+    base-url: https://apis.yes24.com/v1
+    api-key: ${YES24_API_KEY:}
+    connect-timeout: 2s
+    read-timeout: 3s
+    limit:
+      # 기본키 한도: 초당 10건, 일 2만 건 (서버 1대 기준 메모리 제한)
+      permits-per-second: 10
+      # 초당 제한 대기가 이보다 길면 호출하지 않고 "정보 없음"
+      max-wait: 3s
+      # 일일 한도(RATE_002) 이후 이 시간대의 다음 자정까지 외부 호출 중단
+      daily-reset-zone: Asia/Seoul
+  book-info:
+    # YES24 상품 정보는 DB에 저장하지 않고 메모리 캐시에만 짧게 보관
+    cache-ttl: 1h
+    cache-max-size: 10000
+    # 여러 권 조회 시 화면 응답을 기다리는 최대 시간 (넘으면 그 책만 "정보 없음", 로딩은 계속되어 캐시를 채움)
+    lookup-timeout: 4s
+    max-items: 100
+  book-search:
+    # 검색 결과(검색어·page·size별)도 메모리에만 짧게. 랭킹·판매 상태가 바뀌므로 TTL은 짧게
+    cache-ttl: 10m
+    cache-max-size: 1000
