@@ -1,0 +1,10 @@
+# 비밀값·빌드 산출물은 이미지 빌드 컨텍스트에 넣지 않는다
+.env
+.env.*
+!.env.example
+build/
+bin/
+.gradle/
+.idea/
+perf/
+*.iml
