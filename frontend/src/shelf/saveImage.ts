@@ -1,33 +1,31 @@
 /**
- * 만든 이미지 저장 (#54). 터치 기기에서 파일 공유가 되면 공유 시트, 아니면 PNG 다운로드.
+ * 만든 이미지 저장·공유 (#54, #87). "이미지 저장"은 항상 PNG 다운로드, "공유하기"는 파일 공유를 지원할 때만.
+ * (#87 전에는 휴대폰에서 저장을 누르면 공유 시트가 열렸는데, 안드로이드 공유 시트에는 갤러리 저장이 없어 둘을 나눴다)
  *
  * 공유 시트는 버튼을 누른 직후(사용자 제스처 안)에 열어야 하는 브라우저가 있어서,
- * 이 함수는 첫 await 전에 navigator.share를 부른다. 이미지 만들기(폰트 로드·toBlob)는 미리 끝내 두고 File을 넘긴다.
+ * shareImage는 첫 await 전에 navigator.share를 부른다. 이미지 만들기(폰트 로드·toBlob)는 미리 끝내 두고 File을 넘긴다.
  */
-export type SaveResult = "shared" | "downloaded" | "cancelled";
+export type ShareResult = "shared" | "cancelled";
 
 const isDomError = (error: unknown, name: string) => error instanceof DOMException && error.name === name;
 
-// 공유 시트는 터치 기기(휴대폰·태블릿)에서만 쓴다. PC 브라우저도 파일 공유를 지원하지만(예: Windows 공유 창), PC에서는 바로 내려받는 편이 자연스럽다
-const isTouchDevice = () => typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
-
-export async function saveImage(file: File): Promise<SaveResult> {
-  if (isTouchDevice() && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return "shared";
-    } catch (error) {
-      // 사용자가 공유 시트를 닫은 것은 오류가 아니다
-      if (isDomError(error, "AbortError")) return "cancelled";
-      // 제스처가 끝났다고 거절되면 다운로드로 대신한다. 그 밖의 오류는 호출한 쪽에서 안내한다
-      if (!isDomError(error, "NotAllowedError")) throw error;
-    }
-  }
-  download(file);
-  return "downloaded";
+/** 이 파일을 공유 시트로 보낼 수 있는지 ("공유하기" 버튼 노출 조건) */
+export function canShareImage(file: File): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
 }
 
-function download(file: File) {
+export async function shareImage(file: File): Promise<ShareResult> {
+  try {
+    await navigator.share({ files: [file] });
+    return "shared";
+  } catch (error) {
+    // 사용자가 공유 시트를 닫은 것은 오류가 아니다. 그 밖의 오류는 호출한 쪽에서 안내한다
+    if (isDomError(error, "AbortError")) return "cancelled";
+    throw error;
+  }
+}
+
+export function downloadImage(file: File) {
   const url = URL.createObjectURL(file);
   const a = document.createElement("a");
   a.href = url;
