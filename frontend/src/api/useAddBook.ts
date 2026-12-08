@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { addBook, changeBookStatus, rereadBook } from "./myBooks";
+import { addBook, changeBookStatus, rereadBook, type UserBookStatus } from "./myBooks";
 
 /**
  * 서재 목록(["me","books",...] 전체)과 연간 책장(12월 선반 끝의 지금 읽는 책)을 무효화한다.
@@ -36,5 +36,25 @@ export function useResumeBook() {
       action === "reread" ? rereadBook(userBookId) : changeBookStatus(userBookId, "READING"),
     retry: false,
     onSuccess: () => invalidateShelf(queryClient),
+  });
+}
+
+/** 서재·달력에서 상태 바꾸기 (#93): status면 PATCH, reread면 다 읽은 책 다시 읽기(POST .../reread) */
+export type ChangeStatusRequest =
+  | { userBookId: number; status: UserBookStatus; reread?: never }
+  | { userBookId: number; reread: true; status?: never };
+
+/**
+ * 상태 바꾸기 mutation (#93). retry 없음 (useAddBook과 같은 이유).
+ * 서재 목록·연간 책장에 더해 달력도 무효화한다: 완독·다시 읽기로 회독이 바뀌면 달력 기록의 회독 표시가 달라질 수 있다
+ */
+export function useChangeBookStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (req: ChangeStatusRequest) =>
+      req.reread ? rereadBook(req.userBookId) : changeBookStatus(req.userBookId, req.status),
+    retry: false,
+    onSuccess: () =>
+      Promise.all([invalidateShelf(queryClient), queryClient.invalidateQueries({ queryKey: ["me", "calendar"] })]),
   });
 }

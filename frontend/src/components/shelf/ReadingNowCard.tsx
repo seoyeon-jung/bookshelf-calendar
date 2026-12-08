@@ -1,6 +1,7 @@
 import type { BookSearchAttribution } from "../../api/books";
 import type { MyBookItem } from "../../api/myBooks";
 import { Attribution } from "../Attribution";
+import { BookStatusActions } from "../BookStatusActions";
 import { MiniSpine } from "./Spine";
 import styles from "./ReadingNowCard.module.css";
 
@@ -15,7 +16,8 @@ type ReadingNowCardProps = {
 };
 
 /**
- * "펼쳐둔 책 N/10권"을 누르면 열리는 바텀 시트(#61)의 내용: N권 / 10권, 책별 예스24 링크, 2회독 이상이면 배지.
+ * "펼쳐둔 책 N/10권"을 누르면 열리는 바텀 시트(#61)의 내용: N권 / 10권, 책별 예스24 링크, 2회독 이상이면 배지,
+ * 책별 상태 바꾸기(완독·잠시 멈춤, #93).
  * 제목("지금 펼쳐둔 책")은 시트 머리에 있다
  */
 export function ReadingNowCard({ items, limit, colorOf, attribution }: ReadingNowCardProps) {
@@ -31,15 +33,19 @@ export function ReadingNowCard({ items, limit, colorOf, attribution }: ReadingNo
           {items.map((item) => {
             const cycleNo = item.currentCycle?.cycleNo ?? 1;
             return (
-              <li key={item.userBookId} className={styles.item}>
-                <MiniSpine color={colorOf(item.userBookId)} reread={cycleNo >= 2} />
-                <span className={styles.bookTitle}>{item.bookInfo?.title ?? "책 정보 없음"}</span>
-                {cycleNo >= 2 && <span className={styles.badge}>{cycleNo}회독</span>}
-                {item.detailUrl && (
-                  <a className={styles.link} href={item.detailUrl} target="_blank" rel="noopener noreferrer">
-                    예스24에서 보기
-                  </a>
-                )}
+              <li key={item.userBookId} className={styles.entry}>
+                <div className={styles.item}>
+                  <MiniSpine color={colorOf(item.userBookId)} reread={cycleNo >= 2} />
+                  <span className={styles.bookTitle}>{item.bookInfo?.title ?? "책 정보 없음"}</span>
+                  {cycleNo >= 2 && <span className={styles.badge}>{cycleNo}회독</span>}
+                  {item.detailUrl && (
+                    <a className={styles.link} href={item.detailUrl} target="_blank" rel="noopener noreferrer">
+                      예스24에서 보기
+                    </a>
+                  )}
+                </div>
+                {/* 상태 바꾸기 (#93): 완독·잠시 멈춤. 바꾸면 이 목록에서 빠진다 */}
+                <BookStatusActions userBookId={item.userBookId} status={item.status} title={item.bookInfo?.title ?? null} />
               </li>
             );
           })}

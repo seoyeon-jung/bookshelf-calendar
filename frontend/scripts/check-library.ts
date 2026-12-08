@@ -35,6 +35,8 @@ import {
   splitRows,
   spineFace,
   spineLabel,
+  readingStatusOf,
+  statusActions,
   type LibraryBook,
 } from "../src/shelf/library.ts";
 
@@ -410,6 +412,41 @@ check("탭 키보드: 오른쪽·왼쪽은 돌아가며, Home·End는 처음·�
   assert.equal(nextTabIndex(0, "End", 3), 2);
   assert.equal(nextTabIndex(1, "Enter", 3), null);
   assert.equal(nextTabIndex(1, "ArrowDown", 3), null);
+});
+
+check("상태 버튼: 백엔드 전이표대로만 (#93)", () => {
+  const names = (status: Parameters<typeof statusActions>[0]) =>
+    statusActions(status).map((a) => (a.kind === "reread" ? "reread" : a.target));
+  assert.deepEqual(names("WISH"), ["READING"]);
+  assert.deepEqual(names("READING"), ["DONE", "PAUSED"]);
+  assert.deepEqual(names("PAUSED"), ["READING"]);
+  assert.deepEqual(names("DONE"), ["reread"]);
+  // 전이표에 없는 방향은 버튼이 없다
+  assert.ok(!names("READING").includes("WISH"));
+  assert.ok(!names("PAUSED").includes("DONE"));
+  assert.ok(!names("WISH").includes("DONE"));
+});
+
+check("상태 버튼: 완독만 한 번 더 묻는다 (#93)", () => {
+  for (const status of SHELF_ORDER) {
+    for (const a of statusActions(status)) {
+      assert.equal(a.confirm, a.kind === "change" && a.target === "DONE");
+    }
+  }
+});
+
+check("달력 기록의 상태: 읽는 중 목록의 같은 책·같은 회독일 때만 READING (#93)", () => {
+  const reading = [
+    { userBookId: 1, currentCycle: { cycleNo: 1 } },
+    { userBookId: 2, currentCycle: { cycleNo: 2 } },
+  ];
+  assert.equal(readingStatusOf(reading, 1, 1), "READING");
+  assert.equal(readingStatusOf(reading, 2, 2), "READING");
+  // 다시 읽는 중인 책의 지난 회독 기록
+  assert.equal(readingStatusOf(reading, 2, 1), null);
+  // 읽는 중 목록에 없는 책 (잠시 멈춤·완독)
+  assert.equal(readingStatusOf(reading, 3, 1), null);
+  assert.equal(readingStatusOf([], 1, 1), null);
 });
 
 console.log(`\n${passed}개 확인 통과`);

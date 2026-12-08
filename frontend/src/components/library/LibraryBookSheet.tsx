@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { MyBookItem } from "../../api/myBooks";
 import { BookCard } from "../BookCard";
+import { BookStatusActions } from "../BookStatusActions";
 import { STATUS_LABEL, coverColorSeed, cycleText, libraryBookTitle } from "../../shelf/library";
 import { isLoggableStatus, logLinkLabel } from "../../shelf/logForm";
 import styles from "./LibraryBookSheet.module.css";
@@ -34,6 +35,8 @@ export function LibraryBookSheet({ book }: { book: MyBookItem }) {
           오늘 기록하기
         </Link>
       )}
+      {/* 상태 바꾸기 (#93). 바꾸면 목록을 다시 불러와 이 시트도 새 상태로 바뀐다 */}
+      <BookStatusActions userBookId={book.userBookId} status={book.status} title={title} />
     </div>
   );
 }

@@ -289,3 +289,48 @@ export function nextTabIndex(current: number, key: string, count: number): numbe
       return null;
   }
 }
+
+// ---- 상태 바꾸기 (#93) ----
+
+/**
+ * 상태 버튼 하나. change는 PATCH /api/me/books/{id}, reread는 POST .../reread(새 회독).
+ * confirm이 true면 한 번 더 묻는다 (완독은 되돌릴 수 없고 완독 날짜가 오늘로 남는다)
+ */
+export type StatusAction =
+  | { kind: "change"; target: LibraryStatus; label: string; confirm: boolean }
+  | { kind: "reread"; label: string; confirm: boolean };
+
+/**
+ * 지금 상태에서 누를 수 있는 버튼 (서재·달력 공용). 백엔드 전이표(UserBookStatus.TRANSITIONS)를 그대로 따른다:
+ * WISH→READING, READING→DONE·PAUSED, PAUSED→READING, DONE은 다시 읽기(/reread)만.
+ * 전이표에 없는 방향(예: READING→WISH)은 서버가 409를 주므로 버튼을 만들지 않는다
+ */
+export function statusActions(status: LibraryStatus): StatusAction[] {
+  switch (status) {
+    case "WISH":
+      return [{ kind: "change", target: "READING", label: "읽기 시작", confirm: false }];
+    case "READING":
+      return [
+        { kind: "change", target: "DONE", label: "완독", confirm: true },
+        { kind: "change", target: "PAUSED", label: "잠시 멈춤", confirm: false },
+      ];
+    case "PAUSED":
+      return [{ kind: "change", target: "READING", label: "다시 읽기 시작", confirm: false }];
+    case "DONE":
+      return [{ kind: "reread", label: "다시 읽기", confirm: false }];
+  }
+}
+
+/**
+ * 달력 기록 한 줄(책·회독)에 상태 버튼을 붙일지 (#93 A안). 달력 응답에는 책의 지금 상태가 없어서
+ * 이미 불러온 "읽는 중" 목록과 맞춰 본다: 같은 책의 지금 회독이 읽는 중이면 "READING", 아니면 null(버튼 없음).
+ * 회독 번호까지 비교하는 이유: 다시 읽는 중인 책의 지난 회독 기록에서 완독을 누르면 지금 회독이 완독되기 때문
+ */
+export function readingStatusOf(
+  readingItems: { userBookId: number; currentCycle: { cycleNo: number } | null }[],
+  userBookId: number,
+  cycleNo: number,
+): "READING" | null {
+  const item = readingItems.find((b) => b.userBookId === userBookId);
+  return item && item.currentCycle?.cycleNo === cycleNo ? "READING" : null;
+}
