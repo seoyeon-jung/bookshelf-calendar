@@ -1,8 +1,9 @@
+import { useState } from "react";
 import type { BookSearchAttribution } from "../../api/books";
 import type { CalendarSpine } from "../../api/calendar";
 import type { UserBookStatus } from "../../api/myBooks";
 import { Attribution } from "../Attribution";
-import { BookStatusActions } from "../BookStatusActions";
+import { BookStatusActions, StatusNotice, type StatusNoticeValue } from "../BookStatusActions";
 import { MiniSpine } from "./Spine";
 import styles from "./SelectedDayCard.module.css";
 
@@ -28,9 +29,12 @@ type SelectedDayCardProps = {
  * 날짜 제목("12월 5일 (토)")은 시트 머리에 있다. 기록 줄은 버튼이고, 예스24 링크는 버튼 밖에 둔다 (버튼 안 링크 금지)
  */
 export function SelectedDayCard({ loading = false, future = false, spines, attribution, onEdit, statusOf }: SelectedDayCardProps) {
+  // 상태를 바꾸면 그 줄의 버튼이 사라지므로(읽는 중이 아니게 됨) 결과 문구는 목록 밖(여기)에 둔다 (#93)
+  const [notice, setNotice] = useState<StatusNoticeValue | null>(null);
   if (loading) return <p className={styles.empty}>불러오는 중입니다.</p>;
   return (
     <div>
+      <StatusNotice notice={notice} />
       {spines.length > 0 && (
         <p className={styles.count}>{spines.length}권을 펼쳤습니다. 누르면 쪽수·메모를 고칠 수 있습니다.</p>
       )}
@@ -64,7 +68,9 @@ export function SelectedDayCard({ loading = false, future = false, spines, attri
                   )}
                 </div>
                 {/* 상태 바꾸기 (#93). 기록 고치기 버튼과 따로 둔다 (버튼 안 버튼 금지) */}
-                {status && <BookStatusActions userBookId={s.userBookId} status={status} title={s.title} />}
+                {status && (
+                  <BookStatusActions userBookId={s.userBookId} status={status} title={s.title} onChanged={setNotice} />
+                )}
               </li>
             );
           })}

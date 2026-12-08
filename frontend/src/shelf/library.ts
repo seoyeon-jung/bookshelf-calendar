@@ -294,11 +294,14 @@ export function nextTabIndex(current: number, key: string, count: number): numbe
 
 /**
  * 상태 버튼 하나. change는 PATCH /api/me/books/{id}, reread는 POST .../reread(새 회독).
- * confirm이 true면 한 번 더 묻는다 (완독은 되돌릴 수 없고 완독 날짜가 오늘로 남는다)
+ * confirm이 있으면 한 번 더 묻는다: 완독(되돌릴 수 없고 완독 날짜가 오늘로 남는다),
+ * 다시 읽기(새 회독이 생겨 되돌릴 수 없고 10권에 포함된다. 리뷰 반영: 완독 직후 같은 자리에 나오는 버튼이라 실수로 누르기 쉽다)
  */
+export type StatusConfirm = { question: string; button: string };
+
 export type StatusAction =
-  | { kind: "change"; target: LibraryStatus; label: string; confirm: boolean }
-  | { kind: "reread"; label: string; confirm: boolean };
+  | { kind: "change"; target: LibraryStatus; label: string; confirm: StatusConfirm | null }
+  | { kind: "reread"; label: string; confirm: StatusConfirm | null };
 
 /**
  * 지금 상태에서 누를 수 있는 버튼 (서재·달력 공용). 백엔드 전이표(UserBookStatus.TRANSITIONS)를 그대로 따른다:
@@ -308,17 +311,43 @@ export type StatusAction =
 export function statusActions(status: LibraryStatus): StatusAction[] {
   switch (status) {
     case "WISH":
-      return [{ kind: "change", target: "READING", label: "읽기 시작", confirm: false }];
+      return [{ kind: "change", target: "READING", label: "읽기 시작", confirm: null }];
     case "READING":
       return [
-        { kind: "change", target: "DONE", label: "완독", confirm: true },
-        { kind: "change", target: "PAUSED", label: "잠시 멈춤", confirm: false },
+        {
+          kind: "change",
+          target: "DONE",
+          label: "완독",
+          confirm: {
+            question: "오늘 날짜로 완독할까요? 완독한 책은 다시 읽기로만 이어 읽을 수 있습니다.",
+            button: "완독하기",
+          },
+        },
+        { kind: "change", target: "PAUSED", label: "잠시 멈춤", confirm: null },
       ];
     case "PAUSED":
-      return [{ kind: "change", target: "READING", label: "다시 읽기 시작", confirm: false }];
+      return [{ kind: "change", target: "READING", label: "다시 읽기 시작", confirm: null }];
     case "DONE":
-      return [{ kind: "reread", label: "다시 읽기", confirm: false }];
+      return [
+        {
+          kind: "reread",
+          label: "다시 읽기",
+          confirm: {
+            question: "처음부터 다시 읽을까요? 새 회독이 시작되고 읽는 중인 책으로 셉니다.",
+            button: "다시 읽기",
+          },
+        },
+      ];
   }
+}
+
+/**
+ * 상태를 바꾼 뒤 알려 줄 문구 (#93 리뷰 반영: 누른 버튼이 사라지므로 결과를 문구로 남긴다).
+ * 상태 이름이 모두 받침으로 끝나서 조사는 "으로"
+ */
+export function statusChangedText(status: LibraryStatus, reread: boolean, cycleNo: number | null): string {
+  if (reread) return cycleNo ? `다시 읽기를 시작했습니다 (${cycleNo}회독).` : "다시 읽기를 시작했습니다.";
+  return `${STATUS_LABEL[status]}으로 바꿨습니다.`;
 }
 
 /**

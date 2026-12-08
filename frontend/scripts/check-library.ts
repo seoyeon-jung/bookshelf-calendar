@@ -36,6 +36,7 @@ import {
   spineFace,
   spineLabel,
   readingStatusOf,
+  statusChangedText,
   statusActions,
   type LibraryBook,
 } from "../src/shelf/library.ts";
@@ -427,12 +428,26 @@ check("상태 버튼: 백엔드 전이표대로만 (#93)", () => {
   assert.ok(!names("WISH").includes("DONE"));
 });
 
-check("상태 버튼: 완독만 한 번 더 묻는다 (#93)", () => {
+// 리뷰 반영으로 기대값 변경: 다시 읽기도 새 회독이 생겨 되돌릴 수 없으므로 확인 대상에 넣었다 (사용자 승인 12/8)
+check("상태 버튼: 되돌릴 수 없는 완독·다시 읽기만 한 번 더 묻는다 (#93)", () => {
   for (const status of SHELF_ORDER) {
     for (const a of statusActions(status)) {
-      assert.equal(a.confirm, a.kind === "change" && a.target === "DONE");
+      const irreversible = a.kind === "reread" || a.target === "DONE";
+      assert.equal(a.confirm !== null, irreversible, `${status} → ${a.label}`);
+      if (a.confirm) {
+        assert.ok(a.confirm.question.length > 0);
+        assert.ok(a.confirm.button.length > 0);
+      }
     }
   }
+});
+
+check("상태를 바꾼 뒤 문구 (#93)", () => {
+  assert.equal(statusChangedText("DONE", false, 1), "완독으로 바꿨습니다.");
+  assert.equal(statusChangedText("PAUSED", false, 1), "잠시 멈춤으로 바꿨습니다.");
+  assert.equal(statusChangedText("READING", false, 1), "읽는 중으로 바꿨습니다.");
+  assert.equal(statusChangedText("READING", true, 2), "다시 읽기를 시작했습니다 (2회독).");
+  assert.equal(statusChangedText("READING", true, null), "다시 읽기를 시작했습니다.");
 });
 
 check("달력 기록의 상태: 읽는 중 목록의 같은 책·같은 회독일 때만 READING (#93)", () => {
