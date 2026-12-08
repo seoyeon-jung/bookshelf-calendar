@@ -62,6 +62,8 @@ export function logErrorMessage(error: unknown): string {
       return "이 날에 이미 기록한 책입니다. 책장의 그 날에서 고쳐 주세요.";
     case "FUTURE_READ_DATE":
       return "오늘 이후 날짜에는 기록할 수 없습니다.";
+    case "FINISH_BEFORE_LAST_LOG":
+      return "이 책의 마지막 기록보다 앞선 날에는 완독할 수 없습니다. 날짜를 바꾸거나 완독 체크를 빼 주세요.";
     case "READ_DATE_BEFORE_PREVIOUS_CYCLE":
       return "이전 회독을 마친 날보다 앞선 날짜입니다. 날짜를 확인해 주세요.";
     case "INVALID_LOG_STATUS":

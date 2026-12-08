@@ -39,6 +39,14 @@ export function parsePageInput(text: string): number | null | undefined {
   return n >= 1 && n <= INT_MAX ? n : undefined;
 }
 
+/**
+ * 기록하면서 완독 체크 글자 (#94). 지난 날짜에도 기록하므로 고른 날이 오늘이 아니면 "이날"
+ * (완독일은 오늘이 아니라 고른 날로 저장된다)
+ */
+export function finishLabel(date: string, today: string): string {
+  return date === today ? "오늘 다 읽었습니다 (완독)" : "이날 다 읽었습니다 (완독)";
+}
+
 /** 화면 입력값 (input은 문자열) */
 export type LogDraft = { startPage: string; endPage: string; memo: string };
 

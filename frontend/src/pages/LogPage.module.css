@@ -137,6 +137,25 @@
   border: 1px dashed var(--color-border);
 }
 
+/* 기록하면서 완독 체크 (#94). 글자까지 누르는 영역, 높이 44px 이상 */
+.finish {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-min);
+  font-size: 14px;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.finish input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
 .fields {
   display: flex;
   flex-direction: column;

@@ -12,6 +12,7 @@ import { BookFinder } from "../components/log/BookFinder";
 import { addDays, formatMonthDay, todayKst } from "../shelf/date";
 import {
   draftSummary,
+  finishLabel,
   logDraftErrorMessage,
   MEMO_MAX,
   isSearching,
@@ -27,6 +28,9 @@ import {
 import styles from "./LogPage.module.css";
 
 const EMPTY_DRAFT: LogDraft = { startPage: "", endPage: "", memo: "" };
+
+/** 카드의 책별 오류 문구 id (완독 체크의 aria-describedby, #94) */
+const errorId = (userBookId: number) => `log-book-error-${userBookId}`;
 
 /** 도서 정보를 불러오지 못한 책의 카드 제목 자리 문구 */
 const BOOK_FALLBACK = "책 정보를 불러오지 못했습니다";
@@ -46,6 +50,8 @@ export function LogPage() {
   // 고른 책 id (목록 순서대로 보내기 위해 Set으로 두고 보낼 때 목록 순서로 고른다)
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [drafts, setDrafts] = useState<Record<number, LogDraft>>({});
+  // 이 기록과 함께 완독할 책 id (#94). 쪽수·메모(LogDraft)는 기록 고치기와 같이 쓰는 타입이라 따로 둔다
+  const [finishing, setFinishing] = useState<Set<number>>(() => new Set());
   // 쪽수·메모를 적는 바텀 시트의 책 id. 시트는 한 번에 하나만 연다 (null이면 닫힘)
   const [sheetBookId, setSheetBookId] = useState<number | null>(null);
   // 책별 오류 문구 (입력 오류·서버 오류)
@@ -112,6 +118,16 @@ export function LogPage() {
   const toggleBook = (id: number) => {
     // 고르기만 한다. 쪽수·메모는 고른 카드의 요약 버튼으로 시트를 열어 적는다
     setSelected((prev) => toggleSet(prev, id));
+    // 고르기를 풀면 완독 체크도 푼다 (다시 고를 때 체크가 남아 있지 않게)
+    setFinishing((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    clearBookError(id);
+  };
+
+  const clearBookError = (id: number) => {
     setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
   };
 
@@ -162,7 +178,12 @@ export function LogPage() {
     for (const book of targets) {
       const result = validateLogDraft(drafts[book.userBookId] ?? EMPTY_DRAFT);
       if (result.ok) {
-        requests.push({ userBookId: book.userBookId, readDate: date, ...result.content });
+        requests.push({
+          userBookId: book.userBookId,
+          readDate: date,
+          ...result.content,
+          finished: finishing.has(book.userBookId),
+        });
       } else {
         inputErrors[book.userBookId] = logDraftErrorMessage(result.error);
       }
@@ -186,6 +207,7 @@ export function LogPage() {
         const done = new Set(succeeded);
         setSelected((prev) => new Set([...prev].filter((id) => !done.has(id))));
         setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !done.has(Number(id)))));
+        setFinishing((prev) => new Set([...prev].filter((id) => !done.has(id))));
         setBookErrors(Object.fromEntries(failed.map((f) => [f.userBookId, logErrorMessage(f.error)])));
         setNotice(
           succeeded.length > 0
@@ -233,8 +255,27 @@ export function LogPage() {
             </button>
           )}
 
+          {/* 기록하면서 완독 (#94). 완독일은 고른 날. 기록과 완독은 서버에서 한 번에 처리된다 */}
+          {isSelected && (
+            <label className={styles.finish}>
+              <input
+                type="checkbox"
+                checked={finishing.has(id)}
+                // 보내는 중에는 바꾸지 못하게 한다 (보낸 요청과 화면이 어긋나지 않게)
+                disabled={mutation.isPending}
+                aria-describedby={error ? errorId(id) : undefined}
+                onChange={() => {
+                  setFinishing((prev) => toggleSet(prev, id));
+                  // 체크를 바꾸면 이전 서버 오류(예: "완독 체크를 빼 주세요")는 지운다 (리뷰 반영)
+                  clearBookError(id);
+                }}
+              />
+              <span>{finishLabel(date, today)}</span>
+            </label>
+          )}
+
           {error && (
-            <p className={styles.error} role="alert">
+            <p id={errorId(id)} className={styles.error} role="alert">
               {error}
             </p>
           )}
