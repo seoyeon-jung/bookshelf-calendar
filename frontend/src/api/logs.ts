@@ -8,6 +8,8 @@ export type CreateLogRequest = {
   startPage: number | null;
   endPage: number | null;
   memo: string | null;
+  /** 이 기록과 함께 완독 (#94). 완독일 = readDate. 보내지 않으면 false */
+  finished?: boolean;
 };
 
 /** 하루 기록 응답. 도서 정보는 없다 */

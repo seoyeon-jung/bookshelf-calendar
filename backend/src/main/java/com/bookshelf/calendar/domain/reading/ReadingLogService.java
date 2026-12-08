@@ -90,13 +90,24 @@ public class ReadingLogService {
 	 * @throws IllegalStateException READING·PAUSED인데 회독이 없음 (데이터 불일치, 500)
 	 */
 	public Saved create(Long memberId, Long userBookId, LocalDate readDate, Content content) {
+		return create(memberId, userBookId, readDate, content, false);
+	}
+
+	/**
+	 * 기록하기 + (finished면) 완독 (#94). 기록 저장, 상태 DONE, 회독 완독일 = 기록 날짜(DAY)를 한 트랜잭션으로 처리한다.
+	 * 하나라도 실패하면 모두 롤백된다. 완독은 READING·PAUSED 모두 허용한다 ({@link UserBook#finishWithLog}).
+	 * @throws BusinessException 기록하기의 예외 전부 + FINISH_BEFORE_LAST_LOG(같은 회독에 기록 날짜보다 뒤의 기록이 있음).
+	 * 판단 순서는 미래 날짜 → 404 → 상태 → 이전 회독 → 중복 → 마지막 기록
+	 */
+	public Saved create(Long memberId, Long userBookId, LocalDate readDate, Content content, boolean finished) {
 		if (readDate.isAfter(LocalDate.now(clock))) {
 			throw new BusinessException(ErrorCode.FUTURE_READ_DATE);
 		}
 		Content normalized = content.normalized();
 		Long[] cycleId = new Long[1];
 		try {
-			return transactionTemplate.execute(tx -> createLocked(memberId, userBookId, readDate, normalized, cycleId));
+			return transactionTemplate
+				.execute(tx -> createLocked(memberId, userBookId, readDate, normalized, finished, cycleId));
 		}
 		catch (DataIntegrityViolationException e) {
 			// 트랜잭션은 이미 롤백됐다. 새 트랜잭션에서 상대가 커밋한 같은 날 기록이 있으면 409, 아니면(FK 위반 등) 그대로
@@ -107,7 +118,8 @@ public class ReadingLogService {
 		}
 	}
 
-	private Saved createLocked(Long memberId, Long userBookId, LocalDate readDate, Content content, Long[] cycleId) {
+	private Saved createLocked(Long memberId, Long userBookId, LocalDate readDate, Content content, boolean finished,
+			Long[] cycleId) {
 		lockMember(memberId);
 		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
@@ -125,6 +137,12 @@ public class ReadingLogService {
 		if (readingLogRepository.existsByCycleIdAndReadDate(cycle.getId(), readDate)) {
 			throw new BusinessException(ErrorCode.LOG_ALREADY_EXISTS);
 		}
+		// 완독 뒤에 기록이 남으면 2026 책장(완독 월)과 달력 기록이 어긋난다 (#94 결정 2: 409로 거절)
+		if (finished && readingLogRepository.findLastReadDate(cycle.getId())
+			.filter(last -> last.isAfter(readDate))
+			.isPresent()) {
+			throw new BusinessException(ErrorCode.FINISH_BEFORE_LAST_LOG);
+		}
 
 		// 회독 UPDATE(쓰기 락)를 기록 INSERT(FK 공유락)보다 먼저 실행한다. 둘 다 원자적 UPDATE라 엔티티는 더럽히지 않는다
 		readingCycleRepository.pullStartedAt(cycle.getId(), readDate);
@@ -133,6 +151,12 @@ public class ReadingLogService {
 		}
 		ReadingLog saved = readingLogRepository.saveAndFlush(
 				ReadingLog.create(cycle, readDate, content.startPage(), content.endPage(), content.memo()));
+		if (finished) {
+			// users 락 아래라 상태 변경·재독과 한 줄로 선다. 회독은 @DynamicUpdate라 완독 컬럼만 UPDATE되고,
+			// 위 원자적 UPDATE(started_at·current_page)를 옛 값으로 덮어쓰지 않는다
+			userBook.finishWithLog();
+			cycle.finish(readDate);
+		}
 		return Saved.from(saved);
 	}
 

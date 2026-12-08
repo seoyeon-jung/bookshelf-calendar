@@ -684,4 +684,155 @@ class MyLogApiTest {
 		assertThat(allLogs()).isEqualTo(before);
 	}
 
+
+	// --- 기록하면서 완독 (#94) ---
+
+	private String bookStatus(long userBookId) {
+		return jdbcTemplate.queryForObject("SELECT status FROM user_book WHERE id = ?", String.class, userBookId);
+	}
+
+	@Test
+	void 완독과_함께_기록하면_기록_1행과_DONE이고_완독일은_기록_날짜다() throws Exception {
+		Long me = member("finish-basic");
+		long[] book = activeBook(me, 924100001L, "READING");
+		LocalDate yesterday = today().minusDays(1);
+
+		postLog(me, book[1], yesterday, "\"endPage\":320,\"finished\":true").andExpect(status().isCreated())
+			.andExpect(jsonPath("$.readDate").value(yesterday.toString()))
+			.andExpect(jsonPath("$.cycleNo").value(1));
+
+		assertThat(logsOfCycle(book[0])).hasSize(1);
+		assertThat(bookStatus(book[1])).isEqualTo("DONE");
+		Map<String, Object> cycle = cycleRow(book[0]);
+		// 오늘이 아니라 기록 날짜가 완독일 (2026 책장의 월 칸)
+		assertThat(date(cycle.get("finished_at"))).isEqualTo(yesterday);
+		assertThat(cycle.get("finished_precision")).isEqualTo("DAY");
+		assertThat(integer(cycle.get("current_page"))).isEqualTo(320);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", ",\"finished\":false", ",\"finished\":null" })
+	void finished를_보내지_않거나_false면_기존처럼_READING이고_완독일이_없다(String extra) throws Exception {
+		Long me = member("finish-off-" + extra.length());
+		long[] book = activeBook(me, 924100100L + extra.length(), "READING");
+
+		postLog(me, "{\"userBookId\":" + book[1] + ",\"readDate\":\"" + today() + "\"" + extra + "}")
+			.andExpect(status().isCreated());
+
+		assertThat(bookStatus(book[1])).isEqualTo("READING");
+		assertThat(cycleRow(book[0]).get("finished_at")).isNull();
+	}
+
+	@Test
+	void PAUSED_책도_기록과_함께면_완독된다() throws Exception {
+		Long me = member("finish-paused");
+		long[] book = activeBook(me, 924100010L, "PAUSED");
+
+		postLog(me, book[1], today(), "\"finished\":true").andExpect(status().isCreated());
+
+		assertThat(bookStatus(book[1])).isEqualTo("DONE");
+		assertThat(date(cycleRow(book[0]).get("finished_at"))).isEqualTo(today());
+	}
+
+	@Test
+	void 같은_회독에_더_뒤_날짜_기록이_있으면_409_FINISH_BEFORE_LAST_LOG이고_아무것도_바뀌지_않는다() throws Exception {
+		Long me = member("finish-before-last");
+		long[] book = activeBook(me, 924100011L, "READING");
+		LocalDate last = today().minusDays(1);
+		log(book[0], me, last, null, null, null);
+
+		postLog(me, book[1], today().minusDays(3), "\"finished\":true").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("FINISH_BEFORE_LAST_LOG"));
+
+		// 기록 INSERT 전에 거절해서 롤백할 것도 없다. 기존 기록 1행 그대로
+		assertThat(logsOfCycle(book[0])).hasSize(1);
+		assertThat(bookStatus(book[1])).isEqualTo("READING");
+		assertThat(cycleRow(book[0]).get("finished_at")).isNull();
+	}
+
+	@Test
+	void 마지막_기록보다_뒤_날짜면_완독된다() throws Exception {
+		Long me = member("finish-after-last");
+		long[] book = activeBook(me, 924100012L, "READING");
+		log(book[0], me, today().minusDays(2), null, null, null);
+
+		postLog(me, book[1], today(), "\"finished\":true").andExpect(status().isCreated());
+
+		assertThat(logsOfCycle(book[0])).hasSize(2);
+		assertThat(bookStatus(book[1])).isEqualTo("DONE");
+	}
+
+	@Test
+	void 같은_날_기록이_이미_있으면_409_LOG_ALREADY_EXISTS이고_완독되지_않는다() throws Exception {
+		Long me = member("finish-duplicate");
+		long[] book = activeBook(me, 924100013L, "READING");
+		log(book[0], me, today(), null, null, null);
+
+		postLog(me, book[1], today(), "\"finished\":true").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("LOG_ALREADY_EXISTS"));
+
+		assertThat(logsOfCycle(book[0])).hasSize(1);
+		assertThat(bookStatus(book[1])).isEqualTo("READING");
+		assertThat(cycleRow(book[0]).get("finished_at")).isNull();
+	}
+
+	@Test
+	void 미래_날짜면_400이고_완독되지_않는다() throws Exception {
+		Long me = member("finish-future");
+		long[] book = activeBook(me, 924100014L, "READING");
+
+		postLog(me, book[1], today().plusDays(1), "\"finished\":true").andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("FUTURE_READ_DATE"));
+
+		assertThat(logsOfCycle(book[0])).isEmpty();
+		assertThat(bookStatus(book[1])).isEqualTo("READING");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "WISH", "DONE" })
+	void WISH_DONE_책은_완독과_함께여도_409_INVALID_LOG_STATUS(String bookStatus) throws Exception {
+		Long me = member("finish-invalid-" + bookStatus);
+		long id = userBook(me, "WISH".equals(bookStatus) ? 924100015L : 924100016L, bookStatus);
+		if ("DONE".equals(bookStatus)) {
+			cycle(id, me, 1, LocalDate.of(2026, 11, 3), LocalDate.of(2026, 11, 20), "DAY", null);
+		}
+
+		postLog(me, id, today(), "\"finished\":true").andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("INVALID_LOG_STATUS"));
+
+		assertThat(allLogs()).isEmpty();
+		assertThat(bookStatus(id)).isEqualTo(bookStatus);
+	}
+
+	@Test
+	void 남의_책에_완독과_함께_기록하면_404이고_그_책은_바뀌지_않는다() throws Exception {
+		Long owner = member("finish-owner");
+		Long other = member("finish-other");
+		long[] book = activeBook(owner, 924100017L, "READING");
+
+		postLog(other, book[1], today(), "\"finished\":true").andExpect(status().isNotFound())
+			.andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+		assertThat(allLogs()).isEmpty();
+		assertThat(bookStatus(book[1])).isEqualTo("READING");
+		assertThat(cycleRow(book[0]).get("finished_at")).isNull();
+	}
+
+	@Test
+	void 완독한_뒤_다시_읽기하면_회독_2는_완독일부터_기록할_수_있다() throws Exception {
+		Long me = member("finish-reread");
+		long[] book = activeBook(me, 924100018L, "READING");
+		LocalDate finishedOn = today().minusDays(2);
+		postLog(me, book[1], finishedOn, "\"finished\":true").andExpect(status().isCreated());
+
+		// 재독 (POST /reread) 후 완독일 하루 전은 400, 완독일부터는 회독 2에 붙는다 (기존 이전 회독 규칙과 맞물림)
+		Cookie xsrf = csrfCookie(me);
+		mockMvc.perform(post("/api/me/books/" + book[1] + "/reread").with(login(me))
+			.cookie(xsrf)
+			.header(CSRF_HEADER, xsrf.getValue())).andExpect(status().isOk());
+		postLog(me, book[1], finishedOn.minusDays(1)).andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.code").value("READ_DATE_BEFORE_PREVIOUS_CYCLE"));
+		postLog(me, book[1], finishedOn).andExpect(status().isCreated()).andExpect(jsonPath("$.cycleNo").value(2));
+	}
+
 }

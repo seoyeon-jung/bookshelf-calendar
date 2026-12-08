@@ -35,6 +35,8 @@ public enum ErrorCode {
 	FUTURE_READ_DATE(HttpStatus.BAD_REQUEST, "FUTURE_READ_DATE", "오늘 이후 날짜에는 기록할 수 없어요."),
 	/** 회독 2 이상에서 기록 날짜가 이전 회독 완독일보다 앞섬 (회독 기간이 겹치지 않게) */
 	READ_DATE_BEFORE_PREVIOUS_CYCLE(HttpStatus.BAD_REQUEST, "READ_DATE_BEFORE_PREVIOUS_CYCLE", "이전 회독을 마친 날보다 앞선 날짜에는 기록할 수 없어요."),
+	/** 기록하면서 완독(#94): 완독일(기록 날짜)이 같은 회독의 마지막 기록보다 앞섬. 완독 뒤에 기록이 남지 않게 */
+	FINISH_BEFORE_LAST_LOG(HttpStatus.CONFLICT, "FINISH_BEFORE_LAST_LOG", "이 회독의 마지막 기록보다 앞선 날에는 완독할 수 없어요."),
 	/** 외부 도서 API 호출 한도 초과. 사용자 잘못이 아니라 서버 쪽 예산 소진이라 429가 아니라 503 */
 	BOOK_SEARCH_RATE_LIMITED(HttpStatus.SERVICE_UNAVAILABLE, "BOOK_SEARCH_RATE_LIMITED", "도서 검색이 잠시 많습니다. 잠시 후 다시 시도해 주세요."),
 	/** 외부 도서 API 장애 (타임아웃·연결 실패·5xx) */

@@ -10,6 +10,7 @@ import {
   bookPickErrorText,
   draftSummary,
   finderButtonLabel,
+  finishLabel,
   isLoggableStatus,
   isSearching,
   logDraftFromLog,
@@ -499,6 +500,11 @@ check("기록 고치기·지우기 오류 문구 (합니다체)", () => {
   // 나머지(네트워크·CSRF 등)는 null → 공통 문구(quickDoneErrorMessage)로 넘긴다
   assert.equal(logEditErrorText("INVALID_CSRF_TOKEN"), null);
   assert.equal(logEditErrorText(undefined), null);
+});
+
+check("기록하면서 완독 체크 글자: 오늘이면 오늘, 지난 날이면 이날 (#94)", () => {
+  assert.equal(finishLabel("2026-12-08", "2026-12-08"), "오늘 다 읽었습니다 (완독)");
+  assert.equal(finishLabel("2026-12-05", "2026-12-08"), "이날 다 읽었습니다 (완독)");
 });
 
 console.log(`\n${passed}개 확인 통과`);

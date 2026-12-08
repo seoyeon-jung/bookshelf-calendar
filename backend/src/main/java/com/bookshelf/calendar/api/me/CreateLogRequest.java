@@ -12,7 +12,12 @@ import java.time.LocalDate;
  * 쪽수는 둘 다 선택이고 하나만 보내도 된다. 메모 길이는 Java 문자열 길이(UTF-16 단위)로 센다.
  */
 public record CreateLogRequest(@NotNull Long userBookId, @NotNull LocalDate readDate, @Min(1) Integer startPage,
-		@Min(1) Integer endPage, @Size(max = LogContentRules.MEMO_MAX) String memo) {
+		@Min(1) Integer endPage, @Size(max = LogContentRules.MEMO_MAX) String memo, Boolean finished) {
+
+	/** 이 기록과 함께 완독할지 (#94). 보내지 않으면 false (기존 요청과 호환) */
+	public boolean finishedOrFalse() {
+		return Boolean.TRUE.equals(finished);
+	}
 
 	/** 둘 다 있을 때만 startPage ≤ endPage */
 	@AssertTrue
