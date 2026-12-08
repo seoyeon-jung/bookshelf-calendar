@@ -1,0 +1,70 @@
+/* 상태 바꾸기 버튼 묶음 (#93). 터치 영역 44px 이상 */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button {
+  min-height: var(--tap-min);
+  padding: 0 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.primary {
+  color: var(--color-surface);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.question {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-sunday);
+}
+
+/* 상태를 바꾼 결과 문구 (#93). 포커스를 옮기는 대상이라 tabIndex=-1이고, 누르는 요소가 아니므로 포커스 테두리는 두지 않는다 */
+.notice {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.notice:focus {
+  outline: none;
+}

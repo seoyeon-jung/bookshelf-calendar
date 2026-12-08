@@ -14,6 +14,7 @@ import { WeekShelf } from "../components/shelf/WeekShelf";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import { parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
+import { readingStatusOf } from "../shelf/library";
 import { dayTitle } from "../shelf/sheet";
 import styles from "./ShelfPage.module.css";
 
@@ -196,6 +197,8 @@ export function ShelfPage() {
             spines={daySpines}
             attribution={data?.attribution}
             onEdit={(spine) => setEditingLogId(spine.logId)}
+            // 읽는 중인 회독의 기록에만 상태 버튼 (#93 A안). 잠시 멈춤·완독 책은 서재에서 바꾼다
+            statusOf={(spine) => readingStatusOf(readingNow.data?.items ?? [], spine.userBookId, spine.cycleNo)}
           />
         )}
         {sheet === "reading" && readingNow.data && (
