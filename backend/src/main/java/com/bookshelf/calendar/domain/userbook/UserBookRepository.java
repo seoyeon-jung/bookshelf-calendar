@@ -1,5 +1,6 @@
 package com.bookshelf.calendar.domain.userbook;
 
+import java.util.Collection;
 import java.util.List;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
@@ -29,6 +30,15 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 			order by ub.createdAt desc, ub.id desc
 			""")
 	List<ShelfRow> findShelf(@Param("userId") Long userId, @Param("status") UserBookStatus status, Limit limit);
+
+	/** 내 서재 항목 중 ids에 있는 것만 (#98 도서 정보 채우기). 남의 id·없는 id는 결과에 없다 */
+	@Query("""
+			select new com.bookshelf.calendar.domain.userbook.ShelfRow(
+			    ub.id, ub.status, ub.createdAt, b.source, b.yes24ItemId, b.id)
+			from UserBook ub join ub.book b
+			where ub.user.id = :userId and ub.id in :ids
+			""")
+	List<ShelfRow> findShelfByIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
 
 	/**
 	 * 로그인 사용자의 서재 항목을 쓰기 잠금으로 읽는다 (SELECT ... FOR UPDATE). 같은 항목의 상태 변경을 한 줄로 세워,

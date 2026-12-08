@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
+import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useYearShelf } from "../api/useYearShelf";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
@@ -8,6 +9,7 @@ import { MonthShelf } from "../components/yearShelf/MonthShelf";
 import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { todayKst } from "../shelf/date";
+import { fillYearShelf, yearShelfPendingIds } from "../shelf/deferredInfo";
 import { yearSheetTitle, type YearShelfKey } from "../shelf/sheet";
 import { propKind } from "../shelf/yearShelf";
 import styles from "./YearShelfPage.module.css";
@@ -22,10 +24,15 @@ type Sheet = { kind: "share" } | { kind: "shelf"; key: YearShelfKey };
 export function YearShelfPage() {
   // 올해는 화면을 연 시점 기준 (KST)
   const [year] = useState(() => Number(todayKst().slice(0, 4)));
-  const { data, isPending, isError, error } = useYearShelf(year);
+  // #98 점진 로딩: 선반은 캐시에 있는 도서 정보만 담아 바로 그리고, 나머지(PENDING)는 10권씩 차례로 채운다
+  const { data: raw, isPending, isError, error } = useYearShelf(year, { deferInfo: true });
+  const { fills, settled } = useDeferredBookInfo(raw ? yearShelfPendingIds(raw) : []);
+  const data = raw && fillYearShelf(raw, fills, settled);
   // "이미지로 저장"·선반을 누르면 바텀 시트로 연다. 시트는 하나만 두고 내용만 바꾼다
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const canShare = data !== undefined && data.summary.totalFinished > 0;
+  // 공유 이미지에 책 제목이 들어가므로 도서 정보를 다 채운 뒤에 저장할 수 있다
+  const infoReady = settled;
   const selected = sheet?.kind === "shelf" ? sheet.key : null;
 
   const sheetTitle = sheet === null ? "" : sheet.kind === "share" ? "이미지로 저장" : yearSheetTitle(sheet.key, year);
@@ -48,7 +55,7 @@ export function YearShelfPage() {
         <p className={styles.summary}>책장을 불러오는 중입니다.</p>
       ) : (
         // 안내 문장·숫자 카드 3개는 책장을 아래로 밀어내서 없앴다 (#77). 숫자는 공유 이미지에 그대로 있다
-        data.summary.totalFinished === 0 && <p className={styles.summary}>기억나는 책 3권만 꽂아도 책장이 완성됩니다.</p>
+        data?.summary.totalFinished === 0 && <p className={styles.summary}>기억나는 책 3권만 꽂아도 책장이 완성됩니다.</p>
       )}
 
       <div className={styles.actions}>
@@ -64,12 +71,13 @@ export function YearShelfPage() {
             type="button"
             className={`${styles.action} ${styles.actionOutline}`}
             aria-haspopup="dialog"
+            disabled={!infoReady}
             onClick={() => setSheet({ kind: "share" })}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
             </svg>
-            이미지로 저장
+            {infoReady ? "이미지로 저장" : "책 정보 불러오는 중…"}
           </button>
         )}
       </div>

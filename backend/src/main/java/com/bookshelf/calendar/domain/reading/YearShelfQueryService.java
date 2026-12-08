@@ -108,6 +108,14 @@ public class YearShelfQueryService {
 	 * @param year 2000~2099 (컨트롤러에서 검증)
 	 */
 	public YearShelf findYear(Long memberId, int year) {
+		return findYear(memberId, year, false);
+	}
+
+	/**
+	 * @param deferInfo true면 캐시에 있는 도서 정보만 담고 나머지는 PENDING으로 바로 돌려준다 (#98 점진 로딩).
+	 * 화면은 PENDING 책을 GET /api/me/books/info로 나눠 채운다
+	 */
+	public YearShelf findYear(Long memberId, int year, boolean deferInfo) {
 		LocalDate from = LocalDate.of(year, 1, 1);
 		LocalDate to = LocalDate.of(year, 12, 31);
 		Rows rows = readOnlyTransaction.execute(tx -> new Rows(
@@ -133,13 +141,16 @@ public class YearShelfQueryService {
 		byMonth.forEach(lookupOrder::addAll);
 		lookupOrder.addAll(somedayRows);
 		lookupOrder.addAll(rows.reading());
-		Map<Long, BookInfo> infos = lookUpBookInfos(lookupOrder);
+		Map<Long, BookInfo> infos = lookUpBookInfos(lookupOrder, deferInfo);
+		// 조회 한도(max-items)를 넘어 부르지 않은 책: 기다리는 조회면 "잠시 후 다시", deferInfo면 화면이 채우도록 PENDING (#98)
+		MissingReason notLookedUp = deferInfo ? MissingReason.PENDING : MissingReason.RATE_LIMITED;
 
 		List<Month> months = IntStream.range(0, 12)
-			.mapToObj(i -> new Month(i + 1, byMonth.get(i).stream().map(row -> toShelfBook(row, infos)).toList()))
+			.mapToObj(i -> new Month(i + 1,
+					byMonth.get(i).stream().map(row -> toShelfBook(row, infos, notLookedUp)).toList()))
 			.toList();
-		List<ShelfBook> someday = somedayRows.stream().map(row -> toShelfBook(row, infos)).toList();
-		List<ShelfBook> reading = rows.reading().stream().map(row -> toShelfBook(row, infos)).toList();
+		List<ShelfBook> someday = somedayRows.stream().map(row -> toShelfBook(row, infos, notLookedUp)).toList();
+		List<ShelfBook> reading = rows.reading().stream().map(row -> toShelfBook(row, infos, notLookedUp)).toList();
 		return new YearShelf(year, months, someday, reading, summarize(rows.finished()));
 	}
 
@@ -169,7 +180,7 @@ public class YearShelfQueryService {
 	 * 서로 다른 책이 한 번 조회 한도(max-items)를 넘으면 앞의 책만 조회한다: 호출 예산(초당 10건)을 지키고, 나머지는 정보 없음으로 둔다
 	 * (캘린더와 같은 규칙).
 	 */
-	private Map<Long, BookInfo> lookUpBookInfos(List<YearShelfRow> rows) {
+	private Map<Long, BookInfo> lookUpBookInfos(List<YearShelfRow> rows, boolean deferInfo) {
 		Set<Long> itemIds = new LinkedHashSet<>();
 		for (YearShelfRow row : rows) {
 			if (row.source() == BookSource.YES24 && row.itemId() != null) {
@@ -177,10 +188,13 @@ public class YearShelfQueryService {
 			}
 		}
 		List<Long> toLookUp = itemIds.stream().limit(maxLookupItems).toList();
-		return toLookUp.isEmpty() ? Map.of() : bookInfoService.findAll(toLookUp);
+		if (toLookUp.isEmpty()) {
+			return Map.of();
+		}
+		return deferInfo ? bookInfoService.findCached(toLookUp) : bookInfoService.findAll(toLookUp);
 	}
 
-	private static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos) {
+	private static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos, MissingReason notLookedUp) {
 		String title = null;
 		Integer pages = null;
 		String spineUrl = null;
@@ -194,9 +208,9 @@ public class YearShelfQueryService {
 		}
 		else {
 			itemId = row.itemId();
-			// 조회 한도를 넘어 부르지 않은 책: 한도 초과와 같게 "잠시 후 다시" (itemId 없는 YES24 책은 정상 데이터에서 오지 않는다)
+			// 조회 한도를 넘어 부르지 않은 책은 notLookedUp (itemId 없는 YES24 책은 정상 데이터에서 오지 않는다)
 			BookInfo info = (itemId == null) ? new BookInfo.Missing(MissingReason.UNAVAILABLE)
-					: infos.getOrDefault(itemId, new BookInfo.Missing(MissingReason.RATE_LIMITED));
+					: infos.getOrDefault(itemId, new BookInfo.Missing(notLookedUp));
 			switch (info) {
 				case BookInfo.Found(BookSummary book) -> {
 					title = book.title();

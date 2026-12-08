@@ -55,6 +55,12 @@
   border: 1px solid var(--color-ink);
 }
 
+/* 도서 정보를 채우는 동안 (#98): 공유 이미지에 제목이 들어가므로 다 채운 뒤에 누를 수 있다 */
+.action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* 선반 12개 + 달 모름 선반을 진한 나무 틀로 감싼다. 가로 스크롤 없음 */
 .frame {
   display: flex;

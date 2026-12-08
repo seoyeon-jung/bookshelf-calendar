@@ -146,7 +146,7 @@ public class CalendarQueryService {
 	}
 
 	/** 책 분량 단계 (책등 높이): ~200 / ~350 / ~500 / 501 이상 → 1~4. 쪽수를 모르면(null, 0 이하) 2 */
-	static int heightLevel(Integer pages) {
+	public static int heightLevel(Integer pages) {
 		if (pages == null || pages <= 0) {
 			return DEFAULT_HEIGHT_LEVEL;
 		}

@@ -165,7 +165,8 @@ public class UserBookService {
 			case BookInfo.Missing(BookInfo.MissingReason reason) -> throw new BusinessException(switch (reason) {
 				case NOT_FOUND -> ErrorCode.BOOK_NOT_FOUND;
 				case RATE_LIMITED -> ErrorCode.BOOK_SEARCH_RATE_LIMITED;
-				case UNAVAILABLE, TIMEOUT -> ErrorCode.BOOK_SEARCH_UNAVAILABLE;
+				// PENDING은 findCached에서만 나온다 (여기서는 findAll이라 오지 않음)
+				case UNAVAILABLE, TIMEOUT, PENDING -> ErrorCode.BOOK_SEARCH_UNAVAILABLE;
 			});
 		};
 	}

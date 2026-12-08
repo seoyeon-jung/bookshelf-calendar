@@ -304,6 +304,66 @@ class BookInfoServiceTest {
 		assertThat(client.calls(1L)).isEqualTo(1);
 	}
 
+	// --- 캐시만 읽기 (#98 점진 로딩) ---
+
+	@Test
+	void findCached는_캐시에_없으면_PENDING이고_외부_호출을_시작하지_않는다() {
+		FakeBookSearchClient client = FakeBookSearchClient.allFound();
+		BookInfoService service = service(client);
+
+		Map<Long, BookInfo> result = service.findCached(List.of(1L, 2L));
+
+		assertThat(result).containsExactly(Map.entry(1L, new Missing(MissingReason.PENDING)),
+				Map.entry(2L, new Missing(MissingReason.PENDING)));
+		assertThat(client.totalCalls()).isZero();
+	}
+
+	@Test
+	void findCached는_끝난_정상_결과와_상품_없음은_그대로_돌려준다() {
+		FakeBookSearchClient client = new FakeBookSearchClient(id -> (id == 2L) ? Optional.empty() : Optional.of(book(id)));
+		BookInfoService service = service(client);
+		service.findAll(List.of(1L, 2L));
+
+		Map<Long, BookInfo> result = service.findCached(List.of(1L, 2L));
+
+		assertThat(result).containsEntry(1L, new Found(book(1L)))
+			.containsEntry(2L, new Missing(MissingReason.NOT_FOUND));
+		assertThat(client.totalCalls()).isEqualTo(2);
+	}
+
+	@Test
+	void findCached는_로딩_중이면_PENDING이고_진행_중인_로딩을_끝내거나_취소하지_않는다() throws Exception {
+		FakeBookSearchClient client = FakeBookSearchClient.allFound();
+		client.gate = new CountDownLatch(1);
+		BookInfoService service = service(client,
+				new BookInfoProperties(TTL, 10_000, Duration.ofMillis(100), 100));
+		// gate를 열지 않았으므로 로딩이 대기 시간을 넘겨 진행 중으로 남는다
+		assertThat(service.findAll(List.of(1L)).get(1L)).isEqualTo(new Missing(MissingReason.TIMEOUT));
+		assertThat(client.entered.await(5, TimeUnit.SECONDS)).isTrue();
+
+		Map<Long, BookInfo> pending = service.findCached(List.of(1L));
+
+		assertThat(pending.get(1L)).isEqualTo(new Missing(MissingReason.PENDING));
+		// findCached가 공유 future를 건드리지 않았으므로, 진행 중이던 로딩이 그대로 끝나 캐시를 채운다 (외부 호출 1번)
+		client.gate.countDown();
+		awaitFound(service, 1L);
+		assertThat(service.findCached(List.of(1L)).get(1L)).isEqualTo(new Found(book(1L)));
+		assertThat(client.calls(1L)).isEqualTo(1);
+	}
+
+	@Test
+	void findCached는_실패로_끝난_책을_TEMPORARY가_아니라_PENDING으로_둔다() {
+		FakeBookSearchClient client = new FakeBookSearchClient(id -> {
+			throw new BookSearchUnavailableException();
+		});
+		BookInfoService service = service(client);
+		assertThat(service.findAll(List.of(1L)).get(1L)).isEqualTo(new Missing(MissingReason.UNAVAILABLE));
+
+		// 실패한 future가 Caffeine에서 아직 빠지기 전이든 후든 PENDING (화면이 다시 채우게) 이고 외부 호출은 늘지 않는다
+		assertThat(service.findCached(List.of(1L)).get(1L)).isEqualTo(new Missing(MissingReason.PENDING));
+		assertThat(client.calls(1L)).isEqualTo(1);
+	}
+
 	/**
 	 * gate를 연 뒤 진행 중이던 로딩이 끝나 Found가 될 때까지 다시 묻는다 (대기 시간이 100ms로 짧아서).
 	 * 단언은 "결국 Found가 되고 외부 호출은 1번"이며, 몇 번째 시도에서 되는지는 단언하지 않는다

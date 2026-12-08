@@ -30,7 +30,7 @@ export type LibraryBook = {
     /** 두께 mm. 예스24 판형 값 */
     height: number | null;
   } | null;
-  bookInfoUnavailableReason: "NOT_FOUND" | "TEMPORARY" | null;
+  bookInfoUnavailableReason: "NOT_FOUND" | "TEMPORARY" | "PENDING" | null;
 };
 
 /** 선반 순서 = 앱의 상태 순서 */
@@ -152,6 +152,8 @@ export function libraryBookTitle(book: LibraryBook): string {
   if (book.bookInfo?.title) return book.bookInfo.title;
   if (book.source === "CUSTOM") return "직접 등록한 책";
   if (book.bookInfoUnavailableReason === "TEMPORARY") return "책 정보를 불러오지 못했습니다";
+  // #98 점진 로딩: 아직 채우는 중
+  if (book.bookInfoUnavailableReason === "PENDING") return "불러오는 중…";
   return "책 정보 없음";
 }
 
