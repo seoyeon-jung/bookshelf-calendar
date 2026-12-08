@@ -11,6 +11,7 @@ import com.github.benmanes.caffeine.cache.CacheLoader;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -24,6 +25,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 여러 권의 도서 정보를 itemId로 조회한다. 외부 API(YES24)는 단건 조회만 지원하므로 책마다 1번씩 부르고,
@@ -38,6 +40,7 @@ import java.util.concurrent.TimeoutException;
  * 진행 중 로딩이 버려지기 때문이다. 대기 시간을 넘긴 로딩은 계속 진행되어 끝나면 캐시를 채운다</li>
  * </ul>
  */
+@Slf4j
 public class BookInfoService implements AutoCloseable {
 
 	private final AsyncLoadingCache<Long, Optional<BookSummary>> cache;
@@ -67,16 +70,87 @@ public class BookInfoService implements AutoCloseable {
 	 */
 	public Map<Long, BookInfo> findAll(Collection<Long> itemIds) {
 		Set<Long> ids = validate(itemIds);
+		long startNanos = System.nanoTime();
 
 		Map<Long, CompletableFuture<Optional<BookSummary>>> futures = new LinkedHashMap<>();
+		CacheUse use = new CacheUse();
 		for (Long id : ids) {
+			use.count(cache.getIfPresent(id));
 			futures.put(id, getOrReload(id));
 		}
 		awaitAll(futures);
 
 		Map<Long, BookInfo> result = new LinkedHashMap<>();
 		futures.forEach((id, future) -> result.put(id, toBookInfo(future)));
+		logLookup(use, result, System.nanoTime() - startNanos);
 		return result;
+	}
+
+	/**
+	 * 캐시에 끝난 결과가 있는 책만 바로 돌려주고, 없거나 로딩 중이면 {@link MissingReason#PENDING} (#98 점진 로딩).
+	 * 외부 호출을 시작하지 않고 기다리지도 않는다: 목록 화면이 YES24 초당 제한(10건)에 묶이지 않고 바로 응답하게 한다.
+	 * 이전 조회가 실패로 끝난 책도 PENDING이다 (실패는 캐시하지 않으므로 다시 조회하면 보일 수 있다).
+	 * @param itemIds YES24 상품 번호. 중복은 한 번만
+	 * @return 입력 순서를 유지한 itemId → 결과. 모든 itemId가 키로 들어 있다
+	 * @throws IllegalArgumentException findAll과 같은 입력 검증
+	 */
+	public Map<Long, BookInfo> findCached(Collection<Long> itemIds) {
+		Set<Long> ids = validate(itemIds);
+		Map<Long, BookInfo> result = new LinkedHashMap<>();
+		int hit = 0;
+		for (Long id : ids) {
+			CompletableFuture<Optional<BookSummary>> existing = cache.getIfPresent(id);
+			if (existing != null && existing.isDone() && !existing.isCompletedExceptionally()) {
+				result.put(id, toBookInfo(existing));
+				hit++;
+			}
+			else {
+				result.put(id, new Missing(MissingReason.PENDING));
+			}
+		}
+		log.info("[book-info-cached] requested={} hit={} pending={}", result.size(), hit, result.size() - hit);
+		return result;
+	}
+
+	/**
+	 * 요청 시점의 캐시 상태 (#98 측정). hit: 이미 끝난 정상 결과, joined: 다른 요청이 진행 중인 로딩에 합류,
+	 * loaded: 이번 요청이 외부 호출을 시작 (없음 또는 이전 실패)
+	 */
+	private static final class CacheUse {
+
+		int hit;
+		int joined;
+		int loaded;
+
+		void count(CompletableFuture<Optional<BookSummary>> existing) {
+			if (existing == null || existing.isCompletedExceptionally()) {
+				loaded++;
+			}
+			else if (existing.isDone()) {
+				hit++;
+			}
+			else {
+				joined++;
+			}
+		}
+
+	}
+
+	/**
+	 * 여러 권 조회 1번의 측정 로그 (#98 로딩 속도). 건수와 시간만 남긴다: itemId·제목 등 도서 정보는 남기지 않는다
+	 * (YES24 약관: 상품 정보를 DB·파일·로그에 남기지 않음)
+	 */
+	private static void logLookup(CacheUse use, Map<Long, BookInfo> result, long elapsedNanos) {
+		Map<MissingReason, Integer> missing = new EnumMap<>(MissingReason.class);
+		for (BookInfo info : result.values()) {
+			if (info instanceof Missing m) {
+				missing.merge(m.reason(), 1, Integer::sum);
+			}
+		}
+		log.info("[book-info] requested={} hit={} joined={} loaded={} timeout={} rateLimited={} unavailable={} notFound={} elapsedMs={}",
+				result.size(), use.hit, use.joined, use.loaded, missing.getOrDefault(MissingReason.TIMEOUT, 0),
+				missing.getOrDefault(MissingReason.RATE_LIMITED, 0), missing.getOrDefault(MissingReason.UNAVAILABLE, 0),
+				missing.getOrDefault(MissingReason.NOT_FOUND, 0), TimeUnit.NANOSECONDS.toMillis(elapsedNanos));
 	}
 
 	/**

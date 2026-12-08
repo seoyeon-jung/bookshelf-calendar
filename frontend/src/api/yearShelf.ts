@@ -64,6 +64,9 @@ export type YearShelf = {
 };
 
 /** GET /api/me/year-shelf?year=yyyy (로그인 사용자 기준) */
-export function getYearShelf(year: number, signal?: AbortSignal): Promise<YearShelf> {
-  return api<YearShelf>(`/me/year-shelf?${new URLSearchParams({ year: String(year) })}`, { signal });
+export function getYearShelf(year: number, signal?: AbortSignal, deferInfo = false): Promise<YearShelf> {
+  const params = new URLSearchParams({ year: String(year) });
+  // #98: 캐시에 없는 도서 정보는 기다리지 않고 PENDING으로 바로 받는다
+  if (deferInfo) params.set("deferInfo", "true");
+  return api<YearShelf>(`/me/year-shelf?${params}`, { signal });
 }

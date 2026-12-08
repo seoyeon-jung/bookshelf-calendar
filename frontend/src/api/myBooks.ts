@@ -1,5 +1,6 @@
 import { api } from "./client";
 import type { BookSearchAttribution } from "./books";
+import type { HeightLevel } from "./calendar";
 
 /** 서재 상태 (기획서 4.2) */
 export type UserBookStatus = "READING" | "PAUSED" | "DONE" | "WISH";
@@ -27,8 +28,11 @@ export type MyBookInfo = {
   height: number | null;
 };
 
-/** NOT_FOUND: 상품 없음, TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음 */
-export type BookInfoUnavailableReason = "NOT_FOUND" | "TEMPORARY";
+/**
+ * NOT_FOUND: 상품 없음, TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음,
+ * PENDING: 아직 불러오지 않음 (#98, deferInfo=true 응답만. 화면이 getBookInfos로 채운다)
+ */
+export type BookInfoUnavailableReason = "NOT_FOUND" | "TEMPORARY" | "PENDING";
 
 export type MyBookItem = {
   userBookId: number;
@@ -59,9 +63,32 @@ export type MyBookListResponse = {
 export function getMyBooks(
   status?: UserBookStatus,
   signal?: AbortSignal,
+  deferInfo = false,
 ): Promise<MyBookListResponse> {
-  const query = status ? `?${new URLSearchParams({ status })}` : "";
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  // #98: 캐시에 없는 도서 정보는 기다리지 않고 PENDING으로 바로 받는다
+  if (deferInfo) params.set("deferInfo", "true");
+  const query = params.size > 0 ? `?${params}` : "";
   return api<MyBookListResponse>(`/me/books${query}`, { signal });
+}
+
+/** 도서 정보 API의 책 1권 (#98). heightLevel은 쪽수로 정한 분량 단계 (연간 책장 책등 높이) */
+export type MyBookInfoItem = {
+  userBookId: number;
+  bookInfo: MyBookInfo | null;
+  bookInfoUnavailableReason: BookInfoUnavailableReason | null;
+  heightLevel: HeightLevel;
+};
+
+/**
+ * GET /api/me/books/info?ids=: 내 서재 항목 1~10권의 도서 정보 (#98 점진 로딩).
+ * 남의 id·없는 id·직접 등록한 책은 결과에서 빠진다
+ */
+export function getBookInfos(userBookIds: number[], signal?: AbortSignal): Promise<{ items: MyBookInfoItem[] }> {
+  return api<{ items: MyBookInfoItem[] }>(`/me/books/info?${new URLSearchParams({ ids: userBookIds.join(",") })}`, {
+    signal,
+  });
 }
 
 /**

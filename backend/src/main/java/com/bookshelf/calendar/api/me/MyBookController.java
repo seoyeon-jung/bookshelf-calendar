@@ -1,5 +1,7 @@
 package com.bookshelf.calendar.api.me;
 
+import jakarta.validation.constraints.Positive;
+import java.util.List;
 import com.bookshelf.calendar.auth.LoginMember;
 import com.bookshelf.calendar.domain.userbook.ShelfQueryService;
 import com.bookshelf.calendar.domain.userbook.UserBookDeleteService;
@@ -35,8 +37,19 @@ public class MyBookController {
 	/** 내 서재 목록. status를 생략하면 전체, 최근 담은 순 최대 100권 */
 	@GetMapping("/api/me/books")
 	public MyBookListResponse list(@AuthenticationPrincipal LoginMember loginMember,
-			@RequestParam(required = false) UserBookStatus status) {
-		return MyBookListResponse.from(shelfQueryService.findMyShelf(loginMember.memberId(), status));
+			@RequestParam(required = false) UserBookStatus status,
+			@RequestParam(defaultValue = "false") boolean deferInfo) {
+		return MyBookListResponse.from(shelfQueryService.findMyShelf(loginMember.memberId(), status, deferInfo));
+	}
+
+	/**
+	 * 도서 정보 채우기 (#98 점진 로딩). deferInfo=true 목록에서 PENDING인 책을 화면이 10권씩 차례로 요청한다.
+	 * ids는 내 서재 항목 id 1~10개 (쉼표로 구분). 남의 id·없는 id·CUSTOM 책은 결과에서 빠진다
+	 */
+	@GetMapping("/api/me/books/info")
+	public MyBookInfoResponse info(@AuthenticationPrincipal LoginMember loginMember,
+			@RequestParam List<@Positive Long> ids) {
+		return MyBookInfoResponse.from(shelfQueryService.findBookInfos(loginMember.memberId(), ids));
 	}
 
 	@PostMapping("/api/me/books")

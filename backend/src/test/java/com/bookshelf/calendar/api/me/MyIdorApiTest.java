@@ -1,5 +1,9 @@
 package com.bookshelf.calendar.api.me;
 
+import java.util.function.Function;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -75,6 +79,12 @@ class MyIdorApiTest {
 	private static final Set<String> NO_ID_ENDPOINTS = Set.of("GET /api/me", "GET /api/me/books",
 			"POST /api/me/books", "POST /api/me/books/quick-done", "GET /api/me/calendar",
 			"GET /api/me/year-shelf");
+
+	/**
+	 * 여러 id를 한 번에 받아 남의 id·없는 id를 결과에서 조용히 빼는 엔드포인트 (#98 도서 정보 채우기). 404가 아니라 200이므로
+	 * idorEndpoints()의 404 검증 대신 {@link #여러_id를_받는_엔드포인트는_남의_id를_없는_id와_같게_빼고_DB가_그대로다()}로 검증한다
+	 */
+	private static final Set<String> FILTERED_ID_ENDPOINTS = Set.of("GET /api/me/books/info");
 
 	private static final List<String> TABLES = List.of("users", "book", "user_book", "reading_cycle", "reading_log");
 
@@ -346,10 +356,49 @@ class MyIdorApiTest {
 		Set<String> idor = idorEndpoints().map(Endpoint::mapping).collect(Collectors.toSet());
 
 		// 표의 경로가 실제 매핑과 같아야 대조군·가드가 의미가 있다
-		assertThat(actual).containsAll(idor).containsAll(NO_ID_ENDPOINTS);
-		// 새 /api/me 엔드포인트가 생겼는데 표에 없으면 여기서 실패한다 → idorEndpoints() 또는 NO_ID_ENDPOINTS에 추가
+		assertThat(actual).containsAll(idor).containsAll(NO_ID_ENDPOINTS).containsAll(FILTERED_ID_ENDPOINTS);
+		// 새 /api/me 엔드포인트가 생겼는데 표에 없으면 여기서 실패한다 → idorEndpoints(), NO_ID_ENDPOINTS, FILTERED_ID_ENDPOINTS 중 하나에 추가
 		assertThat(actual).containsExactlyInAnyOrderElementsOf(
-				Stream.concat(idor.stream(), NO_ID_ENDPOINTS.stream()).collect(Collectors.toSet()));
+				Stream.of(idor.stream(), NO_ID_ENDPOINTS.stream(), FILTERED_ID_ENDPOINTS.stream())
+					.flatMap(Function.identity())
+					.collect(Collectors.toSet()));
+	}
+
+	// --- 여러 id를 받는 엔드포인트 (#98) ---
+
+	@Test
+	void 여러_id를_받는_엔드포인트는_남의_id를_없는_id와_같게_빼고_DB가_그대로다() throws Exception {
+		Fixture f = fixture("idor-filtered");
+		List<List<Map<String, Object>>> ownerBefore = rowsOf(f.owner());
+		String path = "/api/me/books/info";
+
+		// 침입자가 주인의 서재 항목 id로 요청 (쿼리의 userId도 주인으로 위조)
+		String others = mockMvc
+			.perform(get(path).param("ids", String.valueOf(f.readingBook()))
+				.param("userId", String.valueOf(f.owner()))
+				.with(login(f.intruder())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.items.length()").value(0))
+			.andReturn()
+			.getResponse()
+			.getContentAsString(StandardCharsets.UTF_8);
+		String missing = mockMvc
+			.perform(get(path).param("ids", String.valueOf(f.readingBook() + MISSING_OFFSET)).with(login(f.intruder())))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getContentAsString(StandardCharsets.UTF_8);
+
+		// 남의 id와 없는 id의 응답이 같다 (존재를 드러내지 않음), 남의 책은 YES24도 부르지 않고, DB도 그대로다
+		assertThat(others).isEqualTo(missing);
+		verify(bookSearchClient, never()).findByItemId(anyLong());
+		assertThat(rowsOf(f.owner())).isEqualTo(ownerBefore);
+
+		// 주인 대조군: 같은 id를 주인이 보내면 결과에 들어 있다
+		mockMvc.perform(get(path).param("ids", String.valueOf(f.readingBook())).with(login(f.owner())))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.items.length()").value(1))
+			.andExpect(jsonPath("$.items[0].userBookId").value(f.readingBook()));
 	}
 
 	// --- 요청의 userId 무시 (양성) ---

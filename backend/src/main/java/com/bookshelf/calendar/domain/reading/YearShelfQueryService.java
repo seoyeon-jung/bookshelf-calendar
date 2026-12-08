@@ -108,6 +108,14 @@ public class YearShelfQueryService {
 	 * @param year 2000~2099 (컨트롤러에서 검증)
 	 */
 	public YearShelf findYear(Long memberId, int year) {
+		return findYear(memberId, year, false);
+	}
+
+	/**
+	 * @param deferInfo true면 캐시에 있는 도서 정보만 담고 나머지는 PENDING으로 바로 돌려준다 (#98 점진 로딩).
+	 * 화면은 PENDING 책을 GET /api/me/books/info로 나눠 채운다
+	 */
+	public YearShelf findYear(Long memberId, int year, boolean deferInfo) {
 		LocalDate from = LocalDate.of(year, 1, 1);
 		LocalDate to = LocalDate.of(year, 12, 31);
 		Rows rows = readOnlyTransaction.execute(tx -> new Rows(
@@ -133,7 +141,7 @@ public class YearShelfQueryService {
 		byMonth.forEach(lookupOrder::addAll);
 		lookupOrder.addAll(somedayRows);
 		lookupOrder.addAll(rows.reading());
-		Map<Long, BookInfo> infos = lookUpBookInfos(lookupOrder);
+		Map<Long, BookInfo> infos = lookUpBookInfos(lookupOrder, deferInfo);
 
 		List<Month> months = IntStream.range(0, 12)
 			.mapToObj(i -> new Month(i + 1, byMonth.get(i).stream().map(row -> toShelfBook(row, infos)).toList()))
@@ -169,7 +177,7 @@ public class YearShelfQueryService {
 	 * 서로 다른 책이 한 번 조회 한도(max-items)를 넘으면 앞의 책만 조회한다: 호출 예산(초당 10건)을 지키고, 나머지는 정보 없음으로 둔다
 	 * (캘린더와 같은 규칙).
 	 */
-	private Map<Long, BookInfo> lookUpBookInfos(List<YearShelfRow> rows) {
+	private Map<Long, BookInfo> lookUpBookInfos(List<YearShelfRow> rows, boolean deferInfo) {
 		Set<Long> itemIds = new LinkedHashSet<>();
 		for (YearShelfRow row : rows) {
 			if (row.source() == BookSource.YES24 && row.itemId() != null) {
@@ -177,7 +185,10 @@ public class YearShelfQueryService {
 			}
 		}
 		List<Long> toLookUp = itemIds.stream().limit(maxLookupItems).toList();
-		return toLookUp.isEmpty() ? Map.of() : bookInfoService.findAll(toLookUp);
+		if (toLookUp.isEmpty()) {
+			return Map.of();
+		}
+		return deferInfo ? bookInfoService.findCached(toLookUp) : bookInfoService.findAll(toLookUp);
 	}
 
 	private static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos) {

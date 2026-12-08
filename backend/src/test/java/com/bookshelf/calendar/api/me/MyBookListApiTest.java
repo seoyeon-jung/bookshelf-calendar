@@ -34,6 +34,8 @@ import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -475,6 +477,112 @@ class MyBookListApiTest {
 	void 로그인_없이_조회하면_401() throws Exception {
 		mockMvc.perform(get(PATH)).andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+		verify(bookSearchClient, never()).findByItemId(anyLong());
+	}
+
+
+	// --- 점진 로딩 (#98) ---
+
+	private ResultActions info(Long memberId, String ids) throws Exception {
+		return mockMvc.perform(get(PATH + "/info").param("ids", ids).with(login(memberId)));
+	}
+
+	@Test
+	void deferInfo면_캐시에_없는_책은_YES24를_부르지_않고_PENDING으로_바로_응답한다() throws Exception {
+		Long me = member("defer-pending");
+		long ub1 = userBook(me, yes24Book(916900001L), "READING", at(1));
+		long ub2 = userBook(me, yes24Book(916900002L), "WISH", at(2));
+		long custom = userBook(me, customBook(me), "WISH", at(3));
+
+		List<Map<String, Object>> items = items(list(me, "?deferInfo=true").andExpect(status().isOk()));
+
+		verify(bookSearchClient, never()).findByItemId(anyLong());
+		Map<Long, Map<String, Object>> byId = new HashMap<>();
+		items.forEach(item -> byId.put(((Number) item.get("userBookId")).longValue(), item));
+		for (long id : List.of(ub1, ub2)) {
+			assertThat(byId.get(id).get("bookInfo")).isNull();
+			assertThat(byId.get(id).get("bookInfoUnavailableReason")).isEqualTo("PENDING");
+			// 링크는 DB의 itemId로 만들어 도서 정보 없이도 있다 (출처 표기·상세 링크 규칙)
+			assertThat(byId.get(id).get("detailUrl")).isNotNull();
+		}
+		// CUSTOM 책은 YES24와 관계없으므로 PENDING이 아니다
+		assertThat(byId.get(custom).get("bookInfoUnavailableReason")).isNull();
+	}
+
+	@Test
+	void 도서_정보_API로_채우면_캐시에_들어가_다음_deferInfo_목록에는_정보가_있다() throws Exception {
+		Long me = member("defer-fill");
+		long ub1 = userBook(me, yes24Book(916900011L), "READING", at(1));
+		long ub2 = userBook(me, yes24Book(916900012L), "DONE", at(2));
+		given(bookSearchClient.findByItemId(916900011L)).willReturn(Optional.of(book(916900011L)));
+		given(bookSearchClient.findByItemId(916900012L)).willReturn(Optional.empty());
+
+		info(me, ub1 + "," + ub2).andExpect(status().isOk())
+			.andExpect(jsonPath("$.items.length()").value(2))
+			.andExpect(jsonPath("$.items[0].userBookId").value(ub1))
+			.andExpect(jsonPath("$.items[0].bookInfo.title").value("샘플 도서 916900011"))
+			.andExpect(jsonPath("$.items[0].bookInfo.spineUrl").isNotEmpty())
+			.andExpect(jsonPath("$.items[0].bookInfoUnavailableReason").isEmpty())
+			// 150쪽 → 분량 단계 1 (~200쪽)
+			.andExpect(jsonPath("$.items[0].heightLevel").value(1))
+			.andExpect(jsonPath("$.items[1].userBookId").value(ub2))
+			.andExpect(jsonPath("$.items[1].bookInfo").isEmpty())
+			.andExpect(jsonPath("$.items[1].bookInfoUnavailableReason").value("NOT_FOUND"))
+			// 쪽수를 모르면 2
+			.andExpect(jsonPath("$.items[1].heightLevel").value(2));
+
+		List<Map<String, Object>> items = items(list(me, "?deferInfo=true").andExpect(status().isOk()));
+		Map<Long, Map<String, Object>> byId = new HashMap<>();
+		items.forEach(item -> byId.put(((Number) item.get("userBookId")).longValue(), item));
+		assertThat(byId.get(ub1).get("bookInfo")).isNotNull();
+		assertThat(byId.get(ub1).get("bookInfoUnavailableReason")).isNull();
+		// 상품 없음도 캐시되므로 PENDING이 아니라 NOT_FOUND
+		assertThat(byId.get(ub2).get("bookInfoUnavailableReason")).isEqualTo("NOT_FOUND");
+		// 채울 때 1번씩만 불렀다 (목록은 캐시만 읽음)
+		verify(bookSearchClient, times(1)).findByItemId(916900011L);
+		verify(bookSearchClient, times(1)).findByItemId(916900012L);
+	}
+
+	@Test
+	void 도서_정보_API는_남의_책_없는_id_CUSTOM_책을_결과에서_빼고_200이다() throws Exception {
+		Long me = member("info-owner");
+		Long other = member("info-other");
+		long mine = userBook(me, yes24Book(916900021L), "READING", at(1));
+		long others = userBook(other, yes24Book(916900022L), "READING", at(2));
+		long custom = userBook(me, customBook(me), "WISH", at(3));
+		given(bookSearchClient.findByItemId(916900021L)).willReturn(Optional.of(book(916900021L)));
+
+		info(me, mine + "," + others + "," + custom + ",999999999").andExpect(status().isOk())
+			.andExpect(jsonPath("$.items.length()").value(1))
+			.andExpect(jsonPath("$.items[0].userBookId").value(mine));
+
+		// 남의 책은 YES24도 부르지 않는다 (존재를 드러내지 않음)
+		verify(bookSearchClient, never()).findByItemId(916900022L);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "", "0", "-1", "abc", "1,2,3,4,5,6,7,8,9,10,11" })
+	void 도서_정보_API는_ids가_비었거나_양수가_아니거나_10개를_넘으면_400(String ids) throws Exception {
+		Long me = member("info-invalid-" + ids.length());
+
+		info(me, ids).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+		verify(bookSearchClient, never()).findByItemId(anyLong());
+	}
+
+	@Test
+	void 도서_정보_API는_같은_id를_여러_번_보내도_한_번만_돌려준다() throws Exception {
+		Long me = member("info-dup");
+		long mine = userBook(me, yes24Book(916900031L), "READING", at(1));
+		given(bookSearchClient.findByItemId(916900031L)).willReturn(Optional.of(book(916900031L)));
+
+		info(me, mine + "," + mine).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
+	}
+
+	@Test
+	void 도서_정보_API도_로그인_없이는_401() throws Exception {
+		mockMvc.perform(get(PATH + "/info").param("ids", "1")).andExpect(status().isUnauthorized());
 
 		verify(bookSearchClient, never()).findByItemId(anyLong());
 	}

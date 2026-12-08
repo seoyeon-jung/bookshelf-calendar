@@ -1,11 +1,13 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useMyBooks } from "../api/useMyBooks";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { LibraryBookSheet } from "../components/library/LibraryBookSheet";
 import { LibraryShelf } from "../components/library/LibraryShelf";
+import { fillListItem, pendingIds } from "../shelf/deferredInfo";
 import { libraryBookTitle, libraryView, nextTabIndex, parseTab, type LibraryTab } from "../shelf/library";
 import styles from "./LibraryPage.module.css";
 
@@ -19,12 +21,15 @@ const tabId = (tab: LibraryTab) => `library-tab-${tab}`;
  * 책등을 누르면 그 책의 바텀 시트(#61)가 열린다.
  */
 export function LibraryPage() {
-  const { data, error, isPending, isFetching } = useMyBooks();
+  // #98 점진 로딩: 목록은 캐시에 있는 도서 정보만 담아 바로 받고, 나머지(PENDING)는 10권씩 차례로 채운다
+  const { data, error, isPending, isFetching } = useMyBooks(undefined, { deferInfo: true });
+  const { fills, settled } = useDeferredBookInfo(data ? pendingIds(data.items) : []);
+  const items = data?.items.map((item) => fillListItem(item, fills, settled));
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = parseTab(searchParams.get("tab"));
   // 시트에 띄운 책. 목록을 다시 불러와도 최신 값을 쓰도록 id만 들고 있는다
   const [openId, setOpenId] = useState<number | null>(null);
-  const openBook = data?.items.find((b) => b.userBookId === openId) ?? null;
+  const openBook = items?.find((b) => b.userBookId === openId) ?? null;
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const selectTab = (next: LibraryTab) => setSearchParams({ tab: next }, { replace: true });
@@ -52,7 +57,7 @@ export function LibraryPage() {
         </p>
       ) : (
         (() => {
-          const view = libraryView(data.items, tab);
+          const view = libraryView(items ?? [], tab);
           const selectedId = openBook?.userBookId ?? null;
           const openOf = (book: { userBookId: number }) => setOpenId(book.userBookId);
 
@@ -67,7 +72,7 @@ export function LibraryPage() {
 
           return (
             <div aria-busy={isFetching}>
-              {data.items.length === 0 && <p className={styles.message}>서재에 담은 책이 없습니다.</p>}
+              {(items ?? []).length === 0 && <p className={styles.message}>서재에 담은 책이 없습니다.</p>}
 
               <LibraryShelf shelf={view.reading} selectedId={selectedId} onOpen={openOf} />
 
@@ -101,7 +106,7 @@ export function LibraryPage() {
               />
 
               {/* 목록 하단 출처 한 번 (YES24 약관 제6조 ③). 각 책의 상품 링크는 시트에 있다 */}
-              {data.items.length > 0 && <Attribution attribution={data.attribution} />}
+              {(items ?? []).length > 0 && <Attribution attribution={data.attribution} />}
             </div>
           );
         })()

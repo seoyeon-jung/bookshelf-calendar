@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -740,6 +741,49 @@ class MyYearShelfApiTest {
 			.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
 		verify(bookSearchClient, never()).findByItemId(anyLong());
+	}
+
+
+	// --- 점진 로딩 (#98) ---
+
+	@Test
+	void deferInfo면_캐시에_없는_책은_PENDING이고_YES24를_부르지_않으며_선반_구성은_같다() throws Exception {
+		Long me = member("year-defer");
+		long[] march = doneOnDay(me, 941900001L, LocalDate.of(2026, 3, 14));
+		long[] now = reading(me, 941900002L);
+
+		yearShelf(me, "2026", "true").andExpect(status().isOk())
+			.andExpect(jsonPath("$.months[2].books.length()").value(1))
+			.andExpect(jsonPath("$.months[2].books[0].userBookId").value(march[0]))
+			.andExpect(jsonPath("$.months[2].books[0].title").isEmpty())
+			.andExpect(jsonPath("$.months[2].books[0].bookInfoUnavailableReason").value("PENDING"))
+			.andExpect(jsonPath("$.months[2].books[0].detailUrl").isNotEmpty())
+			.andExpect(jsonPath("$.reading[0].userBookId").value(now[0]))
+			.andExpect(jsonPath("$.reading[0].bookInfoUnavailableReason").value("PENDING"))
+			// 요약은 DB만으로 계산하므로 도서 정보와 관계없다
+			.andExpect(jsonPath("$.summary.totalFinished").value(1));
+
+		verify(bookSearchClient, never()).findByItemId(anyLong());
+	}
+
+	@Test
+	void deferInfo여도_이미_캐시에_있는_책은_정보가_있다() throws Exception {
+		Long me = member("year-defer-cached");
+		doneOnDay(me, 941900011L, LocalDate.of(2026, 5, 1));
+		found(941900011L, 600);
+		// 기본 조회(기다림)로 캐시를 채운다
+		yearShelf(me, "2026").andExpect(status().isOk());
+
+		yearShelf(me, "2026", "true").andExpect(status().isOk())
+			.andExpect(jsonPath("$.months[4].books[0].title").value("샘플 도서 941900011"))
+			.andExpect(jsonPath("$.months[4].books[0].bookInfoUnavailableReason").isEmpty())
+			.andExpect(jsonPath("$.months[4].books[0].heightLevel").value(4));
+
+		verify(bookSearchClient, times(1)).findByItemId(941900011L);
+	}
+
+	private ResultActions yearShelf(Long memberId, String year, String deferInfo) throws Exception {
+		return mockMvc.perform(get(PATH).param("year", year).param("deferInfo", deferInfo).with(login(memberId)));
 	}
 
 }
