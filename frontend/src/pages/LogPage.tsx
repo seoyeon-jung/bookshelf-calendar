@@ -29,6 +29,9 @@ import styles from "./LogPage.module.css";
 
 const EMPTY_DRAFT: LogDraft = { startPage: "", endPage: "", memo: "" };
 
+/** 카드의 책별 오류 문구 id (완독 체크의 aria-describedby, #94) */
+const errorId = (userBookId: number) => `log-book-error-${userBookId}`;
+
 /** 도서 정보를 불러오지 못한 책의 카드 제목 자리 문구 */
 const BOOK_FALLBACK = "책 정보를 불러오지 못했습니다";
 /** 도서 정보를 불러오지 못한 책의 쪽수·메모 시트 제목 */
@@ -121,6 +124,10 @@ export function LogPage() {
       next.delete(id);
       return next;
     });
+    clearBookError(id);
+  };
+
+  const clearBookError = (id: number) => {
     setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
   };
 
@@ -254,14 +261,21 @@ export function LogPage() {
               <input
                 type="checkbox"
                 checked={finishing.has(id)}
-                onChange={() => setFinishing((prev) => toggleSet(prev, id))}
+                // 보내는 중에는 바꾸지 못하게 한다 (보낸 요청과 화면이 어긋나지 않게)
+                disabled={mutation.isPending}
+                aria-describedby={error ? errorId(id) : undefined}
+                onChange={() => {
+                  setFinishing((prev) => toggleSet(prev, id));
+                  // 체크를 바꾸면 이전 서버 오류(예: "완독 체크를 빼 주세요")는 지운다 (리뷰 반영)
+                  clearBookError(id);
+                }}
               />
               <span>{finishLabel(date, today)}</span>
             </label>
           )}
 
           {error && (
-            <p className={styles.error} role="alert">
+            <p id={errorId(id)} className={styles.error} role="alert">
               {error}
             </p>
           )}

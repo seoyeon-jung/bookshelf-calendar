@@ -819,6 +819,45 @@ class MyLogApiTest {
 	}
 
 	@Test
+	void 회독_시작일보다_이른_날에_완독하면_시작일도_당겨지고_완독일은_그_날이다() throws Exception {
+		// 리뷰 반영: 원자적 UPDATE(started_at·current_page) 뒤에 같은 트랜잭션에서 회독 엔티티(완독)를 바꾸는 경로.
+		// @DynamicUpdate가 빠지면 엔티티의 옛 started_at(11-03)·current_page(null)로 덮어써 이 테스트가 실패한다
+		Long me = member("finish-pull-start");
+		long[] book = activeBook(me, 924100019L, "READING");
+		LocalDate day = LocalDate.of(2026, 10, 28);
+
+		postLog(me, book[1], day, "\"endPage\":50,\"finished\":true").andExpect(status().isCreated());
+
+		Map<String, Object> cycle = cycleRow(book[0]);
+		assertThat(date(cycle.get("started_at"))).isEqualTo(day);
+		assertThat(date(cycle.get("finished_at"))).isEqualTo(day);
+		assertThat(cycle.get("finished_precision")).isEqualTo("DAY");
+		assertThat(integer(cycle.get("current_page"))).isEqualTo(50);
+		assertThat(bookStatus(book[1])).isEqualTo("DONE");
+	}
+
+	@Test
+	void 재독_회독_2에서_완독하면_회독_2만_완독되고_마지막_기록은_회독_2_안에서만_본다() throws Exception {
+		Long me = member("finish-cycle2");
+		long id = userBook(me, 924100020L, "READING");
+		LocalDate firstFinished = LocalDate.of(2026, 11, 20);
+		long cycle1 = cycle(id, me, 1, LocalDate.of(2026, 11, 3), firstFinished, "DAY", null);
+		long cycle2 = cycle(id, me, 2, LocalDate.of(2026, 11, 21), null, null, null);
+		// 회독 범위 확인용: 회독 1에 회독 2 완독일보다 뒤 날짜 기록을 둔다 (정상 흐름에서는 생기지 않는 데이터).
+		// 마지막 기록을 책 전체에서 찾으면 409가 나므로, 회독 안에서만 보는지 확인된다
+		log(cycle1, me, LocalDate.of(2026, 11, 26), null, null, null);
+		LocalDate day = LocalDate.of(2026, 11, 24);
+
+		postLog(me, id, day, "\"finished\":true").andExpect(status().isCreated())
+			.andExpect(jsonPath("$.cycleNo").value(2));
+
+		assertThat(bookStatus(id)).isEqualTo("DONE");
+		assertThat(date(cycleRow(cycle2).get("finished_at"))).isEqualTo(day);
+		assertThat(date(cycleRow(cycle1).get("finished_at"))).isEqualTo(firstFinished);
+		assertThat(logsOfCycle(cycle2)).hasSize(1);
+	}
+
+	@Test
 	void 완독한_뒤_다시_읽기하면_회독_2는_완독일부터_기록할_수_있다() throws Exception {
 		Long me = member("finish-reread");
 		long[] book = activeBook(me, 924100018L, "READING");

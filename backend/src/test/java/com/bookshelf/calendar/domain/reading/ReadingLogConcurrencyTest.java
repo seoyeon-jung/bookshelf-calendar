@@ -354,12 +354,11 @@ class ReadingLogConcurrencyTest {
 
 			List<Object> results = runConcurrently(List.of(finishOn(me, id, DAY), finishOn(me, id, other)));
 			int rows = count("SELECT COUNT(*) FROM reading_log WHERE cycle_id = ?", cycleId);
-			report("finish-twice", round, results, "rows=" + rows, ErrorCode.INVALID_LOG_STATUS,
-					ErrorCode.FINISH_BEFORE_LAST_LOG);
+			report("finish-twice", round, results, "rows=" + rows, ErrorCode.INVALID_LOG_STATUS);
 
-			// 먼저 커밋한 쪽이 DONE으로 만들면 다른 쪽은 INVALID_LOG_STATUS.
-			// [추측] 락 순서상 FINISH_BEFORE_LAST_LOG는 나오지 않지만, 나와도 데이터는 맞으므로 허용 목록에 둔다
-			assertThat(unexpected(results, ErrorCode.INVALID_LOG_STATUS, ErrorCode.FINISH_BEFORE_LAST_LOG))
+			// 두 요청은 users 락으로 한 줄로 선다. 뒤 요청은 앞 요청이 커밋한 DONE을 보고, 상태 검사가 마지막 기록 검사보다
+			// 먼저라서 항상 INVALID_LOG_STATUS다. FINISH_BEFORE_LAST_LOG가 나오면 검사 순서나 락이 깨진 것이므로 허용하지 않는다
+			assertThat(unexpected(results, ErrorCode.INVALID_LOG_STATUS))
 				.as("round %d: 데드락 등 예외가 없어야 한다", round)
 				.isEmpty();
 			assertThat(results.stream().filter(r -> !isFailure(r)).count()).as("round %d", round).isEqualTo(1);
