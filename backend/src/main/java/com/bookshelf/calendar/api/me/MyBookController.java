@@ -1,7 +1,5 @@
 package com.bookshelf.calendar.api.me;
 
-import jakarta.validation.constraints.Positive;
-import java.util.List;
 import com.bookshelf.calendar.auth.LoginMember;
 import com.bookshelf.calendar.domain.userbook.ShelfQueryService;
 import com.bookshelf.calendar.domain.userbook.UserBookDeleteService;
@@ -9,6 +7,9 @@ import com.bookshelf.calendar.domain.userbook.UserBookService;
 import com.bookshelf.calendar.domain.userbook.UserBookStatus;
 import com.bookshelf.calendar.domain.userbook.UserBookStatusService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -48,7 +49,7 @@ public class MyBookController {
 	 */
 	@GetMapping("/api/me/books/info")
 	public MyBookInfoResponse info(@AuthenticationPrincipal LoginMember loginMember,
-			@RequestParam List<@Positive Long> ids) {
+			@RequestParam List<@NotNull @Positive Long> ids) {
 		return MyBookInfoResponse.from(shelfQueryService.findBookInfos(loginMember.memberId(), ids));
 	}
 

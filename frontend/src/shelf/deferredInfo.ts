@@ -41,6 +41,14 @@ export function pendingIds(books: Iterable<Pending>): number[] {
   return ids;
 }
 
+/**
+ * 도서 정보 묶음 결과를 화면 캐시에 얼마나 둘지 (#98 리뷰 반영). 서버는 실패(TEMPORARY)를 캐시하지 않으므로,
+ * 실패가 섞인 묶음은 바로 낡은 것으로 보고(0) 다음에 화면에 들어올 때 다시 요청한다. 아니면 freshMs
+ */
+export function infoStaleTime(items: { bookInfoUnavailableReason: UnavailableReason | null }[] | undefined, freshMs: number): number {
+  return items?.some((item) => item.bookInfoUnavailableReason === "TEMPORARY") ? 0 : freshMs;
+}
+
 /** 앞에서부터 size권씩 나눈다 */
 export function chunkIds(ids: number[], size: number = INFO_CHUNK_SIZE): number[][] {
   const chunks: number[][] = [];

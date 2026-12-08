@@ -114,7 +114,8 @@ public class BookInfoService implements AutoCloseable {
 
 	/**
 	 * 요청 시점의 캐시 상태 (#98 측정). hit: 이미 끝난 정상 결과, joined: 다른 요청이 진행 중인 로딩에 합류,
-	 * loaded: 이번 요청이 외부 호출을 시작 (없음 또는 이전 실패)
+	 * loaded: 이번 요청이 외부 호출을 시작 (없음 또는 이전 실패).
+	 * 측정용 근사값이다: 세기와 실제 조회(getOrReload) 사이에 다른 요청이 상태를 바꿀 수 있다
 	 */
 	private static final class CacheUse {
 

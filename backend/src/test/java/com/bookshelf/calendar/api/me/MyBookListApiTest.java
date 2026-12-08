@@ -562,7 +562,7 @@ class MyBookListApiTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "", "0", "-1", "abc", "1,2,3,4,5,6,7,8,9,10,11" })
+	@ValueSource(strings = { "", "0", "-1", "abc", "1,,2", "1,2,3,4,5,6,7,8,9,10,11" })
 	void 도서_정보_API는_ids가_비었거나_양수가_아니거나_10개를_넘으면_400(String ids) throws Exception {
 		Long me = member("info-invalid-" + ids.length());
 

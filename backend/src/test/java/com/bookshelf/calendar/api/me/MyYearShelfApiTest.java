@@ -782,6 +782,27 @@ class MyYearShelfApiTest {
 		verify(bookSearchClient, times(1)).findByItemId(941900011L);
 	}
 
+	@Test
+	void 조회_한도_100권을_넘은_책은_기본이면_TEMPORARY이고_deferInfo면_화면이_채우도록_PENDING이다() throws Exception {
+		Long me = member("year-over-limit");
+		// 1월에 100권 (조회 순서 앞), 12월에 1권 (101번째 → 한도 밖)
+		for (int i = 1; i <= 100; i++) {
+			doneOnDay(me, 941950000L + i, LocalDate.of(2026, 1, 10));
+		}
+		long[] december = doneOnDay(me, 941959999L, LocalDate.of(2026, 12, 1));
+
+		yearShelf(me, "2026", "true").andExpect(status().isOk())
+			.andExpect(jsonPath("$.months[11].books[0].userBookId").value(december[0]))
+			.andExpect(jsonPath("$.months[11].books[0].bookInfoUnavailableReason").value("PENDING"));
+		verify(bookSearchClient, never()).findByItemId(anyLong());
+
+		// 기본(기다리는 조회)은 앞의 100권만 부르고 101번째는 "잠시 후 다시"
+		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
+		yearShelf(me, "2026").andExpect(status().isOk())
+			.andExpect(jsonPath("$.months[11].books[0].bookInfoUnavailableReason").value("TEMPORARY"));
+		verify(bookSearchClient, never()).findByItemId(941959999L);
+	}
+
 	private ResultActions yearShelf(Long memberId, String year, String deferInfo) throws Exception {
 		return mockMvc.perform(get(PATH).param("year", year).param("deferInfo", deferInfo).with(login(memberId)));
 	}

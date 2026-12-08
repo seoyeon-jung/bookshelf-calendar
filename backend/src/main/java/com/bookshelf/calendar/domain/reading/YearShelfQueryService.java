@@ -142,12 +142,15 @@ public class YearShelfQueryService {
 		lookupOrder.addAll(somedayRows);
 		lookupOrder.addAll(rows.reading());
 		Map<Long, BookInfo> infos = lookUpBookInfos(lookupOrder, deferInfo);
+		// 조회 한도(max-items)를 넘어 부르지 않은 책: 기다리는 조회면 "잠시 후 다시", deferInfo면 화면이 채우도록 PENDING (#98)
+		MissingReason notLookedUp = deferInfo ? MissingReason.PENDING : MissingReason.RATE_LIMITED;
 
 		List<Month> months = IntStream.range(0, 12)
-			.mapToObj(i -> new Month(i + 1, byMonth.get(i).stream().map(row -> toShelfBook(row, infos)).toList()))
+			.mapToObj(i -> new Month(i + 1,
+					byMonth.get(i).stream().map(row -> toShelfBook(row, infos, notLookedUp)).toList()))
 			.toList();
-		List<ShelfBook> someday = somedayRows.stream().map(row -> toShelfBook(row, infos)).toList();
-		List<ShelfBook> reading = rows.reading().stream().map(row -> toShelfBook(row, infos)).toList();
+		List<ShelfBook> someday = somedayRows.stream().map(row -> toShelfBook(row, infos, notLookedUp)).toList();
+		List<ShelfBook> reading = rows.reading().stream().map(row -> toShelfBook(row, infos, notLookedUp)).toList();
 		return new YearShelf(year, months, someday, reading, summarize(rows.finished()));
 	}
 
@@ -191,7 +194,7 @@ public class YearShelfQueryService {
 		return deferInfo ? bookInfoService.findCached(toLookUp) : bookInfoService.findAll(toLookUp);
 	}
 
-	private static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos) {
+	private static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos, MissingReason notLookedUp) {
 		String title = null;
 		Integer pages = null;
 		String spineUrl = null;
@@ -205,9 +208,9 @@ public class YearShelfQueryService {
 		}
 		else {
 			itemId = row.itemId();
-			// 조회 한도를 넘어 부르지 않은 책: 한도 초과와 같게 "잠시 후 다시" (itemId 없는 YES24 책은 정상 데이터에서 오지 않는다)
+			// 조회 한도를 넘어 부르지 않은 책은 notLookedUp (itemId 없는 YES24 책은 정상 데이터에서 오지 않는다)
 			BookInfo info = (itemId == null) ? new BookInfo.Missing(MissingReason.UNAVAILABLE)
-					: infos.getOrDefault(itemId, new BookInfo.Missing(MissingReason.RATE_LIMITED));
+					: infos.getOrDefault(itemId, new BookInfo.Missing(notLookedUp));
 			switch (info) {
 				case BookInfo.Found(BookSummary book) -> {
 					title = book.title();

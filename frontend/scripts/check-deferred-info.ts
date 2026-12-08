@@ -10,6 +10,7 @@ import {
   fillListItem,
   fillShelfBook,
   fillYearShelf,
+  infoStaleTime,
   pendingIds,
   yearShelfPendingIds,
   type InfoFields,
@@ -116,6 +117,14 @@ check("연간 책장: 채울 순서는 1월→12월→달 모름→읽는 중, �
   assert.equal(filled.months[1].books[0].bookInfoUnavailableReason, "PENDING");
   assert.equal(filled.reading[0].title, "E");
   assert.equal(filled.months[0].books[1].title, "이미 있음");
+});
+
+check("묶음 결과 보관: 실패(TEMPORARY)가 섞이면 0, 아니면 그대로 (#98 리뷰)", () => {
+  const fresh = 30 * 60_000;
+  assert.equal(infoStaleTime([fill(1, info("A")), fill(2, null, "NOT_FOUND")], fresh), fresh);
+  assert.equal(infoStaleTime([fill(1, info("A")), fill(2, null, "TEMPORARY")], fresh), 0);
+  assert.equal(infoStaleTime([], fresh), fresh);
+  assert.equal(infoStaleTime(undefined, fresh), fresh);
 });
 
 console.log(`\n${passed}개 확인 통과`);

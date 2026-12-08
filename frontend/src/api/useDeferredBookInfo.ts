@@ -1,5 +1,5 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { chunkIds } from "../shelf/deferredInfo";
+import { chunkIds, infoStaleTime } from "../shelf/deferredInfo";
 import { getBookInfos, type MyBookInfoItem } from "./myBooks";
 
 /** 서버 도서 정보 캐시(1시간)보다 짧게 둔다 (#98 D안: 같은 세션에서 다시 들어오면 바로 보인다) */
@@ -24,9 +24,13 @@ export function useDeferredBookInfo(pendingIds: number[]) {
     queries: chunks.map((ids, i) => ({
       queryKey: keyOf(ids),
       queryFn: ({ signal }: { signal: AbortSignal }) => getBookInfos(ids, signal),
-      // 앞 묶음의 쿼리를 이 훅이 함께 지켜보므로, 앞 묶음이 끝나면 다시 그려지며 다음 묶음이 켜진다
+      // 다음 묶음이 켜지는 원리: 앞 묶음 쿼리도 이 useQueries가 구독하고, 아래에서 모든 결과의 data·isSuccess·isError를
+      // 읽으므로(TanStack의 tracked props) 앞 묶음이 끝나면 이 훅이 다시 그려지고 그때 enabled가 true가 된다.
+      // 아래 fills·settled 계산을 combine 등으로 바꿔 결과를 읽지 않게 되면 다음 묶음이 켜지지 않으니 함께 확인할 것 (#98 리뷰)
       enabled: i === 0 || isSettled(chunks[i - 1]),
-      staleTime: INFO_STALE_TIME,
+      // 실패(TEMPORARY)가 섞인 묶음은 붙잡지 않는다: 서버는 실패를 캐시하지 않으므로 다시 들어오면 다시 요청한다 (#98 리뷰)
+      staleTime: (query: { state: { data?: { items: MyBookInfoItem[] } } }) =>
+        infoStaleTime(query.state.data?.items, INFO_STALE_TIME),
       retry: false,
     })),
   });
