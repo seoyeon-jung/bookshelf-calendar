@@ -59,7 +59,7 @@ public class UserBookStatusService {
 	public Changed changeStatus(Long memberId, Long userBookId, UserBookStatus target) {
 		// 어떤 상태로 바꾸든 users를 첫 쿼리로 잠근다 (클래스 주석의 락 순서 규칙)
 		ReadingLimitGuard.LockedMember locked = readingLimitGuard.lock(memberId);
-		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
+		UserBook userBook = userBookRepository.findOwnedForUpdate(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		UserBookStatus from = userBook.getStatus();
 		if (target == UserBookStatus.READING && from.canTransitionTo(target)) {
@@ -100,7 +100,7 @@ public class UserBookStatusService {
 	@Transactional
 	public Changed reread(Long memberId, Long userBookId) {
 		ReadingLimitGuard.LockedMember locked = readingLimitGuard.lock(memberId);
-		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
+		UserBook userBook = userBookRepository.findOwnedForUpdate(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		if (userBook.getStatus() != UserBookStatus.DONE) {
 			throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);

@@ -61,7 +61,7 @@ public class UserBookDeleteService {
 	public void delete(Long memberId, Long userBookId) {
 		// users 행 락 (첫 쿼리). 10권 확인은 하지 않고 락만 쓴다
 		readingLimitGuard.lock(memberId);
-		userBookRepository.findByIdAndUserId(userBookId, memberId)
+		userBookRepository.findOwnedForUpdate(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		List<Long> cycleIds = readingCycleRepository.findIdsByUserBookId(userBookId);
 		if (!cycleIds.isEmpty()) {

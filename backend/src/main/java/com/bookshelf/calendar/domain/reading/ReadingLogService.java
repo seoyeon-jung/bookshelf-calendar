@@ -121,7 +121,7 @@ public class ReadingLogService {
 	private Saved createLocked(Long memberId, Long userBookId, LocalDate readDate, Content content, boolean finished,
 			Long[] cycleId) {
 		lockMember(memberId);
-		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
+		UserBook userBook = userBookRepository.findOwnedForUpdate(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		UserBookStatus status = userBook.getStatus();
 		if (status != UserBookStatus.READING && status != UserBookStatus.PAUSED) {
