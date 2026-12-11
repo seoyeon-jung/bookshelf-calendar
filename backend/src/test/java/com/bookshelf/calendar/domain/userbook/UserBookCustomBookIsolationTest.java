@@ -52,10 +52,22 @@ class UserBookCustomBookIsolationTest {
 
 	@AfterEach
 	void cleanUp() {
-		jdbcTemplate.update("DELETE FROM reading_cycle");
-		jdbcTemplate.update("DELETE FROM user_book");
-		jdbcTemplate.update("DELETE FROM book");
-		memberRepository.deleteAllInBatch();
+		try {
+			jdbcTemplate.update("DELETE FROM reading_log");
+			jdbcTemplate.update("DELETE FROM reading_cycle");
+			jdbcTemplate.update("DELETE FROM user_book");
+			jdbcTemplate.update("DELETE FROM book");
+			memberRepository.deleteAllInBatch();
+		}
+		finally {
+			// 같은 컨텍스트(같은 MySQL)를 쓰는 다른 테스트 클래스에 CHECK가 내려간 채로 넘어가지 않게 항상 복구한다
+			restoreCheck();
+		}
+	}
+
+	private void restoreCheck() {
+		// 삭제가 실패했어도 잘못된 행(CUSTOM + itemId)이 남아 있으면 복구가 실패하므로 그 행만 먼저 지운다
+		jdbcTemplate.update("DELETE FROM book WHERE source = 'CUSTOM' AND yes24_item_id IS NOT NULL");
 		Integer checks = jdbcTemplate.queryForObject("""
 			SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
 			WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'book' AND CONSTRAINT_NAME = ?
@@ -91,6 +103,7 @@ class UserBookCustomBookIsolationTest {
 				memberId);
 	}
 
+	/** 정상 경로 확인용 (CHECK가 있는 실제 상태). 수정 전 코드로도 통과하며, 회귀 검증은 아래 CHECK를 내린 두 테스트가 맡는다 */
 	@Test
 	void 남의_CUSTOM_책이_있어도_YES24_담기는_새_YES24_책에_연결된다() {
 		Member other = member("other");

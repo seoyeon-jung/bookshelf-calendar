@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BookRepository extends JpaRepository<Book, Long> {
 
+	/** source 조건이 없어 CUSTOM 행도 찾는다. 담기·빠른 등록 경로에 쓰지 말 것 (#34, findBySourceAndYes24ItemId 사용) */
 	Optional<Book> findByYes24ItemId(Long yes24ItemId);
 
 	/** YES24 담기용. source = YES24만 찾아 남의 CUSTOM 책에 연결되지 않게 한다 (#34, DB CHECK와 이중 방어) */
