@@ -4,6 +4,7 @@ import com.bookshelf.calendar.common.error.BusinessException;
 import com.bookshelf.calendar.common.error.ErrorCode;
 import com.bookshelf.calendar.domain.book.Book;
 import com.bookshelf.calendar.domain.book.BookRepository;
+import com.bookshelf.calendar.domain.book.BookSource;
 import com.bookshelf.calendar.domain.book.info.BookInfo;
 import com.bookshelf.calendar.domain.book.info.BookInfoService;
 import com.bookshelf.calendar.domain.member.MemberRepository;
@@ -82,7 +83,7 @@ public class UserBookService {
 		if (status != UserBookStatus.WISH && status != UserBookStatus.READING) {
 			throw new IllegalArgumentException("처음 담을 때 상태는 WISH 또는 READING입니다.");
 		}
-		Optional<Book> existing = bookRepository.findByYes24ItemId(itemId);
+		Optional<Book> existing = bookRepository.findBySourceAndYes24ItemId(BookSource.YES24, itemId);
 		// 이미 담은 책이면 YES24를 부르지 않고 바로 409. 정확성은 아래 UNIQUE 제약이 보장하고 이것은 지름길이다
 		if (existing.isPresent() && userBookRepository.existsByUserIdAndBookId(memberId, existing.get().getId())) {
 			throw new BusinessException(ErrorCode.ALREADY_IN_SHELF);
@@ -112,7 +113,7 @@ public class UserBookService {
 			// MONTH는 date가 그 달 1일이라 "그 달 1일 > 오늘"이 곧 "미래 달"이다. YEAR(1월 1일)도 같은 이유로 "미래 연도"다
 			throw new BusinessException(ErrorCode.INVALID_REQUEST);
 		}
-		Long bookId = bookRepository.findByYes24ItemId(itemId)
+		Long bookId = bookRepository.findBySourceAndYes24ItemId(BookSource.YES24, itemId)
 			.map(Book::getId)
 			.orElseGet(() -> findOrCreateBook(itemId, confirmIsbn13(itemId)));
 		try {
@@ -180,7 +181,9 @@ public class UserBookService {
 			return bookRepository.save(Book.ofYes24(isbn13, itemId)).getId();
 		}
 		catch (DataIntegrityViolationException e) {
-			return bookRepository.findByYes24ItemId(itemId).map(Book::getId).orElseThrow(() -> e);
+			return bookRepository.findBySourceAndYes24ItemId(BookSource.YES24, itemId)
+				.map(Book::getId)
+				.orElseThrow(() -> e);
 		}
 	}
 
