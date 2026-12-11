@@ -59,7 +59,7 @@ public class UserBookStatusService {
 	public Changed changeStatus(Long memberId, Long userBookId, UserBookStatus target) {
 		// 어떤 상태로 바꾸든 users를 첫 쿼리로 잠근다 (클래스 주석의 락 순서 규칙)
 		ReadingLimitGuard.LockedMember locked = readingLimitGuard.lock(memberId);
-		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
+		UserBook userBook = userBookRepository.findOwnedForUpdate(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		UserBookStatus from = userBook.getStatus();
 		if (target == UserBookStatus.READING && from.canTransitionTo(target)) {
@@ -89,9 +89,10 @@ public class UserBookStatusService {
 	 * 재독 (기획서 4.2, #20): DONE → READING, 새 회독(cycle_no = 이전 최대 + 1, started_at = 오늘 KST). 이전 회독은 건드리지 않는다.
 	 * <p>
 	 * 락: 항상 READING이 되므로 users 행을 이 트랜잭션의 첫 쿼리로 잠근 뒤 user_book을 잠근다 (users → user_book).
-	 * 기존 user_book에 회독을 INSERT하는 경로(WISH→READING, 재독)는 모두 그 user_book의 쓰기 락 아래에서 실행되므로
+	 * 기존 user_book에 회독을 INSERT하는 경로(WISH→READING, 재독)는 모두 users 행 락(과 그 user_book의 쓰기 락) 아래에서 실행되므로
 	 * 락을 잡은 뒤 읽은 최대 cycle_no + 1은 다른 트랜잭션과 겹치지 않는다. uk(user_book_id, cycle_no)는 마지막 안전망이다.
-	 * 회독 조회가 이 트랜잭션의 첫 일반 읽기라서, 앞 요청이 커밋한 회독도 보인다 (REPEATABLE READ 스냅샷이 락 뒤에 만들어진다).
+	 * 이 트랜잭션의 첫 일반 읽기는 findOwnedForUpdate의 소유권 확인(#35)이고 users 락 뒤에 실행된다. 같은 사용자의 회독 INSERT는
+	 * 모두 users 락 아래라, 앞 요청이 커밋한 회독도 보인다 (REPEATABLE READ 스냅샷이 users 락 뒤에 만들어진다).
 	 * @param memberId 로그인 사용자 (세션에서)
 	 * @throws BusinessException NOT_FOUND(없는 id·남의 id), INVALID_STATUS_TRANSITION(DONE 아님),
 	 * READING_LIMIT_EXCEEDED(READING 10권). 판단 순서는 404 → 전이 → 10권
@@ -100,7 +101,7 @@ public class UserBookStatusService {
 	@Transactional
 	public Changed reread(Long memberId, Long userBookId) {
 		ReadingLimitGuard.LockedMember locked = readingLimitGuard.lock(memberId);
-		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
+		UserBook userBook = userBookRepository.findOwnedForUpdate(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		if (userBook.getStatus() != UserBookStatus.DONE) {
 			throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION);
