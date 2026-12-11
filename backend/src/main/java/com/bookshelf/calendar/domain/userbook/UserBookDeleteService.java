@@ -20,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  * <li>기록하기·상태 변경·재독·기록 수정도 users를 먼저 잠그므로, 같은 사용자의 요청은 users에서 한 줄로 선다. 삭제가 먼저 끝나면
  * 뒤 요청은 서재 항목(또는 기록)을 찾지 못해 404, 뒤에 오면 앞 요청이 만든 회독·기록까지 지운다 (고아 기록·FK 오류가 없다)</li>
- * <li>락이 첫 쿼리라 회독 id 조회(일반 읽기)의 스냅샷이 락 뒤에 만들어진다. 회독 INSERT는 모두 서재 항목 락 아래에서만
- * 일어나므로(WISH→READING, 재독) 읽은 id 목록에 빠진 회독이 없다</li>
+ * <li>첫 일반 읽기는 findOwnedForUpdate의 소유권 확인(#35)이고 users 락 뒤에 실행되므로 스냅샷이 users 락 뒤에 만들어진다.
+ * 회독 INSERT는 모두 users 락 아래에서만 일어나므로(WISH→READING, 재독) 읽은 id 목록에 빠진 회독이 없다</li>
  * <li>회독 id를 먼저 읽고 기록을 IN으로 지운다. 기록(log) → 회독(cycle) 순서로 잠가, 서재 항목 락 없이 log → cycle을
  * 잠그는 기록 수정과 순서가 같다</li>
  * </ul>

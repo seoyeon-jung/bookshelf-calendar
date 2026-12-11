@@ -139,8 +139,10 @@ class ForeignRowLockTest {
 			return result.get();
 		}
 		finally {
+			// 단언이 실패해도 락을 쥔 트랜잭션이 끝난 뒤 정리 DELETE가 돌게 기다린다 (다음 테스트 오염 방지)
 			release.countDown();
-			executor.shutdownNow();
+			executor.shutdown();
+			executor.awaitTermination(10, TimeUnit.SECONDS);
 		}
 	}
 
@@ -195,7 +197,8 @@ class ForeignRowLockTest {
 			assertThat(found).as("남에게는 404와 같은 empty").isEmpty();
 		}
 		finally {
-			executor.shutdownNow();
+			executor.shutdown();
+			executor.awaitTermination(10, TimeUnit.SECONDS);
 		}
 	}
 

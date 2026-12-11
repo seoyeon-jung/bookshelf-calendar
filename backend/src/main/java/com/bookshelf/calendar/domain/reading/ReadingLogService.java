@@ -23,8 +23,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <li>user_book 락: 상태 변경·재독도 같은 행을 잠그므로, 기록은 그 요청들이 커밋한 뒤의 상태와 현재 회독을 본다</li>
  * <li>users 락: reading_log INSERT의 FK 검사가 users 행에 공유락을 건다. user_book만 잠그면, users를 먼저 잠근 READING 진입
  * (PAUSED → READING 등)과 서로를 기다려 데드락이 난다. 그래서 INSERT 전에 users를 먼저 쓰기 잠금한다</li>
- * <li>같은 날 중복은 락 아래의 exists로 거른다. 락이 첫 쿼리라 exists가 첫 일반 읽기가 되어, 앞 요청이 커밋한 기록이 보인다
- * (REPEATABLE READ 스냅샷이 락 뒤에 만들어진다). uk(cycle_id, read_date)는 마지막 안전망이다</li>
+ * <li>같은 날 중복은 락 아래의 exists로 거른다. 첫 일반 읽기는 findOwnedForUpdate의 소유권 확인(#35)이고 users 락 뒤에 실행된다.
+ * 같은 사용자의 기록 INSERT·회독 변경은 users 락 아래라 앞 요청이 커밋한 기록이 보인다 (REPEATABLE READ 스냅샷이 users 락 뒤에
+ * 만들어진다). uk(cycle_id, read_date)는 마지막 안전망이다</li>
  * <li>안전망 위반은 트랜잭션 밖에서 잡는다 (UserBookService와 같은 이유: 안에서 잡으면 rollback-only라 커밋 때 실패한다)</li>
  * <li>회독 변경(started_at, current_page)은 원자적 UPDATE로, 기록 INSERT보다 먼저 실행한다. 엔티티로 읽어 비교하면 서재 항목 락을
  * 잡지 않는 PATCH가 올린 current_page를 옛 값과 비교해 덮어쓴다. INSERT 뒤에 UPDATE하면 FK 공유락을 쓰기 락으로 올리다
