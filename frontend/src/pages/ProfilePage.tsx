@@ -6,6 +6,7 @@ import { meQueryOptions } from "../api/useMe";
 import { useMyBooks } from "../api/useMyBooks";
 import { useYearShelf } from "../api/useYearShelf";
 import { BottomSheet } from "../components/BottomSheet";
+import { LegalLinks } from "../components/LegalLinks";
 import { LogoutButton } from "../components/LogoutButton";
 import { NicknameForm } from "../components/profile/NicknameForm";
 import { WithdrawForm } from "../components/profile/WithdrawForm";
@@ -25,7 +26,7 @@ export function ProfilePage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.heading}>프로필</h1>
+      <h1 className={styles.srOnly}>프로필</h1>
       {me.error ? (
         <div className={styles.message} role="alert">
           {isUnauthorized(me.error) ? (
@@ -70,6 +71,10 @@ export function ProfilePage() {
               회원 탈퇴
             </button>
           </section>
+
+          <div className={styles.legal}>
+            <LegalLinks />
+          </div>
 
           <BottomSheet open={editing} onClose={() => setEditing(false)} title="닉네임 바꾸기">
             <NicknameForm current={me.data.nickname} onDone={() => setEditing(false)} />

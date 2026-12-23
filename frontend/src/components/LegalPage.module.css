@@ -1,0 +1,51 @@
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 16px 16px 24px;
+}
+
+.title {
+  margin: 0 4px 12px;
+  font-family: var(--font-title);
+  font-size: var(--text-title);
+  line-height: 1.2;
+  letter-spacing: -0.5px;
+}
+
+.content {
+  flex: 1;
+  padding: 20px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+}
+
+.content h2 {
+  margin: 22px 0 4px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.content p {
+  margin: 0 0 8px;
+}
+
+.content ul,
+.content ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.content li {
+  margin-bottom: 4px;
+}
+
+.content a {
+  color: var(--color-accent);
+}

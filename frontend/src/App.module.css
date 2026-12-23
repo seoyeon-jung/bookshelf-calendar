@@ -1,14 +1,16 @@
-/* 공통 머리글: 로고 + 오른쪽 배지 */
+/* 공통 머리글: 로고 + 닉네임 */
 .header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   padding: 20px 20px 4px;
 }
 
 /* 로고를 누르면 책장으로. 머리글 높이는 그대로 두고 누르는 영역만 44px로 넓힌다 */
 .home {
   display: flex;
+  flex: none;
   align-items: center;
   min-height: var(--tap-min);
   margin: -10px 0;
@@ -17,14 +19,25 @@
   border-radius: var(--radius-button);
 }
 
-/* 연간 책장(/year) 머리글 오른쪽 배지 (#58) */
-.yearBadge {
-  padding: 3px 9px;
-  font-size: 11px;
+/* 닉네임을 누르면 프로필로. 어떤 글자가 올지 몰라 본문 폰트를 쓰고, 길면 로고를 밀지 않고 줄인다 */
+.nickname {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  margin: -10px 0;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--color-badge-ink);
-  background: var(--color-accent-soft);
-  border-radius: var(--radius-pill);
+  color: var(--color-ink-sub);
+  text-decoration: none;
+  border-radius: var(--radius-button);
+}
+
+.nickname span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -111,6 +124,7 @@
 }
 
 .home:focus-visible,
+.nickname:focus-visible,
 .tab:focus-visible,
 .add:focus-visible {
   outline: 2px solid var(--color-accent);

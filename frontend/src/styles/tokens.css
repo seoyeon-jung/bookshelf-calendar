@@ -76,6 +76,7 @@
   --font-title: var(--font-logo);
   --font-body: "Gothic A1", -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   /* 크기 */
+  --text-title: 21px; /* 화면·팝업 제목. 머리글 로고 "독서잉"과 같은 크기 (#126) */
   --radius-card: 20px;
   --radius-sheet: 26px;
   --radius-button: 16px;

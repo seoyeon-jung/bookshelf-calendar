@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { LOGIN_URL } from "../api/errorMessage";
 import { todayKst } from "../shelf/date";
 import { spineColorVar, spineInkVar } from "../shelf/spineSize";
+import { LegalLinks } from "./LegalLinks";
 import { Logo } from "./Logo";
 import { ShelfDecor } from "./ShelfDecor";
 import styles from "./StartScreen.module.css";
@@ -69,6 +70,8 @@ export function StartScreen() {
           </svg>
           카카오로 시작하기
         </a>
+        <p className={styles.age}>만 14세 이상만 가입할 수 있습니다.</p>
+        <LegalLinks />
       </div>
     </main>
   );

@@ -36,7 +36,7 @@ export function LibraryPage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.heading}>서재</h1>
+      <h1 className={styles.srOnly}>서재</h1>
 
       {error ? (
         <div className={styles.message} role="alert">

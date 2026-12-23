@@ -1,20 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, matchPath, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { isUnauthorized } from "./api/errorMessage";
 import { meQueryOptions } from "./api/useMe";
 import { Logo } from "./components/Logo";
 import { RecordSheet } from "./components/log/RecordSheet";
 import { StartScreen } from "./components/StartScreen";
+import { DeleteAccountPage } from "./pages/DeleteAccountPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ShelfPage } from "./pages/ShelfPage";
+import { TermsPage } from "./pages/TermsPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
 import { parseReadDateParam } from "./shelf/logForm";
-import { parseYearParam } from "./shelf/year";
 import styles from "./App.module.css";
 
 // 하단 탭 아이콘 (#62). 시안과 같은 24 viewBox 선 아이콘, 색은 currentColor로 탭 글자색을 따른다
@@ -48,11 +50,15 @@ const ProfileIcon = (
   </svg>
 );
 
-// 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 주소의 ?year=, 없으면 KST 올해 (#119)
-function YearBadge() {
-  const [params] = useSearchParams();
-  return <span className={styles.yearBadge}>{parseYearParam(params.get("year"), todayKst())} 결산</span>;
-}
+/** 처리방침·약관·계정 삭제 안내 (#126). 로그인 전에는 단독으로, 로그인한 뒤에는 Shell 안에서 연다 */
+const LEGAL_PATHS = ["/privacy", "/terms", "/delete-account"];
+const legalRoutes = (
+  <>
+    <Route path="/privacy" element={<PrivacyPage />} />
+    <Route path="/terms" element={<TermsPage />} />
+    <Route path="/delete-account" element={<DeleteAccountPage />} />
+  </>
+);
 
 /**
  * 로그인하지 않았으면 어느 주소든 시작 화면을 보여 준다 (#109).
@@ -61,13 +67,38 @@ function YearBadge() {
  */
 export default function App() {
   const me = useQuery(meQueryOptions);
+  const { pathname } = useLocation();
+  const signedOut = isUnauthorized(me.error);
+
+  // 문서 화면은 로그인하지 않아도, 확인하는 중이거나 서버가 멈춰도 읽을 수 있어야 한다. 하단 탭은 로그인한 사람에게만 뜻이 있다
+  if (LEGAL_PATHS.some((path) => matchPath(path, pathname)) && (signedOut || !me.data)) {
+    return (
+      <>
+        <header className={styles.header}>
+          <HomeLogo />
+        </header>
+        <Routes>{legalRoutes}</Routes>
+      </>
+    );
+  }
   if (me.isPending) return null;
-  if (isUnauthorized(me.error)) return <StartScreen />;
+  if (signedOut) return <StartScreen />;
   return <Shell />;
+}
+
+/** 머리글 로고. 누르면 책장(로그인 전이면 시작 화면)으로 */
+function HomeLogo() {
+  return (
+    <Link to="/" className={styles.home} aria-label="독서잉, 첫 화면으로 가기">
+      <Logo />
+    </Link>
+  );
 }
 
 /** 로그인한 사용자의 화면 틀: 머리글, 페이지, + 버튼, 하단 탭 */
 function Shell() {
+  // 머리글 닉네임. App이 이미 불러온 값이라 새로 요청하지 않고, 닉네임을 바꾸면 함께 바뀐다
+  const me = useQuery(meQueryOptions);
   // 빠른 등록(/year/add)은 페이지 안에 뒤로 가기 머리글이 있어 공통 로고 머리글을 숨긴다 (#60)
   const hideHeader = useMatch("/year/add") !== null;
   // + 버튼은 모든 화면에 떠 있다 (#105). 누르면 기록 팝업을 연다 (#109). 책장에서 고른 지난 날은 주소(?date=)로 받는다
@@ -85,13 +116,12 @@ function Shell() {
     <>
       {!hideHeader && (
         <header className={styles.header}>
-          <Link to="/" className={styles.home} aria-label="독서잉, 책장으로 가기">
-            <Logo />
-          </Link>
-          <Routes>
-            <Route path="/year" element={<YearBadge />} />
-            <Route path="*" element={null} />
-          </Routes>
+          <HomeLogo />
+          {me.data && (
+            <Link to="/profile" className={styles.nickname} aria-label={`${me.data.nickname}, 프로필로 가기`}>
+              <span>{me.data.nickname}</span>
+            </Link>
+          )}
         </header>
       )}
       <Routes>
@@ -103,6 +133,7 @@ function Shell() {
         <Route path="/search" element={<Navigate to="/add" replace />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/profile" element={<ProfilePage />} />
+        {legalRoutes}
       </Routes>
       {/* 어느 화면에서나 기록을 시작하는 떠 있는 버튼 (#105). 기록 화면 자신에서는 필요 없어 숨긴다 */}
       {pathname !== "/add" && (
