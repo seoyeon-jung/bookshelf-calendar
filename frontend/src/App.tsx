@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Routes, Route, NavLink, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 import { Logo } from "./components/Logo";
 import { RecordSheet } from "./components/log/RecordSheet";
 import { LibraryPage } from "./pages/LibraryPage";
@@ -68,7 +68,9 @@ export default function App() {
     <>
       {!hideHeader && (
         <header className={styles.header}>
-          <Logo />
+          <Link to="/" className={styles.home} aria-label="독서잉, 책장으로 가기">
+            <Logo />
+          </Link>
           <Routes>
             <Route path="/year" element={<YearBadge />} />
             <Route path="*" element={null} />
