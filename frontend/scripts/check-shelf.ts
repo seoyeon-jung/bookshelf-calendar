@@ -12,7 +12,7 @@ import {
   todayKst,
 } from "../src/shelf/date.ts";
 import { heightLevelOf, spineColorVar, spineHeight, spineInkVar } from "../src/shelf/spineSize.ts";
-import { decorSpots, MAX_LAYERS, weekBooks, type ShelfCell, type WeekBooks } from "../src/shelf/lyingBooks.ts";
+import { dayBooks, decorSpots, fitThickness, pagesThickness, titleColumns } from "../src/shelf/dayBooks.ts";
 import { buildMockMonth } from "../src/mocks/calendar.ts";
 import { miniSpineColor, monthSummary, readingPreview, summaryLine } from "../src/shelf/monthShelf.ts";
 
@@ -74,106 +74,62 @@ check("책 글자색: 책 색과 같은 번호, 모르는 값은 1번 색의 글
   assert.equal(spineInkVar("spine-9"), "var(--spine-1-ink)");
 });
 
-// ---- 눕힌 책 ----
-const sp = (id: number, from: boolean, to: boolean, cycleNo = 1) => ({
-  userBookId: id,
-  cycleNo,
-  color: `spine-${id}`,
-  continuesFromPrevDay: from,
-  continuesToNextDay: to,
-});
-const cell = (...spines: ReturnType<typeof sp>[]): ShelfCell => ({ inMonth: true, spines });
-const empty = (): ShelfCell => ({ inMonth: true, spines: [] });
+// ---- 세워 꽂은 책 (#106) ----
+/** 390px 화면의 날짜 칸 안쪽 너비 */
+const CELL = 50;
+const total = (widths: number[]) => widths.reduce((a, b) => a + b, 0) + Math.max(0, widths.length - 1);
+const pagesOf = (...pages: (number | null)[]) => pages.map((pagesRead) => ({ pagesRead }));
 
-const outside = (): ShelfCell => ({ inMonth: false, spines: [] });
-const shape = (r: WeekBooks<ReturnType<typeof sp>>) =>
-  r.books.map((b) => [b.spine.userBookId, b.startCol, b.span, b.layer]).sort((a, b) => a[1] - b[1] || a[3] - b[3]);
-
-/** 어떤 주든 지켜야 하는 것: 3층까지, 같은 층은 겹치지 않음, 보이는 책 + 숨은 권수 = 그날 권수 */
-function assertFits(cells: ShelfCell[]) {
-  const { books, hidden } = weekBooks(cells);
-  cells.forEach((c, col) => {
-    const here = books.filter((b) => b.startCol <= col && col < b.startCol + b.span);
-    assert.equal(new Set(here.map((b) => b.layer)).size, here.length, "같은 층의 책이 겹침");
-    assert.ok(here.every((b) => b.layer >= 0 && b.layer < MAX_LAYERS));
-    assert.equal(here.length + hidden[col], c.inMonth ? c.spines.length : 0);
-  });
-}
-
-check("눕힌 책: 하루만 읽은 책도 한 칸짜리로 그림 (#106)", () => {
-  const week = [cell(sp(1, false, false)), empty(), empty(), empty(), empty(), empty(), empty()];
-  assert.deepEqual(shape(weekBooks(week)), [[1, 0, 1, 0]]);
-  assert.deepEqual(weekBooks(week).hidden, [0, 0, 0, 0, 0, 0, 0]);
+check("책 두께: 쪽수만큼 두껍게, 14~42px", () => {
+  assert.deepEqual([1, 10, 30, 60, 100, 150, 900].map(pagesThickness), [14, 14, 18, 24, 32, 42, 42]);
 });
 
-check("눕힌 책: 겹치는 구간은 층을 나눔", () => {
-  const r = weekBooks([
-    cell(sp(1, false, true), sp(2, false, true)),
-    cell(sp(1, true, true), sp(2, true, true)),
-    cell(sp(1, true, false), sp(2, true, false)),
-    empty(),
-    cell(sp(3, false, true)),
-    cell(sp(3, true, false)),
-    empty(),
-  ]);
-  assert.deepEqual(shape(r), [[1, 0, 3, 0], [2, 0, 3, 1], [3, 4, 2, 0]]);
+check("책 두께: 쪽수를 안 적은 날은 40쪽과 같은 보통 두께", () => {
+  assert.equal(pagesThickness(null), 20);
+  assert.equal(pagesThickness(40), 20);
 });
 
-check("눕힌 책: 주 경계에서 끊김 (일요일 칸은 전날과 이어져도 새로 시작)", () => {
-  const r = weekBooks([
-    cell(sp(1, true, true)),
-    cell(sp(1, true, false)),
-    empty(), empty(), empty(), empty(),
-    cell(sp(2, false, true)), // 토요일, 다음 날은 다음 주
-  ]);
-  assert.deepEqual(shape(r), [[1, 0, 2, 0], [2, 6, 1, 0]]);
+check("칸에 맞추기: 들어가면 그대로, 넘치면 14px는 지키면서 함께 얇아지고 많이 읽은 책이 더 두껍다", () => {
+  assert.deepEqual(fitThickness([24, 24], CELL), [24, 24]);
+  const [a, b, c] = fitThickness([14, 18, 28], CELL);
+  assert.ok(a === 14 && b >= 14 && c > b, `${a} ${b} ${c}`);
+  assert.ok(total([a, b, c]) <= CELL);
+  assert.deepEqual(fitThickness([], CELL), []);
 });
 
-check("눕힌 책: 이웃 달 칸에서 끊김", () => {
-  const r = weekBooks([outside(), cell(sp(1, true, true)), outside(), empty(), empty(), empty(), empty()]);
-  assert.deepEqual(shape(r), [[1, 1, 1, 0]]);
+check("하루 3권까지 꽂고 나머지는 +N (앞에서부터)", () => {
+  const books = pagesOf(10, 20, 30, 40, 50);
+  const r = dayBooks(books, CELL);
+  assert.deepEqual(r.shown.map((b) => b.spine), books.slice(0, 3));
+  assert.equal(r.hidden, 2);
+  assert.deepEqual(dayBooks([], CELL), { shown: [], hidden: 0 });
 });
 
-check("눕힌 책: 재독한 날 회독 1·2가 같은 칸에 있어도 회독별로 따로 이음 (칸 안 순서와 무관)", () => {
-  const r = weekBooks([
-    cell(sp(1, false, true, 1)),
-    // 회독 1을 끝낸 날 바로 회독 2 시작. 회독 2를 먼저 넣어 책 id만 보면 회독 1이 셋째 칸까지 늘어나는 경우
-    cell(sp(1, false, true, 2), sp(1, true, false, 1)),
-    cell(sp(1, true, false, 2)),
-    empty(), empty(), empty(), empty(),
-  ]);
-  assert.deepEqual(
-    r.books.map((x) => [x.spine.cycleNo, x.startCol, x.span, x.layer]),
-    [[1, 0, 2, 0], [2, 1, 2, 1]],
-  );
+check("어떤 쪽수·칸 너비든: 칸을 넘지 않음, 14px 이상, 보이는 책 + 숨은 권수 = 그날 권수", () => {
+  const samples = [null, 1, 35, 80, 150, 400];
+  // 320px 휴대폰(약 40px)부터 430px(약 56px)까지
+  for (let cell = 40; cell <= 56; cell++) {
+    for (const x of samples) {
+      for (const y of samples) {
+        for (const books of [pagesOf(x), pagesOf(x, y), pagesOf(x, y, 60), pagesOf(x, y, ...Array<number>(8).fill(150))]) {
+          const { shown, hidden } = dayBooks(books, cell);
+          const widths = shown.map((b) => b.width);
+          assert.ok(total(widths) <= cell, `${cell}px 칸에 ${widths}`);
+          assert.ok(widths.every((w) => w >= 14));
+          assert.equal(shown.length + hidden, books.length);
+          assert.ok(shown.length >= 1);
+        }
+      }
+    }
+  }
 });
 
-check("눕힌 책: 3층이 넘으면 오래 읽은 책이 남고 하루짜리가 숨음", () => {
-  const week = [
-    cell(sp(1, false, false), sp(2, false, false), sp(3, false, true), sp(4, false, true), sp(5, false, true)),
-    cell(sp(3, true, true), sp(4, true, false), sp(5, true, false)),
-    cell(sp(3, true, false)),
-    empty(), empty(), empty(), empty(),
-  ];
-  const r = weekBooks(week);
-  assert.deepEqual(shape(r), [[3, 0, 3, 0], [4, 0, 2, 1], [5, 0, 2, 2]]);
-  assert.deepEqual(r.hidden, [2, 0, 0, 0, 0, 0, 0]);
-  assertFits(week);
-});
-
-check("눕힌 책: 여러 날 읽은 책이 숨으면 그 날들 모두에 더함", () => {
-  const ids = [1, 2, 3, 4];
-  const week = [
-    cell(...ids.map((i) => sp(i, false, true))),
-    cell(...ids.map((i) => sp(i, true, false))),
-    empty(), empty(), empty(), empty(), empty(),
-  ];
-  assert.deepEqual(weekBooks(week).hidden, [1, 1, 0, 0, 0, 0, 0]);
-  assertFits(week);
+check("제목 줄 수: 글자가 잘리지 않게 두께에 들어가는 만큼만 (1~3줄)", () => {
+  assert.deepEqual([14, 20, 26, 27, 32, 42].map(titleColumns), [1, 1, 1, 2, 2, 3]);
 });
 
 check("소품: 두 칸 이상 빈 자리에만, 한 달에 두 개까지, 빈 자리가 넓은 주부터", () => {
-  const free = (pattern: string) => [...pattern].map((c) => (c === "." ? empty() : cell(sp(1, false, false))));
+  const free = (pattern: string) => [...pattern].map((c) => ({ spines: c === "." ? [] : [1] }));
   const weeks = ["xxxxxxx", "x.x.x.x", "xx...xx", ".......", "x..xxxx"].map(free);
   assert.deepEqual(
     decorSpots(weeks, "2026-12").map((d) => [d.week, d.startCol, d.span]),
@@ -203,21 +159,10 @@ check("mock 이어 읽기 플래그: 달 경계도 계산", () => {
   assert.equal(nov30.spines.find((s) => s.userBookId === 4)!.continuesToNextDay, true); // 12/1
 });
 
-check("mock 10~12월 모든 주: 3층까지, 겹침 없음, 보이는 책 + 숨은 권수 = 그날 권수 (하루 10권 포함)", () => {
-  let hiddenMax = 0;
-  for (const month of ["2026-10", "2026-11", "2026-12"]) {
-    const { days } = buildMockMonth(month, "2026-12-02");
-    const cells = monthGrid(month).map((c) => ({
-      inMonth: c.inMonth,
-      spines: c.inMonth ? (days.find((d) => d.date === c.date)?.spines ?? []) : [],
-    }));
-    for (let w = 0; w < 6; w++) {
-      const week = cells.slice(w * 7, w * 7 + 7);
-      assertFits(week);
-      hiddenMax = Math.max(hiddenMax, ...weekBooks(week).hidden);
-    }
-  }
-  assert.equal(hiddenMax, 7); // 10권인 날: 3권 보이고 +7
+check("mock 11월 17일: 하루 10권이면 3권 보이고 +7", () => {
+  const day = buildMockMonth("2026-11", "2026-12-02").days.find((d) => d.date === "2026-11-17")!;
+  const { shown, hidden } = dayBooks(day.spines, CELL);
+  assert.deepEqual([shown.length, hidden], [3, 7]);
 });
 
 check("mock: 미래 날짜 기록은 넣지 않음", () => {

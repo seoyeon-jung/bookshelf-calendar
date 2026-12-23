@@ -4,6 +4,7 @@ import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
 import { useMyBooks } from "../api/useMyBooks";
+import { useElementWidth } from "../hooks/useElementWidth";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
@@ -11,16 +12,19 @@ import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf, type DayCell } from "../components/shelf/WeekShelf";
+import { decorSpots } from "../shelf/dayBooks";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import { addLogPath, parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
 import { readingStatusOf } from "../shelf/library";
-import { decorSpots } from "../shelf/lyingBooks";
 import { dayTitle } from "../shelf/sheet";
 import styles from "./ShelfPage.module.css";
 
 /** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
 const READING_LIMIT = 10;
+
+/** 너비를 재기 전 책장 너비(px): 390px 화면 기준 */
+const DEFAULT_SHELF_WIDTH = 366;
 
 /** 처음 선택된 날: 이번 달이면 오늘, 지난 달이면 마지막 기록일, 기록이 없으면 1일 */
 function defaultSelected(month: string, today: string, data: CalendarMonth | undefined): string {
@@ -60,10 +64,15 @@ export function ShelfPage() {
     const grid = monthGrid(month).map(
       (c): DayCell => ({ ...c, spines: c.inMonth ? (spinesByDate.get(c.date) ?? []) : [] }),
     );
-    return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7));
+    // 이웃 달 날짜만 있는 마지막 줄은 뺀다
+    return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7)).filter((week) => week.some((c) => c.inMonth));
   }, [month, spinesByDate]);
   // 소품은 기록을 불러온 뒤에 놓는다 (불러오는 동안 빈 책장에 나왔다가 사라지지 않게)
   const decor = useMemo(() => (data ? decorSpots(weeks, month) : []), [data, weeks, month]);
+
+  // 책 두께를 날짜 칸에 맞추려고 책장 너비를 잰다 (칸 좌우 여백 1px씩 뺀다)
+  const [weeksRef, measured] = useElementWidth<HTMLDivElement>();
+  const cellWidth = (measured || DEFAULT_SHELF_WIDTH) / 7 - 2;
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
   // 하단 + 버튼(App)이 고른 날로 기록을 시작하도록 지난 날이면 주소의 ?date=에 남긴다 (#105). 오늘·미래면 지운다.
@@ -158,11 +167,12 @@ export function ShelfPage() {
         ))}
       </div>
 
-      <div className={styles.weeks}>
+      <div ref={weeksRef} className={styles.weeks}>
         {weeks.map((cells, w) => (
           <WeekShelf
             key={cells[0].date}
             cells={cells}
+            cellWidth={cellWidth}
             decor={decor.find((d) => d.week === w)}
             today={today}
             selected={selected}
