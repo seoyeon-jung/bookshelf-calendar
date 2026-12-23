@@ -1,7 +1,6 @@
 package com.bookshelf.calendar.api.me;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -15,6 +14,7 @@ import com.bookshelf.calendar.auth.LoginMember;
 import com.bookshelf.calendar.domain.member.Member;
 import com.bookshelf.calendar.domain.member.MemberRepository;
 import com.bookshelf.calendar.domain.member.MemberService;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +29,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -127,7 +128,7 @@ class MeApiTest {
 
 		mockMvc.perform(patch("/api/me").param("userId", String.valueOf(other.getId()))
 				.with(oauth2Login().oauth2User(new LoginMember(me.getId())))
-				.with(csrf())
+				.with(csrfCookie())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(jsonMapper.writeValueAsString(
 						Map.of("nickname", "새이름", "id", other.getId(), "userId", other.getId()))))
@@ -174,7 +175,7 @@ class MeApiTest {
 		Member me = memberRepository.save(Member.create("나", "KAKAO", "nick-8"));
 
 		mockMvc.perform(patch("/api/me").with(oauth2Login().oauth2User(new LoginMember(me.getId())))
-				.with(csrf())
+				.with(csrfCookie())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{}"))
 			.andExpect(status().isBadRequest());
@@ -192,11 +193,24 @@ class MeApiTest {
 
 	@Test
 	void 로그인하지_않고_닉네임을_바꾸면_401() throws Exception {
-		mockMvc.perform(patch("/api/me").with(csrf())
+		mockMvc.perform(patch("/api/me").with(csrfCookie())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"nickname\":\"책벌레\"}"))
 			.andExpect(status().isUnauthorized())
 			.andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+	}
+
+	@Test
+	void CSRF_토큰_없이_닉네임을_바꾸면_403이고_그대로다() throws Exception {
+		Member me = memberRepository.save(Member.create("나", "KAKAO", "nick-10"));
+
+		mockMvc.perform(patch("/api/me").with(oauth2Login().oauth2User(new LoginMember(me.getId())))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"nickname\":\"책벌레\"}"))
+			.andExpect(status().isForbidden())
+			.andExpect(jsonPath("$.code").value("INVALID_CSRF_TOKEN"));
+
+		assertThat(nicknameOf(me)).isEqualTo("나");
 	}
 
 	@Test
@@ -207,9 +221,23 @@ class MeApiTest {
 
 	private ResultActions changeNickname(Long memberId, String nickname) throws Exception {
 		return mockMvc.perform(patch("/api/me").with(oauth2Login().oauth2User(new LoginMember(memberId)))
-			.with(csrf())
+			.with(csrfCookie())
 			.contentType(MediaType.APPLICATION_JSON)
 			.content(jsonMapper.writeValueAsString(Map.of("nickname", nickname))));
+	}
+
+	/**
+	 * 브라우저처럼 GET으로 받은 XSRF-TOKEN 쿠키 값을 헤더로 보낸다. csrf() 헬퍼는 공유 컨텍스트의 CsrfFilter 저장소를
+	 * 바꾸고 되돌리지 않아 다른 테스트(CsrfLogoutTest)를 깨뜨리므로 쓰지 않는다
+	 */
+	private RequestPostProcessor csrfCookie() throws Exception {
+		Cookie xsrf = mockMvc.perform(get("/api/me")).andReturn().getResponse().getCookie("XSRF-TOKEN");
+		assertThat(xsrf).isNotNull();
+		return request -> {
+			request.setCookies(xsrf);
+			request.addHeader("X-XSRF-TOKEN", xsrf.getValue());
+			return request;
+		};
 	}
 
 	private String nicknameOf(Member member) {
