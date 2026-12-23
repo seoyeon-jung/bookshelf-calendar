@@ -15,19 +15,18 @@
   min-height: var(--tap-min);
   padding: 0 16px;
   font: inherit;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
+  background: var(--color-accent-soft);
+  border: 0;
+  border-radius: var(--radius-button);
   cursor: pointer;
 }
 
 .primary {
-  color: var(--color-surface);
-  background: var(--color-ink);
-  border-color: var(--color-ink);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
 }
 
 .button:disabled {

@@ -277,7 +277,7 @@
 }
 
 .state[data-state="added"] {
-  color: var(--spine-2);
+  color: var(--color-success);
 }
 
 .state:disabled {

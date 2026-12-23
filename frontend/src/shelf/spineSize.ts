@@ -41,11 +41,20 @@ export function spineHeight(heightLevel: number): number {
 
 const SPINE_COLOR_COUNT = 6;
 
+/** 색 토큰 키("spine-3") → 번호 3. 모르는 값이면 1 */
+function spineNumber(key: string): number {
+  const n = Number(/^spine-(\d)$/.exec(key)?.[1]);
+  return n >= 1 && n <= SPINE_COLOR_COUNT ? n : 1;
+}
+
 /** 색 토큰 키("spine-3") → CSS 변수. 모르는 값이면 spine-1 (hex를 그대로 쓰지 않는다) */
 export function spineColorVar(key: string): string {
-  const n = Number(/^spine-(\d)$/.exec(key)?.[1]);
-  const valid = n >= 1 && n <= SPINE_COLOR_COUNT;
-  return `var(--spine-${valid ? n : 1})`;
+  return `var(--spine-${spineNumber(key)})`;
+}
+
+/** 그 책 색 위에 쓰는 제목 글자색. 밝은 책은 어두운 글자, 어두운 책은 흰 글자 (#105) */
+export function spineInkVar(key: string): string {
+  return `var(--spine-${spineNumber(key)}-ink)`;
 }
 
 /** 색 정보가 없는 책의 기본 색 키 (BookCard와 같은 규칙: seed를 6색에 나눠 배정) */

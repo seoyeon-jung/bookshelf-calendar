@@ -8,7 +8,6 @@
   padding: 0;
   overflow: hidden;
   font: inherit;
-  color: var(--spine-ink);
   border: none;
   border-radius: 2px 2px 1px 1px;
   box-shadow: var(--shadow-spine);

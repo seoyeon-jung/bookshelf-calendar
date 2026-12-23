@@ -1,4 +1,4 @@
-import { spineColorVar } from "../../shelf/spineSize";
+import { spineColorVar, spineInkVar } from "../../shelf/spineSize";
 import { SpineImage } from "../SpineImage";
 import type { SpineFace } from "../../shelf/library";
 import styles from "./LibrarySpine.module.css";
@@ -39,6 +39,7 @@ export function LibrarySpine({ face, loading, label, selected, onOpen, onImageLo
         height: face.height,
         // 이미지가 24px보다 좁아 남는 폭과, 불러오는 동안의 자리는 책 색으로 채운다
         backgroundColor: spineColorVar(face.colorKey),
+        color: spineInkVar(face.colorKey),
       }}
       aria-label={label}
       aria-haspopup="dialog"

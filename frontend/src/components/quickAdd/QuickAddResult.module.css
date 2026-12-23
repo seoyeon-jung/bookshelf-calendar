@@ -66,7 +66,7 @@
   min-height: var(--tap-min);
   margin-left: 24px; /* 책등(12px) + 간격(12px) 뒤, 제목과 같은 줄에서 시작 */
   font-size: 12px;
-  color: var(--color-wood);
+  color: var(--color-accent);
 }
 
 .link:focus-visible {
