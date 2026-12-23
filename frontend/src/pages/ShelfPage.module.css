@@ -7,8 +7,7 @@
 .monthNav {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 20px 0;
+  padding: 8px 8px 0 20px;
 }
 
 .navButton {
@@ -19,8 +18,8 @@
   width: var(--tap-min);
   height: var(--tap-min);
   color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  background: none;
+  border: none;
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
@@ -33,37 +32,49 @@
 .todayButton {
   flex: none;
   min-height: var(--tap-min);
-  margin-left: auto;
   padding: 0 16px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: none;
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
 
 .monthTitle {
-  margin: 0 4px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-family: var(--font-title);
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
 }
 
 .summary {
-  margin: 10px 20px 0;
-  font-size: 15px;
+  margin: 2px 20px 0;
+  font-size: 16px;
   line-height: 1.5;
+}
+
+.summary a {
+  color: var(--color-accent);
 }
 
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin: 20px 12px 4px;
-  font-size: 11px;
+  margin: 14px 12px 4px;
+  font-size: 13px;
   text-align: center;
   color: var(--color-ink-muted);
+}
+
+/* 날짜 숫자(칸 왼쪽)와 세로줄을 맞춘다 */
+.weekdays span {
+  width: 28px;
 }
 
 .sunday {
@@ -73,12 +84,6 @@
 .weeks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   margin: 0 12px;
-}
-
-.legend {
-  margin: 6px 20px 0;
-  font-size: 11px;
-  color: var(--color-ink-muted);
 }

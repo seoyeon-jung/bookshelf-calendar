@@ -3,7 +3,7 @@ import { deleteLog, updateLog, type UpdateLogRequest } from "./logs";
 
 /**
  * 기록을 고치거나 지운 뒤 다시 불러올 화면 (#73).
- * 캘린더 전체(책등 두께·색 실이 달 경계를 넘는다), 연간 책장, 서재 목록(현재 쪽·회독 정보)
+ * 캘린더 전체(쪽수·이어 읽은 책이 달 경계를 넘는다), 연간 책장, 서재 목록(현재 쪽·회독 정보)
  */
 function invalidateAfterLogEdit(queryClient: QueryClient) {
   return Promise.all([

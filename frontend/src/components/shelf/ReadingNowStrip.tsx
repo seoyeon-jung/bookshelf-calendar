@@ -14,7 +14,7 @@ type ReadingNowStripProps = {
   onOpen: () => void;
 };
 
-/** 첫 화면의 "지금 펼쳐둔 책" 카드 (#75, 시안 Main): 작은 책등 + 제목 2열, 4권까지 + "+N권" */
+/** 첫 화면의 "지금 펼쳐둔 책" 카드 (#75, 시안 Main): 작은 책 + 제목 한 줄씩(제목이 잘리지 않게, #106), 4권까지 + "+N권" */
 export function ReadingNowStrip({ items, limit, colorOf, onOpen }: ReadingNowStripProps) {
   const { shown, more } = readingPreview(items);
   return (

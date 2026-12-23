@@ -1,36 +1,39 @@
 import type { CalendarSpine } from "../../api/calendar";
 import { DAY_NAMES, formatMonthDay, type GridCell } from "../../shelf/date";
-import { weekRibbons } from "../../shelf/ribbons";
-import { spineColorVar } from "../../shelf/spineSize";
-import { Spine } from "./Spine";
+import { weekBooks, type DecorSpot, type LyingBook, type ShelfCell } from "../../shelf/lyingBooks";
+import { spineColorVar, spineInkVar } from "../../shelf/spineSize";
+import { ShelfDecor } from "../ShelfDecor";
 import styles from "./WeekShelf.module.css";
 
-/** 7권 이상이면 책등 사이 간격을 1px로 줄인다 */
-const DENSE_FROM = 7;
+/** 날짜 칸 + 그날 기록 (이웃 달 칸은 비어 있다) */
+export type DayCell = GridCell & ShelfCell<CalendarSpine>;
 
 type WeekShelfProps = {
   /** 이 주의 7칸 (일~토) */
-  cells: GridCell[];
-  /** 날짜 → 그날 책등 */
-  spinesByDate: Map<string, CalendarSpine[]>;
+  cells: DayCell[];
+  /** 이 주의 빈 자리에 놓을 소품 */
+  decor?: DecorSpot;
   today: string;
   selected: string | null;
   /** 날짜를 누르면 호출. 부모가 그날 기록 시트를 연다. 이웃 달 날짜면 그 달로 이동한다 */
   onSelect: (date: string) => void;
 };
 
-/** 주간 선반 한 줄: 날짜 칸 7개 + 선반 판 + 색 실 */
-export function WeekShelf({ cells, spinesByDate, today, selected, onSelect }: WeekShelfProps) {
-  const days = cells.map((c) => ({
-    ...c,
-    spines: c.inMonth ? (spinesByDate.get(c.date) ?? []) : [],
-  }));
-  const { ribbons, laneCount } = weekRibbons(days);
+/** 칸 번호 → 선반 왼쪽에서의 위치 (7칸으로 나눈 %) */
+const colPercent = (cols: number) => `${(cols * 100) / 7}%`;
+
+/**
+ * 주간 선반 한 줄 (#106): 날짜 버튼 7개 위에 눕힌 책을 겹쳐 그린다.
+ * 책은 누를 수 없는 장식이라(pointer-events: none) 어디를 눌러도 그 날짜 버튼이 눌린다.
+ * 층에 못 놓은 책은 날짜 옆 "+N"으로 알리고, 날짜를 누르면 모두 나온다.
+ */
+export function WeekShelf({ cells, decor, today, selected, onSelect }: WeekShelfProps) {
+  const { books, hidden } = weekBooks(cells);
 
   return (
-    <div>
+    <div className={styles.week}>
       <div className={styles.days}>
-        {days.map((d, i) => {
+        {cells.map((d, i) => {
           const future = d.date > today;
           // 이웃 달 날짜도 누를 수 있다 (누르면 그 달로 이동). 미래 날짜만 막는다
           const disabled = future;
@@ -41,6 +44,7 @@ export function WeekShelf({ cells, spinesByDate, today, selected, onSelect }: We
           ].join(" ");
           const numClass = [
             styles.num,
+            d.spines.length > 0 ? styles.hasBooks : "",
             d.inMonth && d.date === today ? styles.today : i === 0 ? styles.sunday : "",
           ].join(" ");
           return (
@@ -55,30 +59,41 @@ export function WeekShelf({ cells, spinesByDate, today, selected, onSelect }: We
               onClick={() => onSelect(d.date)}
             >
               <span className={numClass}>{Number(d.date.slice(8))}</span>
-              <span className={`${styles.spines} ${d.spines.length >= DENSE_FROM ? styles.dense : ""}`}>
-                {d.spines.map((s) => (
-                  <Spine key={`${s.userBookId}-${s.cycleNo}`} spine={s} />
-                ))}
-              </span>
+              {hidden[i] > 0 && <span className={styles.more}>+{hidden[i]}</span>}
             </button>
           );
         })}
       </div>
-      <div className={styles.board} />
-      <div className={styles.lanes} style={{ height: 6 + laneCount * 6 }}>
-        {ribbons.map((r) => (
-          <span
-            key={`${r.userBookId}-${r.cycleNo}-${r.startCol}`}
-            className={styles.ribbon}
-            style={{
-              top: 4 + r.lane * 6,
-              left: `calc(${(r.startCol * 100) / 7}% + 8px)`,
-              width: `calc(${(r.span * 100) / 7}% - 16px)`,
-              backgroundColor: spineColorVar(r.color),
-            }}
-          />
+      <div className={styles.books} aria-hidden="true">
+        {decor && (
+          <span className={styles.decor} style={{ left: colPercent(decor.startCol + decor.span / 2) }}>
+            <ShelfDecor kind={decor.kind} />
+          </span>
+        )}
+        {books.map((b) => (
+          <Book key={`${b.spine.userBookId}-${b.spine.cycleNo}-${b.startCol}`} book={b} />
         ))}
       </div>
+      <div className={styles.board} />
     </div>
+  );
+}
+
+/** 눕힌 책 한 권. 하루짜리는 칸이 좁아 색만, 이틀부터 제목을 쓴다. 책 정보를 못 불러와도 색 책은 그린다 */
+function Book({ book: { spine, startCol, span, layer } }: { book: LyingBook<CalendarSpine> }) {
+  return (
+    <span
+      className={`${styles.book} ${spine.cycleNo >= 2 ? styles.reread : ""}`}
+      style={{
+        left: `calc(${colPercent(startCol)} + 1px)`,
+        width: `calc(${colPercent(span)} - 2px)`,
+        bottom: `calc(${layer} * var(--layer-height))`,
+        color: spineInkVar(spine.color),
+        backgroundColor: spineColorVar(spine.color),
+      }}
+    >
+      {span >= 2 && <span className={styles.bookTitle}>{spine.title}</span>}
+      {span >= 3 && spine.cycleNo >= 2 && <span className={styles.cycle}>{spine.cycleNo}회독</span>}
+    </span>
   );
 }
