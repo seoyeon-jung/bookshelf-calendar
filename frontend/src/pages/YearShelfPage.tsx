@@ -5,21 +5,22 @@ import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useYearShelf } from "../api/useYearShelf";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
-import { MonthShelf } from "../components/yearShelf/MonthShelf";
+import { MonthPile } from "../components/yearShelf/MonthPile";
+import { MonthStack } from "../components/yearShelf/MonthStack";
 import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { todayKst } from "../shelf/date";
 import { fillYearShelf, yearShelfPendingIds } from "../shelf/deferredInfo";
 import { yearSheetTitle, type YearShelfKey } from "../shelf/sheet";
-import { propKind } from "../shelf/yearShelf";
+import { yearDecor, yearLine } from "../shelf/yearShelf";
 import styles from "./YearShelfPage.module.css";
 
 /** 열린 바텀 시트 (#61): 공유 이미지 또는 선반 하나의 책 목록 */
 type Sheet = { kind: "share" } | { kind: "shelf"; key: YearShelfKey };
 
 /**
- * 연간 책장 (/year, #50, 기획서 4.8). 올해 1~12월 선반 12개 + 달 모름 선반.
- * 지금 읽는 책은 12월 선반 끝에 눕혀 두고, 책이 없는 달에는 소품을 둔다. 연도는 올해 고정 (KST).
+ * 연간 책장 (/year, #50, #107). 위는 달마다 몇 권인지, 아래는 두 달씩 한 선반에 눕혀 쌓은 책과 모든 제목.
+ * 지금 읽는 책은 12월 더미 위에 책갈피를 꽂아 두고, 책이 없는 달에는 소품을 둔다. 연도는 올해 고정 (KST).
  */
 export function YearShelfPage() {
   // 올해는 화면을 연 시점 기준 (KST)
@@ -33,13 +34,18 @@ export function YearShelfPage() {
   const canShare = data !== undefined && data.summary.totalFinished > 0;
   // 공유 이미지에 책 제목이 들어가므로 도서 정보를 다 채운 뒤에 저장할 수 있다
   const infoReady = settled;
+  const line = data && yearLine(data.summary);
+  const readingIn = (month: number) => (month === 12 && data ? data.reading : []);
+  const decor = yearDecor(
+    (data?.months ?? []).map(({ month, books }) => ({ month, hasBooks: books.length + readingIn(month).length > 0 })),
+  );
   const selected = sheet?.kind === "shelf" ? sheet.key : null;
 
   const sheetTitle = sheet === null ? "" : sheet.kind === "share" ? "이미지로 저장" : yearSheetTitle(sheet.key, year);
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>나의 {year} 책장</h1>
+      <h1 className={styles.title}>{year} 책장</h1>
 
       {isError ? (
         <p className={styles.summary}>
@@ -53,23 +59,23 @@ export function YearShelfPage() {
         </p>
       ) : isPending ? (
         <p className={styles.summary}>책장을 불러오는 중입니다.</p>
+      ) : canShare && line ? (
+        <p className={styles.summary}>
+          올해 <strong className={styles.total}>{line.total}</strong>
+          {line.rest}
+        </p>
       ) : (
-        // 안내 문장·숫자 카드 3개는 책장을 아래로 밀어내서 없앴다 (#77). 숫자는 공유 이미지에 그대로 있다
-        data?.summary.totalFinished === 0 && <p className={styles.summary}>기억나는 책 3권만 꽂아도 책장이 완성됩니다.</p>
+        <p className={styles.summary}>기억나는 책 3권만 꽂아도 책장이 완성됩니다.</p>
       )}
 
+      {data && canShare && <MonthPile months={data.months} mostReadMonths={data.summary.mostReadMonths} />}
+
       <div className={styles.actions}>
-        <Link to="/year/add" className={`${styles.action} ${styles.actionFilled}`}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          올해 읽은 책 꽂기
-        </Link>
         {/* 공유 이미지 (#54). 완독 0권이면 버튼 없이 위의 안내만 둔다 */}
         {canShare && (
           <button
             type="button"
-            className={`${styles.action} ${styles.actionOutline}`}
+            className={`${styles.action} ${styles.actionFilled}`}
             aria-haspopup="dialog"
             disabled={!infoReady}
             onClick={() => setSheet({ kind: "share" })}
@@ -80,49 +86,53 @@ export function YearShelfPage() {
             {infoReady ? "이미지로 저장" : "책 정보 불러오는 중…"}
           </button>
         )}
+        <Link to="/year/add" className={`${styles.action} ${canShare ? styles.actionPlain : styles.actionFilled}`}>
+          읽은 책 추가
+        </Link>
       </div>
 
       {data && (
-        <section className={styles.frame} aria-label={`${year}년 월별 책장`}>
-          {data.months.map(({ month, books }) => {
-            const reading = month === 12 ? data.reading : [];
-            return (
-              <MonthShelf
-                key={month}
-                label={`${month}월`}
-                name={`${month}월 선반`}
-                books={books}
-                reading={reading}
-                prop={propKind(month)}
-                selected={selected === month}
-                onOpen={() => setSheet({ kind: "shelf", key: month })}
-              />
-            );
-          })}
+        <section className={styles.shelves} aria-label={`${year}년 월별 책장`}>
+          {[0, 2, 4, 6, 8, 10].map((start) => (
+            <div key={start} className={styles.shelf}>
+              {data.months.slice(start, start + 2).map(({ month, books }) => (
+                <MonthStack
+                  key={month}
+                  label={`${month}월`}
+                  name={`${month}월`}
+                  books={books}
+                  reading={readingIn(month)}
+                  decor={decor.get(month)}
+                  highlighted={data.summary.mostReadMonths.includes(month)}
+                  selected={selected === month}
+                  onOpen={() => setSheet({ kind: "shelf", key: month })}
+                />
+              ))}
+            </div>
+          ))}
 
-          {/* 달을 모르는 완독: 12월 아래 선반 하나. 이름은 화면에 표시하지 않는다. 책이 없으면 숨긴다 */}
+          {/* 달을 모르는 완독: 맨 아래 선반 하나를 통째로 쓴다. 책이 없으면 숨긴다 */}
           {data.someday.length > 0 && (
-            <MonthShelf
-              label={null}
-              name="달을 모르는 완독"
-              books={data.someday}
-              prop={null}
-              selected={selected === "someday"}
-              onOpen={() => setSheet({ kind: "shelf", key: "someday" })}
-            />
+            <div className={styles.shelf}>
+              <MonthStack
+                wide
+                label="언젠가"
+                name="달을 모르는 완독"
+                books={data.someday}
+                selected={selected === "someday"}
+                onOpen={() => setSheet({ kind: "shelf", key: "someday" })}
+              />
+            </div>
           )}
         </section>
       )}
 
-      {/* 하단 한 줄 + 출처 (YES24 약관 제6조 ③). 문구와 링크는 서버 응답의 attribution을 그대로 쓴다 */}
+      {data && data.reading.length > 0 && <p className={styles.footnote}>책갈피가 꽂힌 책은 지금 읽는 책입니다</p>}
+      {/* 출처 (YES24 약관 제6조 ③). 문구와 링크는 서버 응답의 attribution을 그대로 쓴다 */}
       {data && (
-        <p className={styles.footnote}>
-          <span>12월 끝에 누운 책은 지금 읽는 책입니다</span>
-          <span aria-hidden="true">·</span>
-          <a className={styles.footnoteLink} href={data.attribution.url} target="_blank" rel="noopener noreferrer">
-            {data.attribution.text}
-          </a>
-        </p>
+        <div className={styles.attribution}>
+          <Attribution attribution={data.attribution} />
+        </div>
       )}
 
       {/* 바텀 시트 (#61). 책 목록 시트에도 출처를 둔다 (시트가 하단 출처를 가린다) */}

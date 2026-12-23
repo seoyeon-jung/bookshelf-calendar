@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { oncePerBook } from "../shelf/yearShelf";
 import { ApiError } from "./client";
-import { getYearShelf } from "./yearShelf";
+import { getYearShelf, type YearShelf } from "./yearShelf";
+
+/** 같은 책은 한 번만 (#107). 여기서 합쳐야 올해 책장·프로필·공유 이미지의 권수가 같다. 함수를 고정해 두면 응답이 바뀔 때만 다시 계산한다 */
+const selectOncePerBook = (shelf: YearShelf): YearShelf => oncePerBook(shelf);
 
 /**
  * 연간 책장 쿼리. 빠른 등록·하루 기록이 성공하면 ["me", "year-shelf"] 전체를 무효화한다.
@@ -11,6 +15,7 @@ export function useYearShelf(year: number, options: { deferInfo?: boolean } = {}
   return useQuery({
     queryKey: deferInfo ? ["me", "year-shelf", year, "deferred"] : ["me", "year-shelf", year],
     queryFn: ({ signal }) => getYearShelf(year, signal, deferInfo),
+    select: selectOncePerBook,
     retry: (failureCount, error) =>
       !(error instanceof ApiError && error.status < 500) && failureCount < 1,
   });

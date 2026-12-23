@@ -1,15 +1,14 @@
 /* 바텀 시트 안 목록 (#61). 월별 책장의 날짜 시트(SelectedDayCard)와 같은 모양 */
 .count {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--color-ink-muted);
 }
 
 .subTitle {
   margin: 16px 0 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--color-ink-sub);
+  font-size: 15px;
+  font-weight: 800;
 }
 
 .list {
@@ -35,20 +34,20 @@
 }
 
 .bookTitle {
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .sub {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--color-ink-muted);
 }
 
 .badge {
   flex: none;
   padding: 1px 5px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--color-badge-ink);
   background: var(--color-accent-soft);
   border-radius: 4px;
@@ -59,6 +58,6 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--tap-min);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-ink-muted);
 }
