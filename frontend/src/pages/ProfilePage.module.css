@@ -1,7 +1,7 @@
 .page {
   flex: 1;
   min-width: 0;
-  padding: 28px 16px 24px;
+  padding: 40px 16px 24px;
 }
 
 /* 하단 탭이 화면 이름을 보여 주므로 제목은 화면 낭독기만 읽는다 (#126) */
@@ -48,7 +48,7 @@
   cursor: pointer;
 }
 
-/* 고양이는 카드 위, 로고 오른쪽 빈자리에 앉는다 */
+/* 고양이는 카드 위, 머리글 닉네임 아래에 앉는다 */
 .card {
   position: relative;
   padding: 20px;

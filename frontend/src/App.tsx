@@ -97,6 +97,8 @@ function HomeLogo() {
 
 /** 로그인한 사용자의 화면 틀: 머리글, 페이지, + 버튼, 하단 탭 */
 function Shell() {
+  // 머리글 닉네임. App이 이미 불러온 값이라 새로 요청하지 않고, 닉네임을 바꾸면 함께 바뀐다
+  const me = useQuery(meQueryOptions);
   // 빠른 등록(/year/add)은 페이지 안에 뒤로 가기 머리글이 있어 공통 로고 머리글을 숨긴다 (#60)
   const hideHeader = useMatch("/year/add") !== null;
   // + 버튼은 모든 화면에 떠 있다 (#105). 누르면 기록 팝업을 연다 (#109). 책장에서 고른 지난 날은 주소(?date=)로 받는다
@@ -115,6 +117,11 @@ function Shell() {
       {!hideHeader && (
         <header className={styles.header}>
           <HomeLogo />
+          {me.data && (
+            <Link to="/profile" className={styles.nickname} aria-label={`${me.data.nickname}, 프로필로 가기`}>
+              <span>{me.data.nickname}</span>
+            </Link>
+          )}
         </header>
       )}
       <Routes>
