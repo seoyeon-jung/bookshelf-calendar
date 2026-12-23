@@ -1,0 +1,105 @@
+/* 한 달 = 버튼. 책이 적어도 터치 영역 44px 이상 */
+.month {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  border-radius: 8px 8px 0 0;
+  cursor: pointer;
+}
+
+.month:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.selected {
+  background: var(--color-selected);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 2px 2px;
+}
+
+.label {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.most {
+  color: var(--color-accent);
+}
+
+.count {
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+.decor {
+  padding-left: 14px;
+  line-height: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wide .stack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+}
+
+/* 두께 22px·제목 13px 아래로 줄이지 않는다 (#107) */
+.book {
+  display: flex;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 8px 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.4px;
+  border-radius: 4px;
+  box-shadow:
+    inset 5px 0 0 var(--color-selected),
+    var(--shadow-spine);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reread {
+  flex: none;
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+/* 지금 읽는 책의 책갈피 */
+.bookmark {
+  flex: none;
+  width: 7px;
+  margin-left: 6px;
+  background: var(--prop-pink-deep);
+}

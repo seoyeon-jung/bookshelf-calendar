@@ -129,7 +129,7 @@ const TITLE_MAX_FONT = 18;
 /** 공유 이미지 출처 표기 (작게, 고정 문구) */
 export const SHARE_ATTRIBUTION = "도서 정보: 예스24";
 
-/** 소품 기준 크기(화면 px). ShelfProp.module.css와 비슷한 크기 */
+/** 소품 기준 크기(화면 px) */
 const PROP_SIZE: Record<PropKind, { w: number; h: number }> = {
   plant: { w: 20, h: 44 },
   bookend: { w: 22, h: 34 },

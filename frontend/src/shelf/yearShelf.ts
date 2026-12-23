@@ -1,8 +1,8 @@
 /**
  * 연간 책장 계산 (#50, 기획서 4.8): 요약 문구, 완독 시점 문구, 선반 한 칸에 책등 맞추기, 빈 선반 소품.
+ * 올해 책장 화면은 눕힌 책(아래 #107)을 쓰고, 세운 책등 계산(fitSpines 등)은 공유 이미지·빠른 등록이 쓴다.
  * (Node 확인 스크립트에서도 import하므로 확장자를 붙인 shelf/* 파일만 import한다)
  */
-import { ratioWidth, widthCapFor } from "./spineImage.ts";
 
 /** 연간 책장 책등 기본 두께(px). 연간 책장에는 쪽수가 없어서 한 가지 두께로 꽂는다 */
 export const YEAR_SPINE_WIDTH = 14;
@@ -84,11 +84,6 @@ export function yearStats(summary: StatsInput): YearStats {
   };
 }
 
-/** 선반 오른쪽 위 완독 권수 "3권". 0권이면 null (소품이 있는 빈 선반은 숨긴다) */
-export function shelfCountLabel(count: number): string | null {
-  return count > 0 ? `${count}권` : null;
-}
-
 /**
  * 카드의 완독 시점 문구. MONTH·YEAR의 finishedAt은 그 달 1일·그 해 1월 1일이라 날짜로 보여 주지 않는다.
  * DAY "3월 14일 완독", MONTH "3월 중 완독", YEAR "2026 완독"
@@ -164,94 +159,97 @@ export function propKind(month: number): PropKind {
   return PROP_KINDS[(((month - 1) % 3) + 3) % 3];
 }
 
-// ---- 실제 비율 책등 (#79) ----
-// 연간 책장은 책 1권이 한 번만 놓이므로 서재처럼 실제 판형 비율로 그린다.
-// 선반 13칸이 한 화면에 이어져야 해서 서재(0.75px/mm)보다 작게 1mm = 0.25px로, 지금 책등 영역 높이(58px) 안에 넣는다.
-// [추측] 배율·기본값은 390px 화면 기준으로 정한 값
+// ---- 같은 책은 한 번만 (#107) ----
 
-export const YEAR_PX_PER_MM = 0.25;
-export const YEAR_HEIGHT_MIN = 40;
-/** 세로를 모를 때의 높이(px) = 200mm */
-export const YEAR_HEIGHT_DEFAULT = 50;
-/** 두께를 모를 때의 폭(px) = 20mm */
-export const YEAR_WIDTH_DEFAULT = 5;
+type CycleOf = { userBookId: number; cycleNo: number };
 
-/** 책 세로(mm) → 책등 높이(px). 0.25px/mm, 40~58px(책등 영역 높이), 모르면(null, 0 이하) 50px */
-export function yearSpineHeight(lengthMm: number | null): number {
-  if (lengthMm === null || lengthMm <= 0) return YEAR_HEIGHT_DEFAULT;
-  const h = Math.round(lengthMm * YEAR_PX_PER_MM);
-  return Math.min(SHELF_SPINE_AREA, Math.max(YEAR_HEIGHT_MIN, h));
-}
-
-/** 이미지를 불러오기 전·대체 책등의 폭: 두께(mm) × 0.25px, 최소 4px, 상한 높이 × 0.35, 모르면 5px */
-export function yearSpineWidth(thicknessMm: number | null, height: number): number {
-  if (thicknessMm === null || thicknessMm <= 0) return YEAR_WIDTH_DEFAULT;
-  const w = Math.round(thicknessMm * YEAR_PX_PER_MM);
-  return Math.min(widthCapFor(height), Math.max(YEAR_SPINE_MIN_WIDTH, w));
-}
-
-/** 책등 이미지를 불러온 뒤의 폭: 이미지 폭/높이 × 책등 높이, 최소 4px, 상한 높이 × 0.35 */
-export function yearImageWidth(naturalWidth: number, naturalHeight: number, height: number): number {
-  const w = ratioWidth(naturalWidth, naturalHeight, height);
-  return Math.min(widthCapFor(height), Math.max(YEAR_SPINE_MIN_WIDTH, w));
-}
-
-export type VariableSpineFit = {
-  /** 그릴 책들의 폭(px). 앞에서부터 visible권 */
-  widths: number[];
-  visible: number;
-  /** 다 못 꽂아서 "+N"으로 보여 줄 책 수 */
-  hidden: number;
+type OncePerBookInput = {
+  months: { month: number; books: CycleOf[] }[];
+  someday: CycleOf[];
+  reading: CycleOf[];
+  summary: { totalFinished: number; mostReadMonths: number[]; mostReadCount: number; rereadBooks: number };
 };
 
 /**
- * 폭이 서로 다른 책등을 선반 한 칸(available)에 꽂는다 (fitSpines의 가변 폭 판).
- * - 원래 폭으로 들어가면 그대로
- * - 넘치면 모든 책을 같은 비율로 줄이되(내림) 최소 폭(4px) 아래로는 줄이지 않는다.
- *   최소 폭에 닿은 책은 4px로 두고, 남는 너비를 나머지 책에 같은 비율로 다시 나눈다 (두꺼운 책이 더 얇아지지 않음)
- * - 모두 최소 폭이어도 넘치면 앞에서부터 들어가는 만큼만 최소 폭으로 그리고 나머지는 "+N" (배지 너비 포함)
+ * 서버는 회독(다시 읽기)마다 한 권씩 주므로, 같은 책은 한 번만 남기고 권수도 책 수로 다시 센다.
+ * - 달을 아는 완독이 있으면 그중 마지막 달, 없으면 달 모름('언젠가'). 같은 자리에 둘이면 마지막 회독을 남긴다
+ * - 회독 수는 올해 끝낸 회독 중 가장 큰 값 ("2회독" 표시)
+ * - 올해 완독한 책을 지금 다시 읽는 중이면 완독한 자리에만 둔다
+ * 화면에서만 합친다 (회독 기록은 서버에 그대로 있다)
  */
-export function fitVariableSpines(widths: number[], available: number): VariableSpineFit {
-  const n = widths.length;
-  if (n === 0) return { widths: [], visible: 0, hidden: 0 };
-  const gaps = YEAR_SPINE_GAP * (n - 1);
-  const total = widths.reduce((a, b) => a + b, 0);
-  if (total + gaps <= available) return { widths: [...widths], visible: n, hidden: 0 };
-
-  if (n * YEAR_SPINE_MIN_WIDTH + gaps <= available) {
-    const fixed = new Array<boolean>(n).fill(false);
-    let result = widths.map((w) => Math.max(YEAR_SPINE_MIN_WIDTH, w));
-    // 최소 폭에 닿는 책이 생길 때마다 그 책을 고정하고 다시 나눈다 (최대 n번)
-    for (let round = 0; round < n; round++) {
-      const fixedCount = fixed.filter(Boolean).length;
-      const free = available - gaps - fixedCount * YEAR_SPINE_MIN_WIDTH;
-      const rest = widths.reduce((sum, w, i) => (fixed[i] ? sum : sum + w), 0);
-      const k = rest > 0 ? free / rest : 0;
-      let newlyFixed = false;
-      result = widths.map((w, i) => {
-        if (fixed[i]) return YEAR_SPINE_MIN_WIDTH;
-        const scaled = Math.floor(w * k);
-        if (scaled < YEAR_SPINE_MIN_WIDTH) {
-          fixed[i] = true;
-          newlyFixed = true;
-          return YEAR_SPINE_MIN_WIDTH;
-        }
-        return Math.min(w, scaled);
-      });
-      if (!newlyFixed) break;
+export function oncePerBook<S extends OncePerBookInput>(shelf: S): S {
+  type Book = S["months"][number]["books"][number];
+  const kept = new Map<number, Book>();
+  const maxCycle = new Map<number, number>();
+  // 달 모름 → 1월 → 12월 순서로 덮어쓰면 마지막 달의 회독이 남는다
+  for (const books of [shelf.someday, ...shelf.months.map((m) => m.books)]) {
+    const here = new Map<number, Book>();
+    for (const b of books) {
+      const before = here.get(b.userBookId);
+      if (!before || b.cycleNo > before.cycleNo) here.set(b.userBookId, b);
+      maxCycle.set(b.userBookId, Math.max(maxCycle.get(b.userBookId) ?? 0, b.cycleNo));
     }
-    return { widths: result, visible: n, hidden: 0 };
+    for (const [id, b] of here) kept.set(id, b);
   }
+  const once = <T extends CycleOf>(books: T[]): T[] =>
+    books
+      .filter((b) => kept.get(b.userBookId) === b)
+      .map((b) => ({ ...b, cycleNo: maxCycle.get(b.userBookId) ?? b.cycleNo }));
 
-  // v권 + "+N" = v*(최소 폭+간격) + 배지 너비 ≤ available (fitSpines와 같은 계산)
-  const step = YEAR_SPINE_MIN_WIDTH + YEAR_SPINE_GAP;
-  const visible = Math.max(0, Math.min(n, Math.floor((available - MORE_BADGE_WIDTH) / step)));
-  return { widths: new Array<number>(visible).fill(YEAR_SPINE_MIN_WIDTH), visible, hidden: n - visible };
+  const months = shelf.months.map((m) => ({ ...m, books: once(m.books) }));
+  const mostReadCount = Math.max(0, ...months.map((m) => m.books.length));
+  return {
+    ...shelf,
+    months,
+    someday: once(shelf.someday),
+    reading: shelf.reading.filter((b) => !kept.has(b.userBookId)),
+    summary: {
+      ...shelf.summary,
+      totalFinished: kept.size,
+      mostReadCount,
+      mostReadMonths: mostReadCount === 0 ? [] : months.filter((m) => m.books.length === mostReadCount).map((m) => m.month),
+    },
+  };
 }
 
-/** fitVariableSpines 결과가 차지하는 너비(px). 확인 스크립트와 화면 계산에 같이 쓴다 */
-export function variableSpinesWidth(fit: VariableSpineFit): number {
-  const spines = fit.widths.reduce((a, b) => a + b, 0) + Math.max(0, fit.visible - 1) * YEAR_SPINE_GAP;
-  if (fit.hidden === 0) return spines;
-  return spines + (fit.visible > 0 ? YEAR_SPINE_GAP : 0) + MORE_BADGE_WIDTH;
+/** 제목 아래 한 줄: "올해 40권을 읽었고, 7월에 가장 많이 읽었습니다". 네 달 이상 같으면 길기만 해서 달은 뺀다 */
+export function yearLine(summary: Pick<SummaryInput, "totalFinished" | "mostReadMonths">): { total: string; rest: string } {
+  const most = summary.mostReadMonths;
+  return {
+    total: `${summary.totalFinished}권`,
+    rest:
+      most.length > 0 && most.length <= 3
+        ? `을 읽었고, ${most.map((m) => `${m}월`).join("·")}에 가장 많이 읽었습니다`
+        : "을 읽었습니다",
+  };
+}
+
+// ---- 권수 카드의 작은 책 더미 (#107) ----
+
+/** 더미 영역 높이(px). 가장 많이 읽은 달의 더미가 이 높이를 넘지 않는다 */
+export const PILE_HEIGHT = 72;
+
+/** 더미에 쌓는 책 한 권의 두께와 틈(px). 많이 읽은 달이 있으면 모든 달을 같은 비율로 얇게 해서 달끼리 비교되게 한다 */
+export function pileBook(most: number): { height: number; gap: number } {
+  const step = Math.min(8, PILE_HEIGHT / Math.max(1, most));
+  const gap = step >= 3 ? 1 : 0;
+  return { height: step - gap, gap };
+}
+
+/** 눕힌 책의 길이(칸 너비의 %). 분량이 큰 책일수록 길다 */
+const LENGTH_BY_LEVEL: Record<number, number> = { 1: 85, 2: 90, 3: 95, 4: 100 };
+
+export function lyingLength(heightLevel: number): number {
+  return LENGTH_BY_LEVEL[heightLevel] ?? LENGTH_BY_LEVEL[2];
+}
+
+export type YearDecorKind = "cat" | "plant" | "mug" | "lamp";
+
+const DECOR_KINDS: YearDecorKind[] = ["cat", "plant", "mug", "lamp"];
+
+/** 책이 없는 달에 놓을 소품. 연초에 빈 달이 많아도 어수선하지 않게 고르게 네 개까지만 */
+export function yearDecor(months: { month: number; hasBooks: boolean }[]): Map<number, YearDecorKind> {
+  const empty = months.filter((m) => !m.hasBooks).map((m) => m.month);
+  const count = Math.min(DECOR_KINDS.length, empty.length);
+  return new Map(DECOR_KINDS.slice(0, count).map((kind, i) => [empty[Math.floor((i * empty.length) / count)], kind]));
 }

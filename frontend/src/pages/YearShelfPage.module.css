@@ -1,28 +1,35 @@
 .page {
   flex: 1;
   min-width: 0;
-  padding: 12px 20px 32px;
+  padding: 14px 16px 32px;
 }
 
 .title {
-  margin: 0;
+  margin: 0 4px;
   font-family: var(--font-title);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: 34px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
 }
 
 .summary {
-  margin: 14px 0 0;
-  font-size: 15px;
+  margin: 4px 4px 0;
+  font-size: 16px;
   line-height: 1.5;
+  word-break: keep-all;
 }
 
-/* 버튼 2개 나란히: 48px 알약 (터치 44px 이상). 완독 0권이면 꽂기 버튼만 전체 너비 */
+.total {
+  font-weight: 900;
+  color: var(--color-accent);
+}
+
+/* 버튼 2개 나란히 48px (터치 44px 이상). 완독 0권이면 추가 버튼만 전체 너비 */
 .actions {
   display: flex;
-  gap: 10px;
-  margin-top: 16px;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .action {
@@ -33,26 +40,25 @@
   gap: 6px;
   min-width: 0;
   height: 48px;
-  padding: 0 12px;
+  padding: 0 8px;
   font: inherit;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 800;
   white-space: nowrap;
   text-decoration: none;
-  border-radius: var(--radius-pill);
+  border: none;
+  border-radius: 16px;
   cursor: pointer;
 }
 
 .actionFilled {
-  color: var(--color-bg);
-  background: var(--color-ink);
-  border: 1px solid var(--color-ink);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
 }
 
-.actionOutline {
+.actionPlain {
   color: var(--color-ink);
-  background: transparent;
-  border: 1px solid var(--color-ink);
+  background: var(--color-surface);
 }
 
 /* 도서 정보를 채우는 동안 (#98): 공유 이미지에 제목이 들어가므로 다 채운 뒤에 누를 수 있다 */
@@ -61,33 +67,27 @@
   cursor: default;
 }
 
-/* 선반 12개 + 달 모름 선반을 진한 나무 틀로 감싼다. 가로 스크롤 없음 */
-.frame {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  margin-top: 20px;
-  padding: 10px;
-  background: var(--color-wood-dark);
-  border-radius: 10px;
-  box-shadow: var(--shadow-shelf-frame);
+.shelves {
+  margin-top: 6px;
 }
 
-/* 하단 한 줄. 출처 링크는 터치 영역 44px 이상 */
+/* 한 선반에 두 달. 받침은 아래 테두리 */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 4px 0;
+  border-bottom: 7px solid var(--color-wood);
+  border-radius: 0 0 4px 4px;
+}
+
 .footnote {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 4px;
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: var(--color-ink-muted);
+  margin: 12px 0 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--color-ink-sub);
 }
 
-.footnoteLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap-min);
-  color: var(--color-ink-muted);
+.attribution {
+  text-align: center;
 }
