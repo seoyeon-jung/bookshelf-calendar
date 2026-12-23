@@ -157,3 +157,16 @@ export function changeBookStatus(userBookId: number, status: UserBookStatus): Pr
 export function rereadBook(userBookId: number): Promise<ChangeStatusResponse> {
   return api<ChangeStatusResponse>(`/me/books/${userBookId}/reread`, { method: "POST" });
 }
+
+/** 서재에서 빼면 함께 지워지는 하루 기록 수와 회독 수 */
+export type DeletePreview = { logCount: number; cycleCount: number };
+
+/** GET /api/me/books/{userBookId}/delete-preview (#128). 남의 id·없는 id는 404 */
+export function getDeletePreview(userBookId: number, signal?: AbortSignal): Promise<DeletePreview> {
+  return api<DeletePreview>(`/me/books/${userBookId}/delete-preview`, { signal });
+}
+
+/** DELETE /api/me/books/{userBookId}: 서재에서 빼기 (#128). 회독과 하루 기록도 함께 지워진다 */
+export function deleteBook(userBookId: number): Promise<void> {
+  return api<void>(`/me/books/${userBookId}`, { method: "DELETE" });
+}

@@ -365,3 +365,16 @@ export function readingStatusOf(
   const item = readingItems.find((b) => b.userBookId === userBookId);
   return item && item.currentCycle?.cycleNo === cycleNo ? "READING" : null;
 }
+
+/**
+ * 서재에서 뺄 때 함께 지워지는 것 (#128). 회독은 읽는 중에도 1개라 수를 그대로 쓰지 않고,
+ * 완독이거나 회독이 2개 이상(다시 읽는 중)일 때만 "완독 기록"이 있다고 알린다
+ */
+export function removeBookText(status: LibraryStatus, preview: { logCount: number; cycleCount: number }): string {
+  const parts = [
+    preview.logCount > 0 ? `하루 기록 ${preview.logCount}개` : null,
+    status === "DONE" || preview.cycleCount > 1 ? "완독 기록" : null,
+  ].filter((part) => part !== null);
+  if (parts.length === 0) return "아직 남긴 기록이 없어 서재에서만 빠집니다.";
+  return `${parts.join("와 ")}도 함께 지워지고 되돌릴 수 없습니다.`;
+}
