@@ -1,5 +1,7 @@
-import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
 import { Logo } from "./components/Logo";
+import { RecordSheet } from "./components/log/RecordSheet";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -7,7 +9,7 @@ import { ShelfPage } from "./pages/ShelfPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
-import { addLogPath } from "./shelf/logForm";
+import { parseReadDateParam } from "./shelf/logForm";
 import { parseYearParam } from "./shelf/year";
 import styles from "./App.module.css";
 
@@ -51,15 +53,24 @@ function YearBadge() {
 export default function App() {
   // 빠른 등록(/year/add)은 페이지 안에 뒤로 가기 머리글이 있어 공통 로고 머리글을 숨긴다 (#60)
   const hideHeader = useMatch("/year/add") !== null;
-  // + 버튼은 모든 화면에 떠 있다 (#105). 책장에서 고른 지난 날은 주소(?date=)로 받는다
+  // + 버튼은 모든 화면에 떠 있다 (#105). 누르면 기록 팝업을 연다 (#109). 책장에서 고른 지난 날은 주소(?date=)로 받는다
   const { pathname, search } = useLocation();
-  const addPath = addLogPath(pathname, new URLSearchParams(search).get("date"), todayKst());
+  const navigate = useNavigate();
+  const [recordOpen, setRecordOpen] = useState(false);
+  const pickedDate = pathname === "/" ? parseReadDateParam(new URLSearchParams(search).get("date"), todayKst()) : null;
+  const handleSaved = (date: string) => {
+    setRecordOpen(false);
+    // 꽂은 날의 책장으로. 이미 책장이면 뒤로 가기가 늘지 않게 바꾸기만 한다. state는 책장에게 그 날을 다시 고르라는 표시
+    navigate(`/?date=${date}`, { replace: pathname === "/", state: { recordedAt: Date.now() } });
+  };
 
   return (
     <>
       {!hideHeader && (
         <header className={styles.header}>
-          <Logo />
+          <Link to="/" className={styles.home} aria-label="독서잉, 책장으로 가기">
+            <Logo />
+          </Link>
           <Routes>
             <Route path="/year" element={<YearBadge />} />
             <Route path="*" element={null} />
@@ -79,12 +90,15 @@ export default function App() {
       {/* 어느 화면에서나 기록을 시작하는 떠 있는 버튼 (#105). 기록 화면 자신에서는 필요 없어 숨긴다 */}
       {pathname !== "/add" && (
         <div className={styles.addArea}>
-          <Link to={addPath} className={styles.add} aria-label="오늘 읽은 책 꽂기">
+          <button type="button" className={styles.add} aria-haspopup="dialog" aria-label="읽은 책 꽂기" onClick={() => setRecordOpen(true)}>
             <svg {...iconProps} strokeWidth={2.4} strokeLinecap="round">
               <path d="M12 5v14M5 12h14" />
             </svg>
-          </Link>
+          </button>
         </div>
+      )}
+      {recordOpen && (
+        <RecordSheet initialDate={pickedDate} onClose={() => setRecordOpen(false)} onSaved={handleSaved} />
       )}
       <nav className={styles.tabBar}>
         <NavLink to="/" end className={styles.tab}>

@@ -31,7 +31,7 @@ export function parseReadDateParam(raw: string | null, today: string): string | 
 }
 
 /**
- * 하단 + 버튼의 주소 (#105). 책장(/)에서 지난 날을 골라 두었으면 그 날로 기록을 시작한다.
+ * 기록 화면 주소 (#105, #109: 팝업의 "다른 책 찾기"). 책장(/)에서 지난 날을 골라 두었으면 그 날로 기록을 시작한다.
  * 고른 날은 책장이 주소의 ?date=에 남긴다. 오늘·미래·잘못된 값, 다른 화면이면 기본값(오늘)
  */
 export function addLogPath(pathname: string, date: string | null, today: string): string {
@@ -54,6 +54,22 @@ export function parsePageInput(text: string): number | null | undefined {
  */
 export function finishLabel(date: string, today: string): string {
   return date === today ? "오늘 다 읽었습니다 (완독)" : "이날 다 읽었습니다 (완독)";
+}
+
+/** 기록 화면 제목 (#109). 지난 날짜에 "오늘"이라고 하지 않는다 */
+export function logHeading(date: string, today: string): string {
+  return date === today ? "오늘 읽은 책 꽂기" : "이날 읽은 책 꽂기";
+}
+
+/** 그날 꽂힌 기록에서 겹침을 보는 데 쓰는 필드 (달력 응답 책등과 구조가 같다) */
+export type LoggedSpine = { userBookId: number; cycleNo: number };
+
+/**
+ * 그날 이미 꽂은 책인지 (#109). 서버 규칙(회독·날짜마다 기록 하나)과 같이 회독까지 비교한다:
+ * 그날 완독하고 다시 읽기 시작한 책은 새 회독이라 또 꽂을 수 있다
+ */
+export function isLoggedOn(spines: readonly LoggedSpine[], userBookId: number, cycleNo: number | undefined): boolean {
+  return spines.some((s) => s.userBookId === userBookId && s.cycleNo === cycleNo);
 }
 
 /** 화면 입력값 (input은 문자열) */

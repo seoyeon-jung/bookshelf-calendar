@@ -28,3 +28,13 @@ export function yearSheetTitle(key: YearShelfKey, year: number): string {
 export function isBackdropTap(downTarget: unknown, upTarget: unknown, layer: unknown): boolean {
   return downTarget !== null && downTarget === layer && upTarget === layer;
 }
+
+/**
+ * 화면 키패드가 창을 가린 높이(px) (#109). 휴대폰 브라우저는 키패드가 올라와도 화면 아래에 붙인 창을 옮겨 주지 않아 직접 잰다.
+ * 확대해서 보는 중이면 보이는 높이가 줄어도 키패드가 아니고, 아주 작은 차이는 주소창이 접히는 것이라 0으로 본다
+ */
+export function keyboardInset(fullHeight: number, view: { height: number; offsetTop: number; scale: number }): number {
+  if (view.scale > 1.01) return 0;
+  const covered = Math.round(fullHeight - view.height - view.offsetTop);
+  return covered > 80 ? covered : 0;
+}

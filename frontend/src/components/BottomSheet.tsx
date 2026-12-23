@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
-import { isBackdropTap } from "../shelf/sheet";
+import { isBackdropTap, keyboardInset } from "../shelf/sheet";
 import styles from "./BottomSheet.module.css";
 
 type BottomSheetProps = {
@@ -36,6 +36,22 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
     } else if (!open && dialog.open) {
       dialog.close();
     }
+  }, [open]);
+
+  // 키패드가 올라오면 가린 만큼 시트를 올린다 (#109). 값은 CSS 변수로만 넘겨 다시 그리지 않는다
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const view = window.visualViewport;
+    if (!open || !dialog || !view) return;
+    const update = () => dialog.style.setProperty("--keyboard-inset", `${keyboardInset(dialog.offsetHeight, view)}px`);
+    update();
+    view.addEventListener("resize", update);
+    view.addEventListener("scroll", update);
+    return () => {
+      view.removeEventListener("resize", update);
+      view.removeEventListener("scroll", update);
+      dialog.style.removeProperty("--keyboard-inset");
+    };
   }, [open]);
 
   // Esc·dialog.close() 모두 close 이벤트로 온다. 연 버튼이 화면에 그대로 있을 때만 포커스를 돌려준다
