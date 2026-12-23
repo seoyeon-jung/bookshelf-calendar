@@ -1,6 +1,6 @@
 import type { ReadingBook, ShelfBook } from "../../api/yearShelf";
 import { yearFinishedLabel } from "../../shelf/yearShelf";
-import { MiniSpine } from "../shelf/Spine";
+import { BookCover } from "../BookCover";
 import styles from "./YearBookCard.module.css";
 
 type YearBookCardProps = {
@@ -26,7 +26,7 @@ export function YearBookCard({ books, reading = [] }: YearBookCardProps) {
         <ul className={styles.list}>
           {books.map((b) => (
             <li key={`${b.userBookId}-${b.cycleNo}`} className={styles.item}>
-              <MiniSpine color={b.color} reread={b.cycleNo >= 2} />
+              <BookCover coverUrl={b.coverUrl} color={b.color} />
               <div className={styles.body}>
                 <span className={styles.bookTitle}>{titleOf(b)}</span>
                 <span className={styles.sub}>{yearFinishedLabel(b.finishedAt, b.finishedPrecision)}</span>
@@ -47,7 +47,7 @@ export function YearBookCard({ books, reading = [] }: YearBookCardProps) {
           <ul className={styles.list}>
             {reading.map((b) => (
               <li key={`${b.userBookId}-${b.cycleNo}`} className={styles.item}>
-                <MiniSpine color={b.color} reread={b.cycleNo >= 2} />
+                <BookCover coverUrl={b.coverUrl} color={b.color} />
                 <div className={styles.body}>
                   <span className={styles.bookTitle}>{titleOf(b)}</span>
                 </div>

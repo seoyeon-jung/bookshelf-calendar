@@ -12,6 +12,7 @@ export type UnavailableReason = "NOT_FOUND" | "TEMPORARY" | "PENDING";
 /** 채우기에 쓰는 도서 정보 필드 (MyBookInfo와 구조가 같으면 그대로 넘길 수 있다) */
 export type InfoFields = {
   title: string | null;
+  coverUrl: string | null;
   spineUrl: string | null;
   /** 세로 mm */
   length: number | null;
@@ -78,13 +79,14 @@ export function fillListItem<I, T extends Pending & { bookInfo: I | null }>(
 
 type ShelfBookLike = Pending & {
   title: string | null;
+  coverUrl: string | null;
   spineUrl: string | null;
   lengthMm: number | null;
   thicknessMm: number | null;
   heightLevel: number;
 };
 
-/** 연간 책장 책 1권 채우기: 제목·책등 이미지·판형·분량 단계를 도서 정보 API 결과로. PENDING이 아니면 그대로 */
+/** 연간 책장 책 1권 채우기: 제목·표지·책등 이미지·판형·분량 단계를 도서 정보 API 결과로. PENDING이 아니면 그대로 */
 export function fillShelfBook<T extends ShelfBookLike>(
   book: T,
   fills: ReadonlyMap<number, InfoFill<InfoFields>>,
@@ -97,6 +99,7 @@ export function fillShelfBook<T extends ShelfBookLike>(
   return {
     ...book,
     title: info?.title ?? null,
+    coverUrl: info?.coverUrl ?? null,
     spineUrl: info?.spineUrl ?? null,
     lengthMm: info?.length ?? null,
     thicknessMm: info?.height ?? null,

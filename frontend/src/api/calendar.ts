@@ -35,6 +35,8 @@ export type CalendarSpine = {
   memo: string | null;
   /** 예스24 책등 이미지 주소 (#79, 화면 표시만). 조회 실패·CUSTOM은 null */
   spineUrl: string | null;
+  /** 예스24 표지 이미지 주소 (#117, 화면 표시만). 조회 실패·CUSTOM은 null */
+  coverUrl: string | null;
 };
 
 export type CalendarDay = {

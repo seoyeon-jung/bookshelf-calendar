@@ -27,7 +27,7 @@ function check(name: string, fn: () => void) {
 
 /** 테스트용 도서 정보 (가짜 값) */
 function info(title: string): InfoFields {
-  return { title, spineUrl: `spine-${title}`, length: 210, height: 18 };
+  return { title, coverUrl: `cover-${title}`, spineUrl: `spine-${title}`, length: 210, height: 18 };
 }
 
 function fill(userBookId: number, bookInfo: InfoFields | null, reason: UnavailableReason | null = null, heightLevel = 3) {
@@ -38,6 +38,7 @@ function shelfBook(userBookId: number, reason: UnavailableReason | null) {
   return {
     userBookId,
     title: reason === null ? "이미 있음" : null,
+    coverUrl: null,
     spineUrl: null,
     lengthMm: null,
     thicknessMm: null,
@@ -90,6 +91,7 @@ check("연간 책장 책: 제목·책등·판형·분량 단계를 채운다", (
   const b = fillShelfBook(shelfBook(1, "PENDING"), fills, false);
   assert.equal(b.title, "A");
   assert.equal(b.spineUrl, "spine-A");
+  assert.equal(b.coverUrl, "cover-A");
   assert.equal(b.lengthMm, 210);
   assert.equal(b.thicknessMm, 18);
   assert.equal(b.heightLevel, 4);

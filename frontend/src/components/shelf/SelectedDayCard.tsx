@@ -3,8 +3,8 @@ import type { BookSearchAttribution } from "../../api/books";
 import type { CalendarSpine } from "../../api/calendar";
 import type { UserBookStatus } from "../../api/myBooks";
 import { Attribution } from "../Attribution";
+import { BookCover } from "../BookCover";
 import { BookStatusActions, StatusNotice, type StatusNoticeValue } from "../BookStatusActions";
-import { MiniSpine } from "./Spine";
 import styles from "./SelectedDayCard.module.css";
 
 type SelectedDayCardProps = {
@@ -48,7 +48,7 @@ export function SelectedDayCard({ loading = false, future = false, spines, attri
               <li key={s.logId} className={styles.entry}>
                 <div className={styles.item}>
                   <button type="button" className={styles.edit} onClick={() => onEdit(s)}>
-                    <MiniSpine color={s.color} reread={s.cycleNo >= 2} />
+                    <BookCover coverUrl={s.coverUrl} color={s.color} />
                     <span className={styles.body}>
                       <span className={styles.bookTitle}>{s.title ?? "도서 정보를 불러오지 못했습니다"}</span>
                       {(s.pagesRead !== null || s.memo !== null) && (
