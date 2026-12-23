@@ -102,3 +102,9 @@ export function logEditErrorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : undefined;
   return logEditErrorText(code) ?? quickDoneErrorMessage(error);
 }
+
+/** 서재에서 빼기 실패 문구 (#128). 다른 기기에서 이미 뺀 책이면 404다 */
+export function removeBookErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === "NOT_FOUND") return "이미 서재에 없는 책입니다. 새로고침해 주세요.";
+  return quickDoneErrorMessage(error);
+}

@@ -25,6 +25,7 @@ import {
   SPINE_WIDTH_MIN,
   spineWidthMax,
   coverColorSeed,
+  removeBookText,
   cycleText,
   emptyShelfText,
   groupShelves,
@@ -462,6 +463,15 @@ check("달력 기록의 상태: 읽는 중 목록의 같은 책·같은 회독�
   // 읽는 중 목록에 없는 책 (잠시 멈춤·완독)
   assert.equal(readingStatusOf(reading, 3, 1), null);
   assert.equal(readingStatusOf([], 1, 1), null);
+});
+
+check("서재에서 뺄 때 함께 지워지는 것 (#128)", () => {
+  assert.equal(removeBookText("DONE", { logCount: 12, cycleCount: 1 }), "하루 기록 12개와 완독 기록도 함께 지워지고 되돌릴 수 없습니다.");
+  assert.equal(removeBookText("DONE", { logCount: 0, cycleCount: 1 }), "완독 기록도 함께 지워지고 되돌릴 수 없습니다.");
+  // 읽는 중에도 회독은 1개지만 완독한 적은 없다
+  assert.equal(removeBookText("READING", { logCount: 3, cycleCount: 1 }), "하루 기록 3개도 함께 지워지고 되돌릴 수 없습니다.");
+  assert.equal(removeBookText("READING", { logCount: 3, cycleCount: 2 }), "하루 기록 3개와 완독 기록도 함께 지워지고 되돌릴 수 없습니다.");
+  assert.equal(removeBookText("WISH", { logCount: 0, cycleCount: 0 }), "아직 남긴 기록이 없어 서재에서만 빠집니다.");
 });
 
 console.log(`\n${passed}개 확인 통과`);

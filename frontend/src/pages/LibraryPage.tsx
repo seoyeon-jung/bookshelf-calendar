@@ -113,7 +113,7 @@ export function LibraryPage() {
       )}
 
       <BottomSheet open={openBook !== null} onClose={() => setOpenId(null)} title={openBook ? libraryBookTitle(openBook) : ""}>
-        {openBook && <LibraryBookSheet book={openBook} />}
+        {openBook && <LibraryBookSheet book={openBook} onRemoved={() => setOpenId(null)} />}
       </BottomSheet>
     </main>
   );
