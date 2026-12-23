@@ -53,6 +53,11 @@ check("책 6색마다 글자색이 읽힌다", () => {
   for (let n = 1; n <= 6; n++) assertReadable(`--spine-${n}-ink`, `--spine-${n}`);
 });
 
+check("카카오 버튼 글자와 시작 화면의 오류 문구가 읽힌다 (#109)", () => {
+  assertReadable("--color-kakao-ink", "--color-kakao");
+  assertReadable("--color-sunday", "--color-bg");
+});
+
 check("본문·보조·흐린 글자가 바탕, 카드, 선반 뒤판에서 읽힌다", () => {
   for (const text of ["--color-ink", "--color-ink-sub", "--color-ink-muted", "--color-accent", "--color-sunday"]) {
     for (const bg of ["--color-bg", "--color-surface", "--color-shelf-inner"]) assertReadable(text, bg);

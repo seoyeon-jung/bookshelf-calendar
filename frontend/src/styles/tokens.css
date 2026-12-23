@@ -19,6 +19,8 @@
   --color-accent-soft: #efe6fd;
   --color-sunday: #a81f68;
   --color-success: #2f6b50; /* "꽂음" */
+  --color-kakao: #fee500; /* 카카오 로그인 버튼 (카카오가 정한 색) */
+  --color-kakao-ink: #191600;
   /* 책 색. 실제 표지 색이 아니라 앱이 정한 색이고, 서버가 book id로 번호를 정한다 (6개 유지) */
   --spine-1: #7446cf; /* 보라 */
   --spine-2: #8fbf9f; /* 세이지 */
