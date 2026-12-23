@@ -480,10 +480,13 @@ class MyCalendarApiTest {
 			.andExpect(jsonPath("$.days[0].spines[0].userBookId").value(ok[0]))
 			.andExpect(jsonPath("$.days[0].spines[0].spineUrl")
 				.value("https://image.yes24.com/goods/936000301/SIDE/L"))
+			.andExpect(jsonPath("$.days[0].spines[0].coverUrl").value("https://image.yes24.com/goods/936000301/L"))
 			.andExpect(jsonPath("$.days[0].spines[1].userBookId").value(missing[0]))
 			.andExpect(jsonPath("$.days[0].spines[1].spineUrl").value(nullValue()))
+			.andExpect(jsonPath("$.days[0].spines[1].coverUrl").value(nullValue()))
 			.andExpect(jsonPath("$.days[0].spines[2].userBookId").value(customUb))
-			.andExpect(jsonPath("$.days[0].spines[2].spineUrl").value(nullValue()));
+			.andExpect(jsonPath("$.days[0].spines[2].spineUrl").value(nullValue()))
+			.andExpect(jsonPath("$.days[0].spines[2].coverUrl").value(nullValue()));
 	}
 
 	// --- CUSTOM 책 ---

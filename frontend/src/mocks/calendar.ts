@@ -124,6 +124,7 @@ export function buildMockMonth(month: string, today: string = todayKst()): Calen
         endPage: pagesRead,
         memo: null,
         spineUrl: null,
+        coverUrl: null,
       };
     });
     days.push({ date, spines });

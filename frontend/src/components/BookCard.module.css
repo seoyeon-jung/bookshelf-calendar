@@ -7,14 +7,9 @@
   border-radius: var(--radius-card);
 }
 
-.cover {
-  flex: none;
+.card .cover {
   width: 64px;
   height: 92px;
-  object-fit: cover;
-  border-radius: 4px;
-  background: var(--color-shelf-inner);
-  box-shadow: var(--shadow-spine);
 }
 
 .body {

@@ -1,0 +1,10 @@
+/* 목록 앞 표지. 책 표지 비율(약 2:3) */
+.cover {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: var(--shadow-spine);
+}
