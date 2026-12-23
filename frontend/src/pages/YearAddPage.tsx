@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { BookSearchAttribution, BookSearchItem } from "../api/books";
 import { errorMessage, isUnauthorized, LOGIN_URL, quickDoneErrorMessage } from "../api/errorMessage";
 import type { QuickDoneRequest } from "../api/myBooks";
@@ -10,6 +10,7 @@ import { AddedSheet, type AddedShelfBook } from "../components/quickAdd/AddedShe
 import { QuickAddResult } from "../components/quickAdd/QuickAddResult";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { todayKst } from "../shelf/date";
+import { isPastYear, parseYearParam, yearPath } from "../shelf/year";
 import {
   addedNotice,
   addedSummary,
@@ -25,7 +26,7 @@ import styles from "./YearAddPage.module.css";
 /** 고른 책. 출처 표기는 그 책을 받은 검색 응답의 것을 함께 들고 다닌다 */
 type Selected = { book: BookSearchItem; attribution: BookSearchAttribution };
 
-/** 고른 완독 시점: 달(yyyy-MM) 또는 "기억 안 나요"(올해 언젠가, yyyy) */
+/** 고른 완독 시점: 달(yyyy-MM) 또는 "기억 안 나요"(그 해 언젠가, yyyy) */
 type FinishedPick = { kind: "month"; month: string } | { kind: "year"; year: string };
 
 /** "3월" 또는 "2026 언젠가" */
@@ -60,9 +61,9 @@ function QuickDoneError({ error }: { error: unknown }) {
 }
 
 /**
- * 올해 읽은 책 꽂기 (/year/add, 기획서 4.8).
+ * 읽은 책 꽂기 (/year/add?year=, 기획서 4.8). 연간 책장에서 보던 해에 꽂고 그 해 책장으로 돌아간다 (#119).
  * 완독한 달을 먼저 고르면 검색 결과에서 탭 한 번으로 꽂는다 (#56). 달이 없으면 책 선택 → 달 선택 → 꽂기.
- * 달이 기억나지 않으면 "기억 안 나요"로 올해 언젠가(finishedYear)에 꽂는다 (#47).
+ * 달이 기억나지 않으면 "기억 안 나요"로 그 해 언젠가(finishedYear)에 꽂는다 (#47).
  * 고른 달과 방금 꽂은 책은 이 화면 상태에만 둔다 (다른 화면에 다녀오면 비워진다).
  */
 export function YearAddPage() {
@@ -86,8 +87,11 @@ export function YearAddPage() {
   const search = useBookSearch(query);
   const mutation = useQuickDone();
   const today = todayKst();
-  const months = selectableMonths(today);
-  const thisYear = today.slice(0, 4);
+  const [params] = useSearchParams();
+  const year = parseYearParam(params.get("year"), today);
+  const past = isPastYear(year, today);
+  const shelfPath = yearPath(year, today);
+  const months = selectableMonths(today, year);
   const addedIds = new Set(added.map((item) => item.itemId));
   const summary = addedSummary(added.length);
 
@@ -187,9 +191,9 @@ export function YearAddPage() {
         type="button"
         className={`${styles.month} ${styles.someday}`}
         aria-pressed={pick?.kind === "year"}
-        onClick={() => choose({ kind: "year", year: thisYear })}
+        onClick={() => choose({ kind: "year", year: String(year) })}
       >
-        기억 안 나요 ({somedayLabel(thisYear)})
+        기억 안 나요 ({somedayLabel(String(year))})
       </button>
     </div>
   );
@@ -204,14 +208,14 @@ export function YearAddPage() {
         <div className={styles.summary}>
           <span>{summary}</span>
           <span aria-hidden="true">·</span>
-          <Link className={styles.summaryLink} to="/year">
+          <Link className={styles.summaryLink} to={shelfPath}>
             내 책장 보기
           </Link>
         </div>
       )}
 
       <header className={styles.topbar}>
-        <Link className={styles.back} to="/year" aria-label={`${thisYear} 책장으로 돌아가기`}>
+        <Link className={styles.back} to={shelfPath} aria-label={`${year} 책장으로 돌아가기`}>
           <svg
             width="20"
             height="20"
@@ -225,11 +229,11 @@ export function YearAddPage() {
             <path d="M15 6l-6 6 6 6" />
           </svg>
         </Link>
-        <span className={styles.topTitle}>올해 읽은 책 꽂기</span>
+        <span className={styles.topTitle}>{past ? `${year}년에` : "올해"} 읽은 책 꽂기</span>
       </header>
 
       <h1 className={styles.heading}>책을 찾고, 다 읽은 달만 고르면 끝</h1>
-      <p className={styles.lead}>날짜를 몰라도 괜찮습니다. 달만 골라도 {thisYear} 책장에 꽂힙니다.</p>
+      <p className={styles.lead}>날짜를 몰라도 괜찮습니다. 달만 골라도 {year} 책장에 꽂힙니다.</p>
 
       <p className={styles.notice} aria-live="polite">
         {notice}
@@ -269,7 +273,8 @@ export function YearAddPage() {
         <section className={styles.step} aria-label="책 검색">
           {pick && !pickerOpen ? (
             <div className={styles.picked}>
-              <p className={styles.pickedText}>{pickLabel(pick)}에 꽂습니다</p>
+              <p className={styles.pickedText}>{past && pick.kind === "month" && `${year}년 `}
+                {pickLabel(pick)}에 꽂습니다</p>
               <button type="button" className={styles.button} onClick={() => setPickerOpen(true)}>
                 달 바꾸기
               </button>
@@ -386,7 +391,7 @@ export function YearAddPage() {
 
       {attribution && <Attribution attribution={attribution} />}
 
-      {added.length > 0 && <AddedSheet books={added} year={thisYear} />}
+      {added.length > 0 && <AddedSheet books={added} year={year} shelfPath={shelfPath} />}
     </main>
   );
 }

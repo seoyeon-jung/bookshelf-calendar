@@ -4,6 +4,8 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
+import { todayKst } from "../src/shelf/date.ts";
+import { isPastYear, parseYearParam, yearAddPath, yearPath } from "../src/shelf/year.ts";
 import {
   PILE_HEIGHT,
   DEFAULT_SHELF_WIDTH,
@@ -233,6 +235,27 @@ check("소품: 책이 없는 달에만, 한 해 네 개까지, 서로 다른 소
   const all = yearDecor(months([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
   assert.deepEqual([...all.keys()], [1, 4, 7, 10]);
   assert.equal(new Set(all.values()).size, 4);
+});
+
+check("연도 선택(#119): 2000년~올해만, 나머지는 올해", () => {
+  const today = "2027-01-01";
+  assert.equal(parseYearParam("2026", today), 2026);
+  assert.equal(parseYearParam("2000", today), 2000);
+  for (const bad of [null, "", "abc", "2028", "1999", "0000", "2026.0", " 2026", "-2026", "02026"]) {
+    assert.equal(parseYearParam(bad, today), 2027, String(bad));
+  }
+});
+
+check("연도 선택(#119): KST로 새해가 되는 순간 2026은 지난 해가 된다", () => {
+  const before = todayKst(new Date("2026-12-31T14:59:59Z"));
+  const after = todayKst(new Date("2026-12-31T15:00:00Z"));
+  assert.equal(isPastYear(2026, before), false);
+  assert.equal(isPastYear(2026, after), true);
+  assert.equal(parseYearParam(null, before), 2026);
+  assert.equal(parseYearParam(null, after), 2027);
+  assert.equal(yearPath(2026, before), "/year");
+  assert.equal(yearPath(2026, after), "/year?year=2026");
+  assert.equal(yearAddPath(2026), "/year/add?year=2026");
 });
 
 console.log(`\n${passed}개 통과`);

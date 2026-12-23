@@ -41,7 +41,10 @@ export type FontRole = "title" | "body" | "logo";
 export type Measure = (text: string, fontPx: number, font?: FontRole, weight?: number) => number;
 
 /** 그리기에 필요한 연간 책장 응답 필드 (useYearShelf 응답을 그대로 넘긴다) */
-export type ShareInput = Pick<YearShelf, "year" | "months" | "someday" | "reading" | "summary" | "attribution">;
+export type ShareInput = Pick<YearShelf, "year" | "months" | "someday" | "reading" | "summary" | "attribution"> & {
+  /** 지난 해 책장이면 "올해"라고 쓰지 않는다 (#119) */
+  pastYear?: boolean;
+};
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -496,7 +499,7 @@ export function layoutShareImage(
   const statW = (contentW - 2 * g.statsGap) / 3;
   const s = shareStats(data.summary);
   const statItems: [string, string][] = [
-    [s.total, "올해 꽂은 책"],
+    [s.total, data.pastYear ? "꽂은 책" : "올해 꽂은 책"],
     [s.mostRead, "가장 많이 읽은 달"],
     [s.reread, "다시 읽은 책"],
   ];

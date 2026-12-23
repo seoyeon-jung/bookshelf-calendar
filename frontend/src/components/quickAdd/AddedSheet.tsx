@@ -20,8 +20,10 @@ export type AddedShelfBook = {
 type AddedSheetProps = {
   /** 최신순 */
   books: AddedShelfBook[];
-  /** "2026 책장 보러 가기"의 연도 (KST 올해) */
-  year: string;
+  /** "2026 책장 보러 가기"의 연도 */
+  year: number;
+  /** 그 해 책장 주소 */
+  shelfPath: string;
 };
 
 /**
@@ -30,7 +32,7 @@ type AddedSheetProps = {
  * 다 못 세우면 가장 최근 책만 세우고 왼쪽 끝에 "+N"을 둔다.
  * 선반 그림은 스크린리더에서 숨기고, 대신 제목·완독 시점 목록을 읽게 한다.
  */
-export function AddedSheet({ books, year }: AddedSheetProps) {
+export function AddedSheet({ books, year, shelfPath }: AddedSheetProps) {
   const [spinesRef, measured] = useElementWidth<HTMLDivElement>();
   const fit = fitSpines(books.length, measured || DEFAULT_SHELF_WIDTH);
   const shown = recentShelfBooks(books, fit.visible);
@@ -70,7 +72,7 @@ export function AddedSheet({ books, year }: AddedSheetProps) {
         ))}
       </ul>
 
-      <Link className={styles.cta} to="/year">
+      <Link className={styles.cta} to={shelfPath}>
         {year} 책장 보러 가기
       </Link>
     </section>

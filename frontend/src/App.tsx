@@ -1,4 +1,4 @@
-import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch, useSearchParams } from "react-router-dom";
 import { Logo } from "./components/Logo";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
@@ -8,6 +8,7 @@ import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
 import { addLogPath } from "./shelf/logForm";
+import { parseYearParam } from "./shelf/year";
 import styles from "./App.module.css";
 
 // 하단 탭 아이콘 (#62). 시안과 같은 24 viewBox 선 아이콘, 색은 currentColor로 탭 글자색을 따른다
@@ -41,9 +42,10 @@ const ProfileIcon = (
   </svg>
 );
 
-// 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 KST 올해
+// 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 주소의 ?year=, 없으면 KST 올해 (#119)
 function YearBadge() {
-  return <span className={styles.yearBadge}>{todayKst().slice(0, 4)} 결산</span>;
+  const [params] = useSearchParams();
+  return <span className={styles.yearBadge}>{parseYearParam(params.get("year"), todayKst())} 결산</span>;
 }
 
 export default function App() {

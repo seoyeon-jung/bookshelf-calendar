@@ -49,6 +49,14 @@ check("KST 기준: UTC 2026-12-31 15:00은 KST 2027-01-01이라 2027년 1월만"
   assert.equal(selectableMonths(todayKst(new Date("2026-12-31T14:59:59Z"))).length, 12);
 });
 
+check("지난 해(#119): 열두 달 모두. 올해·연도 생략은 이번 달까지", () => {
+  const past = selectableMonths("2027-01-01", 2026);
+  assert.equal(past.length, 12);
+  assert.equal(past[0], "2026-01");
+  assert.equal(past[11], "2026-12");
+  assert.deepEqual(selectableMonths("2027-01-01", 2027), ["2027-01"]);
+});
+
 check("달 이름", () => {
   assert.equal(monthLabel("2026-03"), "3월");
   assert.equal(monthLabel("2026-12"), "12월");
