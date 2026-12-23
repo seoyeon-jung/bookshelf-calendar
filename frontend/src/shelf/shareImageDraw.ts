@@ -48,6 +48,10 @@ const TOKEN_NAMES = {
 export type ShareTokens = Record<keyof typeof TOKEN_NAMES, string> & {
   /** --spine-1 ~ --spine-6 (index 0 = spine-1) */
   spines: string[];
+  /** --spine-1-ink ~ --spine-6-ink: 그 책 색 위 제목 글자색 (#105) */
+  spineInks: string[];
+  /** 공유 이미지 화분 잎 */
+  leaf: string;
 };
 
 /** tokens.css 변수를 읽는다. 하나라도 비어 있으면 오류 (색을 지어내지 않는다) */
@@ -62,6 +66,8 @@ export function readTokens(el: Element = document.documentElement): ShareTokens 
   return {
     ...(Object.fromEntries(entries) as Record<keyof typeof TOKEN_NAMES, string>),
     spines: [1, 2, 3, 4, 5, 6].map((n) => read(`--spine-${n}`)),
+    spineInks: [1, 2, 3, 4, 5, 6].map((n) => read(`--spine-${n}-ink`)),
+    leaf: read("--prop-leaf"),
   };
 }
 
@@ -130,9 +136,9 @@ function drawLogoIcon(ctx: CanvasRenderingContext2D, icon: Rect, t: ShareTokens)
   ctx.save();
   ctx.translate(25, 28);
   ctx.rotate((16 * Math.PI) / 180);
-  roundRect(ctx, { x: -6, y: -19, w: 6, h: 19 }, [1.2], t.spines[0]);
+  roundRect(ctx, { x: -6, y: -19, w: 6, h: 19 }, [1.2], t.spines[4]);
   ctx.restore();
-  roundRect(ctx, { x: 1, y: 28, w: 30, h: 2.5 }, [1], t.wood);
+  roundRect(ctx, { x: 1, y: 28, w: 30, h: 2.5 }, [1], t.ink);
   ctx.restore();
 }
 
@@ -151,7 +157,7 @@ function drawProp(ctx: CanvasRenderingContext2D, prop: NonNullable<ShelfBox["pro
   switch (prop.kind) {
     case "plant": {
       // 잎 두 장 + 화분
-      ctx.fillStyle = t.spines[1];
+      ctx.fillStyle = t.leaf;
       ctx.beginPath();
       ctx.ellipse(x + 5 * s, floor - 16 * s - 11 * s, 6 * s, 11 * s, (-22 * Math.PI) / 180, 0, Math.PI * 2);
       ctx.fill();
@@ -196,6 +202,10 @@ function drawShelf(ctx: CanvasRenderingContext2D, shelf: ShelfBox, layout: Share
     roundRect(ctx, sp, [2 * s, 2 * s, 1 * s, 1 * s], color);
     // 오른쪽 그림자 (책등끼리 구분)
     ctx.globalAlpha = 0.2;
+    // 흰 책도 밝은 뒤판과 구분되게 얇은 테두리
+    ctx.strokeStyle = t.ink;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sp.x + 0.5, sp.y + 0.5, sp.w - 1, sp.h - 1);
     ctx.fillStyle = t.ink;
     ctx.fillRect(sp.x + sp.w - Math.min(2 * s, sp.w / 3), sp.y, Math.min(2 * s, sp.w / 3), sp.h);
     ctx.globalAlpha = 1;
@@ -204,12 +214,12 @@ function drawShelf(ctx: CanvasRenderingContext2D, shelf: ShelfBox, layout: Share
       ctx.fillRect(sp.x, sp.y, sp.w, 3 * s);
     }
     if (sp.title !== null) {
-      // 90도 회전: 위에서 아래로 읽는 세로 제목. 밝은 머스터드(spine-4)만 어두운 글자
+      // 90도 회전: 위에서 아래로 읽는 세로 제목. 글자색은 책 색마다 정한 토큰
       ctx.save();
       ctx.translate(sp.x + sp.w / 2, sp.y + TITLE_PAD);
       ctx.rotate(Math.PI / 2);
       ctx.font = fontCss(sp.fontPx, t);
-      ctx.fillStyle = sp.colorIndex === 4 ? t.ink : t.surface;
+      ctx.fillStyle = t.spineInks[sp.colorIndex - 1];
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillText(sp.title, 0, 0);
@@ -233,7 +243,7 @@ function drawShelf(ctx: CanvasRenderingContext2D, shelf: ShelfBox, layout: Share
 
   if (shelf.prop) drawProp(ctx, shelf.prop, s, t);
 
-  // 받침: 밝은 원목 → 원목 세로 그라데이션
+  // 받침: 밝은 선반색 → 선반색 세로 그라데이션
   const { board } = shelf;
   const gradient = ctx.createLinearGradient(0, board.y, 0, board.y + board.h);
   gradient.addColorStop(0, t.woodLight);
@@ -241,7 +251,7 @@ function drawShelf(ctx: CanvasRenderingContext2D, shelf: ShelfBox, layout: Share
   ctx.fillStyle = gradient;
   ctx.fillRect(board.x, board.y, board.w, board.h);
 
-  drawText(ctx, shelf.label, t, t.wood);
+  drawText(ctx, shelf.label, t, t.accent);
 }
 
 /** 배치 결과를 캔버스에 그린다 */

@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import {
+  addLogPath,
   alreadyInShelfAction,
   alreadyInShelfMessage,
   bookPickErrorText,
@@ -79,6 +80,14 @@ check("KST 경계: UTC 2026-12-04 15:00은 KST 12-05라 12-05 허용", () => {
 });
 
 // 쪽수 입력
+
+check("+ 버튼 주소: 책장에서 고른 지난 날만 이어 받는다 (#105)", () => {
+  assert.equal(addLogPath("/", "2026-12-01", TODAY), "/add?date=2026-12-01");
+  // 오늘·미래·잘못된 값·없음이면 기본값(오늘)
+  for (const date of [TODAY, "2027-01-01", "2026-02-30", null]) assert.equal(addLogPath("/", date, TODAY), "/add");
+  // 다른 화면의 주소에 남은 날짜는 쓰지 않는다
+  assert.equal(addLogPath("/library", "2026-12-01", TODAY), "/add");
+});
 
 check("빈 칸·공백은 null (입력 안 함)", () => {
   assert.equal(parsePageInput(""), null);

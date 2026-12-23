@@ -12,6 +12,8 @@ export function Logo({ size = 24 }: { size?: number }) {
         style={{
           fontFamily: "var(--font-logo)",
           fontSize: size * 0.88,
+          fontWeight: 900,
+          letterSpacing: "-0.5px",
           lineHeight: 1,
         }}
       >

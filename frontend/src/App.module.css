@@ -26,11 +26,14 @@
   bottom: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)); /* 책장 · 올해 책장 · 서재 (#71에서 검색 탭 제거) */
+  /* 탭 수가 바뀌어도 같은 너비로 나눈다 */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
   height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid var(--color-border);
+  padding: 0 8px env(safe-area-inset-bottom);
   background: var(--color-surface);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
 /* 탭 한 칸: 아이콘 + 글자, 터치 영역 44px 이상 */
@@ -39,21 +42,61 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: var(--tap-min);
-  font-size: 11px;
+  gap: 4px;
+  min-height: 56px;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--color-ink-muted);
   text-decoration: none;
 }
 
 /* 현재 탭: NavLink가 붙이는 aria-current="page"로 강조 (접근성 속성과 겉모양을 한 정보로) */
 .tab[aria-current="page"] {
-  font-weight: 700;
-  color: var(--color-ink);
+  font-weight: 800;
+  color: var(--color-accent);
 }
 
 .tab svg {
   width: 22px;
   height: 22px;
   flex: none;
+}
+
+/*
+  오늘 읽은 책 꽂기 (#105). 하단 탭 위 오른쪽에 떠 있는 버튼.
+  sticky라 스크롤 중에는 떠 있고, 맨 끝에서는 자기 자리를 차지해 마지막 내용을 가리지 않는다.
+  빈 부분은 뒤 화면을 누를 수 있게 한다
+*/
+.addArea {
+  position: sticky;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 16px 12px;
+  pointer-events: none;
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-fab);
+  pointer-events: auto;
+}
+
+.add svg {
+  width: 26px;
+  height: 26px;
+}
+
+.tab:focus-visible,
+.add:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

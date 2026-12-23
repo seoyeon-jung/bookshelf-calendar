@@ -1,0 +1,85 @@
+/**
+ * 디자인 토큰 확인 스크립트 (#105). tokens.css를 직접 읽어 글자 대비(WCAG 4.5:1)와 예전 디자인이 남지 않았는지 본다.
+ * 실행: cd frontend && node scripts/check-tokens.ts
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+const css = read("../src/styles/tokens.css");
+const html = read("../index.html");
+
+let passed = 0;
+function check(name: string, fn: () => void) {
+  fn();
+  passed++;
+  console.log(`ok - ${name}`);
+}
+
+/** 토큰 값. var(--x)로 다른 토큰을 가리키면 따라간다 */
+function token(name: string): string {
+  const value = new RegExp(`${name}:\\s*([^;]+);`).exec(css)?.[1].trim();
+  assert.ok(value, `${name} 토큰이 없습니다`);
+  const ref = /^var\((--[\w-]+)\)$/.exec(value);
+  return ref ? token(ref[1]) : value;
+}
+
+/** WCAG 상대 휘도 */
+function luminance(hex: string): number {
+  assert.match(hex, /^#[0-9a-f]{6}$/i, `${hex}는 6자리 hex가 아닙니다`);
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(token(a)), luminance(token(b))].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function assertReadable(text: string, background: string) {
+  const ratio = contrast(text, background);
+  assert.ok(ratio >= 4.5, `${text} / ${background} 대비 ${ratio.toFixed(2)} (4.5 이상이어야 함)`);
+}
+
+check("휘도 계산: 흰색 1, 검정 0", () => {
+  assert.equal(luminance("#ffffff").toFixed(3), "1.000");
+  assert.equal(luminance("#000000"), 0);
+});
+
+check("책 6색마다 글자색이 읽힌다", () => {
+  for (let n = 1; n <= 6; n++) assertReadable(`--spine-${n}-ink`, `--spine-${n}`);
+});
+
+check("본문·보조·흐린 글자가 바탕, 카드, 선반 뒤판에서 읽힌다", () => {
+  for (const text of ["--color-ink", "--color-ink-sub", "--color-ink-muted", "--color-accent", "--color-sunday"]) {
+    for (const bg of ["--color-bg", "--color-surface", "--color-shelf-inner"]) assertReadable(text, bg);
+  }
+});
+
+check("강조 버튼·배지·완료 글자가 읽힌다", () => {
+  assertReadable("--color-on-accent", "--color-accent");
+  assertReadable("--color-badge-ink", "--color-accent-soft");
+  assertReadable("--color-ink", "--color-wood-dark");
+  assertReadable("--color-success", "--color-surface");
+});
+
+check("공유 이미지 글자가 배경에서 읽힌다", () => {
+  for (const name of ["ink", "highlight", "ink-sub", "ink-muted"]) {
+    assertReadable(`--color-share-${name}`, "--color-share-bg");
+  }
+});
+
+check("폰트는 Gothic A1 하나, 예전 폰트를 받지 않는다", () => {
+  for (const name of ["--font-logo", "--font-title", "--font-body"]) assert.match(token(name), /^"Gothic A1"/);
+  assert.match(html, /family=Gothic\+A1:wght@/);
+  assert.doesNotMatch(css + html, /Jua|Gowun|Pretendard/i);
+});
+
+check("브라우저 상단 색이 바탕색과 같다", () => {
+  assert.equal(/name="theme-color" content="([^"]+)"/.exec(html)?.[1], token("--color-bg"));
+});
+
+console.log(`\n${passed}개 통과`);

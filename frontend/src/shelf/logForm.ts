@@ -30,6 +30,15 @@ export function parseReadDateParam(raw: string | null, today: string): string | 
   return raw <= today ? raw : null;
 }
 
+/**
+ * 하단 + 버튼의 주소 (#105). 책장(/)에서 지난 날을 골라 두었으면 그 날로 기록을 시작한다.
+ * 고른 날은 책장이 주소의 ?date=에 남긴다. 오늘·미래·잘못된 값, 다른 화면이면 기본값(오늘)
+ */
+export function addLogPath(pathname: string, date: string | null, today: string): string {
+  const picked = pathname === "/" ? parseReadDateParam(date, today) : null;
+  return picked !== null && picked < today ? `/add?date=${picked}` : "/add";
+}
+
 /** 쪽수 입력 한 칸. 빈 칸이면 null(입력 안 함), 1 이상 정수면 그 값, 아니면 undefined(오류) */
 export function parsePageInput(text: string): number | null | undefined {
   const trimmed = text.trim();

@@ -1,62 +1,83 @@
 :root {
+  /* 베리 셔벗 (#105). 글자 대비 4.5:1은 scripts/check-tokens.ts가 확인한다 */
   /* 배경·표면 */
-  --color-bg: #f1f4ef; /* 세이지 */
+  --color-bg: #eadffb; /* 연보라 */
   --color-surface: #ffffff;
-  --color-border: #dce3d8;
+  --color-border: #dccbf7;
   /* 글자 */
-  --color-ink: #24201b;
-  --color-ink-sub: #5e554a;
-  --color-ink-muted: #6e6458;
-  /* 원목 */
-  --color-wood: #6b4a2e;
-  --color-wood-light: #9a6e4b;
-  --color-wood-dark: #4b3322;
-  --color-shelf-inner: #e9dfcf;
+  --color-ink: #33154f;
+  --color-ink-sub: #5f4283;
+  --color-ink-muted: #6b4d8f;
+  /* 선반. 이름은 예전 원목 그대로 두고 색만 연결했다. 화면 개편(#106~#109)이 끝나면 정리한다 */
+  --color-wood: #c8aff2; /* 선반 받침 */
+  --color-wood-light: #d9c6f5;
+  --color-wood-dark: #d3bff6; /* 책장 틀 */
+  --color-shelf-inner: #f7f2fe; /* 칸 뒤판 */
   /* 강조 */
-  --color-accent: #b8862f; /* 머스터드, "잉" */
-  --color-accent-soft: #f3e6c8;
-  --color-sunday: #a2392f;
-  /* 장르 기본 책등 색 (책등 이미지가 없을 때) */
-  --spine-1: #7a2e3a;
-  --spine-2: #2f5d4e;
-  --spine-3: #26395c;
-  --spine-4: #b8862f;
-  --spine-5: #5e3b5c;
-  --spine-6: #4a6a86;
+  --color-accent: #5a2ea6; /* 버튼, 링크, 포커스 테두리, "잉" */
+  --color-on-accent: #ffffff; /* 강조색 위 글자 */
+  --color-accent-soft: #efe6fd;
+  --color-sunday: #a81f68;
+  --color-success: #2f6b50; /* "꽂음" */
+  /* 책 색. 실제 표지 색이 아니라 앱이 정한 색이고, 서버가 book id로 번호를 정한다 (6개 유지) */
+  --spine-1: #7446cf; /* 보라 */
+  --spine-2: #8fbf9f; /* 세이지 */
+  --spine-3: #34407a; /* 남색 */
+  --spine-4: #f7dc8c; /* 버터 */
+  --spine-5: #f5a8d2; /* 분홍 */
+  --spine-6: #ffffff; /* 흰색. 테두리는 --shadow-spine */
+  /* 책 위 제목 글자 (책 색과 같은 번호) */
+  --spine-1-ink: #ffffff;
+  --spine-2-ink: #33154f;
+  --spine-3-ink: #ffffff;
+  --spine-4-ink: #33154f;
+  --spine-5-ink: #33154f;
+  --spine-6-ink: #33154f;
   /* 책장 화면 (주간 선반) */
-  --color-selected: rgba(184, 134, 47, 0.16); /* 선택한 날 칸 배경 */
-  --color-shelf-divider: rgba(107, 74, 46, 0.08); /* 칸 구분선 */
-  --color-badge-ink: #7a5a1e; /* 회독 배지 글자 */
-  --spine-band: rgba(255, 236, 205, 0.55); /* 책등 띠 */
-  --spine-reread: #f2d9a0; /* 2회독 이상 책등 윗줄 */
-  --spine-ink: rgba(255, 246, 230, 0.92); /* 색 책등 위 세로 제목 (#77, 서재) */
-  --shadow-spine: inset -2px 0 0 rgba(0, 0, 0, 0.2), inset 1px 0 0 rgba(255, 255, 255, 0.15);
-  --shadow-shelf: 0 2px 3px rgba(60, 40, 20, 0.25);
-  --shadow-fab: 0 6px 16px rgba(36, 32, 27, 0.3);
-  --color-ink-day: #4a433b; /* 날짜 숫자 (#75) */
-  --color-border-strong: #d3dbcf; /* 이전·다음 달 버튼 테두리 (#75) */
-  /* 연간 책장 나무 틀 (#58) */
-  --color-wood-frame-edge: #5c3f2a; /* 틀 안쪽 테두리선 */
-  --shadow-shelf-frame: inset 0 0 0 2px var(--color-wood-frame-edge), 0 8px 20px rgba(60, 40, 20, 0.25);
-  --shadow-shelf-inner: inset 0 6px 10px rgba(60, 40, 20, 0.12); /* 칸 뒤판 위쪽 그늘 */
+  --color-selected: rgba(90, 46, 166, 0.14); /* 선택한 날 칸 배경 */
+  --color-shelf-divider: rgba(51, 21, 79, 0.07); /* 칸 구분선 */
+  --color-badge-ink: #5a2ea6; /* 회독 배지 글자 */
+  --spine-band: rgba(255, 255, 255, 0.45); /* 책등 띠 */
+  --spine-reread: #e8890c; /* 2회독 이상 책등 윗줄 */
+  --shadow-spine: inset 0 0 0 1px rgba(51, 21, 79, 0.16), inset -2px 0 0 rgba(51, 21, 79, 0.12);
+  --shadow-shelf: none;
+  --shadow-fab: 0 6px 16px rgba(51, 21, 79, 0.28);
+  --color-ink-day: #4d2f70; /* 날짜 숫자 (#75) */
+  --color-border-strong: #cdb6f2; /* 이전·다음 달 버튼 테두리 (#75) */
+  /* 연간 책장 틀 (#58) */
+  --color-wood-frame-edge: #c8aff2; /* 틀 안쪽 테두리선 */
+  --shadow-shelf-frame: inset 0 0 0 2px var(--color-wood-frame-edge);
+  --shadow-shelf-inner: none;
+  /* 소품 (고양이·화분·컵·조명) */
+  --prop-cat: #33154f;
+  --prop-cat-face: #ffd0e6;
+  --prop-leaf: #4f9a78;
+  --prop-pot: #ffffff;
+  --prop-pink: #f5a8d2;
+  --prop-pink-deep: #d9669f;
+  --prop-shade: #f7dc8c;
+  --prop-shade-deep: #ecc45c;
   /* 바텀 시트 (#61) */
-  --color-backdrop: rgba(36, 32, 27, 0.45); /* 시트 뒤 화면 가림 */
-  --shadow-sheet: 0 -6px 20px rgba(36, 32, 27, 0.18);
-  /* 공유 이미지 (#66, 진한 나무색 배경) */
-  --color-share-bg: #2b1e15;
-  --color-share-ink: #f5efe4; /* 닉네임·로고 글자 */
-  --color-share-highlight: var(--spine-reread); /* 2026·숫자·로고 "잉" */
-  --color-share-ink-sub: #d9c7ac; /* 숫자 이름 */
-  --color-share-ink-muted: #bfa98a; /* 하단 문구·출처 */
-  /* 폰트 */
-  --font-logo: "Jua", sans-serif;
-  --font-title: "Gowun Batang", serif;
-  --font-body: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --color-backdrop: rgba(51, 21, 79, 0.5); /* 시트 뒤 화면 가림 */
+  --color-handle: #d9c6f5; /* 시트 위 손잡이 모양 */
+  --shadow-sheet: 0 -6px 20px rgba(51, 21, 79, 0.16);
+  /* 공유 이미지 (#66) */
+  --color-share-bg: var(--color-bg);
+  --color-share-ink: var(--color-ink); /* 닉네임·로고 글자 */
+  --color-share-highlight: var(--color-accent); /* 2026·숫자·로고 "잉" */
+  --color-share-ink-sub: var(--color-ink-sub); /* 숫자 이름 */
+  --color-share-ink-muted: var(--color-ink-muted); /* 하단 문구·출처 */
+  /* 폰트: Gothic A1 하나로 통일하고 굵기로 구분한다. 받는 굵기는 index.html의 500·700·800·900 */
+  --font-logo: "Gothic A1", -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-title: var(--font-logo);
+  --font-body: var(--font-logo);
   /* 크기 */
-  --radius-card: 14px;
+  --radius-card: 20px;
+  --radius-sheet: 26px;
+  --radius-button: 16px;
   --radius-pill: 999px;
   --app-max-width: 430px;
   --tap-min: 44px;
   --tap-primary: 48px; /* 화면의 주된 버튼(꽂기) 높이 */
-  --tab-bar-height: 60px; /* 하단 탭 높이 (안전 영역 제외, #62) */
+  --tab-bar-height: 72px; /* 하단 탭 높이 (안전 영역 제외, #62) */
 }

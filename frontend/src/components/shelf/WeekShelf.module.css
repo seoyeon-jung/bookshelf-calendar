@@ -91,4 +91,5 @@
   position: absolute;
   height: 3px;
   border-radius: 2px;
+  box-shadow: var(--shadow-spine); /* 흰 책의 실도 보이게 */
 }

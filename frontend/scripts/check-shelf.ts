@@ -11,7 +11,7 @@ import {
   monthGrid,
   todayKst,
 } from "../src/shelf/date.ts";
-import { heightLevelOf, spineColorVar, spineHeight, spineWidth } from "../src/shelf/spineSize.ts";
+import { heightLevelOf, spineColorVar, spineHeight, spineInkVar, spineWidth } from "../src/shelf/spineSize.ts";
 import { weekRibbons, type RibbonCell } from "../src/shelf/ribbons.ts";
 import { buildMockMonth } from "../src/mocks/calendar.ts";
 import { miniSpineColor, monthSummary, readingPreview, summaryLine } from "../src/shelf/monthShelf.ts";
@@ -78,6 +78,12 @@ check("색: 토큰 키만 CSS 변수로, 모르는 값은 spine-1", () => {
   assert.equal(spineColorVar("spine-3"), "var(--spine-3)");
   assert.equal(spineColorVar("#ff0000"), "var(--spine-1)");
   assert.equal(spineColorVar("spine-9"), "var(--spine-1)");
+});
+
+check("책 글자색: 책 색과 같은 번호, 모르는 값은 1번 색의 글자색 (#105)", () => {
+  assert.equal(spineInkVar("spine-3"), "var(--spine-3-ink)");
+  assert.equal(spineInkVar("#ff0000"), "var(--spine-1-ink)");
+  assert.equal(spineInkVar("spine-9"), "var(--spine-1-ink)");
 });
 
 // ---- 색 실 ----

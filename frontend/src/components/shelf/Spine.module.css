@@ -32,6 +32,7 @@
   width: 8px;
   height: 24px;
   border-radius: 2px;
+  box-shadow: var(--shadow-spine);
 }
 
 .reread {
