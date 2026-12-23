@@ -34,10 +34,10 @@
   min-width: 0;
   margin: 0 4px;
   font-family: var(--font-title);
-  font-size: 34px;
+  font-size: var(--text-title);
   font-weight: 900;
   line-height: 1.2;
-  letter-spacing: -1px;
+  letter-spacing: -0.5px;
 }
 
 .summary {

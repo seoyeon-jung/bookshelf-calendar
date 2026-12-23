@@ -7,10 +7,10 @@
 .heading {
   margin: 0 4px 12px;
   font-family: var(--font-title);
-  font-size: 34px;
+  font-size: var(--text-title);
   font-weight: 900;
   line-height: 1.2;
-  letter-spacing: -1px;
+  letter-spacing: -0.5px;
 }
 
 .subheading {
@@ -63,7 +63,7 @@
 
 .nickname {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--text-title);
   font-weight: 900;
   line-height: 1.3;
   letter-spacing: -0.5px;

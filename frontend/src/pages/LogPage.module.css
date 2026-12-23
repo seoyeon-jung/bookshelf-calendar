@@ -7,7 +7,7 @@
 .heading {
   margin: 0 0 4px;
   font-family: var(--font-title);
-  font-size: 22px;
+  font-size: var(--text-title);
 }
 
 .lead {

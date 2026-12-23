@@ -1,11 +1,9 @@
 import { useEffect, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { CONTACT_EMAIL } from "../legal/contact";
 import { LegalLinks } from "./LegalLinks";
-import { Logo } from "./Logo";
 import styles from "./LegalPage.module.css";
 
-/** 처리방침·약관·계정 삭제 안내의 공통 틀 (#126). 로그인하지 않아도 열리므로 하단 탭 없이 로고로만 돌아간다 */
+/** 처리방침·약관·계정 삭제 안내의 공통 틀 (#126). 머리글과 하단 탭은 App이 로그인 여부에 따라 붙인다 */
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   // 프로필 아래쪽 링크로 들어와도 처음부터 읽게 한다
   // 중괄호가 필요하다: 새 Chrome의 scrollTo는 Promise를 돌려줘, 그대로 반환하면 React가 정리 함수로 알고 부르다 오류가 난다
@@ -15,9 +13,6 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
 
   return (
     <main className={styles.page}>
-      <Link to="/" className={styles.home} aria-label="독서잉으로 돌아가기">
-        <Logo />
-      </Link>
       <h1 className={styles.title}>{title}</h1>
       <div className={styles.content}>{children}</div>
       <LegalLinks />
