@@ -284,6 +284,11 @@ check("배치: 제목 없는 책은 색만, 가는 책등은 제목 생략, 긴 
   }
 });
 
+check("지난 해 책장(#119): 올해라고 쓰지 않는다", () => {
+  const l = layoutShareImage({ ...input({ perMonth: () => 1 }), pastYear: true }, RATIOS[0], measure);
+  assert.equal(l.stats[0].label.text, "꽂은 책");
+});
+
 check("제목·숫자·로고·하단 문구 (사용자 1: 3월 2권 + 달 모름 1권 = 총 3권)", () => {
   const data = input({ perMonth: (m) => (m === 3 ? 2 : 0), someday: 1, reading: 10 });
   data.summary = { totalFinished: 3, mostReadMonths: [3], mostReadCount: 2, rereadBooks: 0 };

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useYearShelf } from "../api/useYearShelf";
@@ -11,6 +11,7 @@ import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { todayKst } from "../shelf/date";
 import { fillYearShelf, yearShelfPendingIds } from "../shelf/deferredInfo";
+import { MIN_YEAR, isPastYear, parseYearParam, yearAddPath } from "../shelf/year";
 import { yearSheetTitle, type YearShelfKey } from "../shelf/sheet";
 import { yearDecor, yearLine } from "../shelf/yearShelf";
 import styles from "./YearShelfPage.module.css";
@@ -20,11 +21,17 @@ type Sheet = { kind: "share" } | { kind: "shelf"; key: YearShelfKey };
 
 /**
  * 연간 책장 (/year, #50, #107). 위는 달마다 몇 권인지, 아래는 두 달씩 한 선반에 눕혀 쌓은 책과 모든 제목.
- * 지금 읽는 책은 12월 더미 위에 책갈피를 꽂아 두고, 책이 없는 달에는 소품을 둔다. 연도는 올해 고정 (KST).
+ * 지금 읽는 책은 12월 더미 위에 책갈피를 꽂아 두고, 책이 없는 달에는 소품을 둔다. 연도는 주소의 ?year=, 없으면 올해 (KST, #119).
  */
 export function YearShelfPage() {
   // 올해는 화면을 연 시점 기준 (KST)
-  const [year] = useState(() => Number(todayKst().slice(0, 4)));
+  const [today] = useState(todayKst);
+  const [params, setParams] = useSearchParams();
+  const year = parseYearParam(params.get("year"), today);
+  const past = isPastYear(year, today);
+  // 올해는 하단 탭과 같은 주소(/year)로 둔다. replace라 넘겨 본 해마다 뒤로 가기가 쌓이지 않는다
+  const showYear = (next: number) =>
+    setParams(isPastYear(next, today) ? { year: String(next) } : {}, { replace: true });
   // #98 점진 로딩: 선반은 캐시에 있는 도서 정보만 담아 바로 그리고, 나머지(PENDING)는 10권씩 차례로 채운다
   const { data: raw, isPending, isError, error } = useYearShelf(year, { deferInfo: true });
   const { fills, settled } = useDeferredBookInfo(raw ? yearShelfPendingIds(raw) : []);
@@ -45,7 +52,31 @@ export function YearShelfPage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.title}>{year} 책장</h1>
+      <div className={styles.yearNav}>
+        <h1 className={styles.title}>{year} 책장</h1>
+        <button
+          type="button"
+          className={styles.navButton}
+          aria-label="이전 해"
+          disabled={year <= MIN_YEAR}
+          onClick={() => showYear(year - 1)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className={styles.navButton}
+          aria-label="다음 해"
+          disabled={!past}
+          onClick={() => showYear(year + 1)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
+      </div>
 
       {isError ? (
         <p className={styles.summary}>
@@ -61,7 +92,7 @@ export function YearShelfPage() {
         <p className={styles.summary}>책장을 불러오는 중입니다.</p>
       ) : canShare && line ? (
         <p className={styles.summary}>
-          올해 <strong className={styles.total}>{line.total}</strong>
+          {past ? `${year}년에` : "올해"} <strong className={styles.total}>{line.total}</strong>
           {line.rest}
         </p>
       ) : (
@@ -86,7 +117,7 @@ export function YearShelfPage() {
             {infoReady ? "이미지로 저장" : "책 정보 불러오는 중…"}
           </button>
         )}
-        <Link to="/year/add" className={`${styles.action} ${canShare ? styles.actionPlain : styles.actionFilled}`}>
+        <Link to={yearAddPath(year)} className={`${styles.action} ${canShare ? styles.actionPlain : styles.actionFilled}`}>
           읽은 책 추가
         </Link>
       </div>

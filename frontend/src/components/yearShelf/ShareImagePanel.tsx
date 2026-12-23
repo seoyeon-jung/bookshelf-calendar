@@ -5,6 +5,8 @@ import type { YearShelf } from "../../api/yearShelf";
 import { canShareImage, downloadImage, shareImage } from "../../shelf/saveImage";
 import { renderShareImage } from "../../shelf/shareImageDraw";
 import type { ShareRatio } from "../../shelf/shareImageLayout";
+import { todayKst } from "../../shelf/date";
+import { isPastYear } from "../../shelf/year";
 import styles from "./ShareImagePanel.module.css";
 
 const RATIOS: { value: ShareRatio; label: string }[] = [
@@ -51,7 +53,7 @@ export function ShareImagePanel({ data }: { data: YearShelf }) {
         (me) => me.nickname,
         () => null,
       );
-      const file = await renderShareImage(data, ratio, nickname);
+      const file = await renderShareImage({ ...data, pastYear: isPastYear(data.year, todayKst()) }, ratio, nickname);
       if (!aliveRef.current) return;
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
       const url = URL.createObjectURL(file);
