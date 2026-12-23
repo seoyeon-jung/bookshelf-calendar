@@ -44,6 +44,7 @@
   justify-content: center;
   gap: 4px;
   min-height: 56px;
+  font-family: var(--font-title);
   font-size: 13px;
   font-weight: 700;
   color: var(--color-ink-muted);

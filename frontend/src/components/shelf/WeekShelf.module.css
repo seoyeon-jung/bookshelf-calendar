@@ -50,6 +50,7 @@
 }
 
 .num {
+  font-family: var(--font-title);
   min-width: 22px;
   font-size: 13px;
   font-weight: 500;

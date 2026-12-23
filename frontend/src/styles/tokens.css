@@ -67,10 +67,11 @@
   --color-share-highlight: var(--color-accent); /* 2026·숫자·로고 "잉" */
   --color-share-ink-sub: var(--color-ink-sub); /* 숫자 이름 */
   --color-share-ink-muted: var(--color-ink-muted); /* 하단 문구·출처 */
-  /* 폰트: Gothic A1 하나로 통일하고 굵기로 구분한다. 받는 굵기는 index.html의 500·700·800·900 */
-  --font-logo: "Gothic A1", -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  /* 폰트 (#114): 화면 제목·날짜·로고는 Jua, 나머지는 Gothic A1(굵기 500·700·800·900).
+     Jua는 한글 2,367자만 있어 책 제목·닉네임처럼 어떤 글자가 올지 모르는 곳에는 쓰지 않는다. 없는 글자는 Gothic A1로 보인다 */
+  --font-logo: "Jua", "Gothic A1", -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-title: var(--font-logo);
-  --font-body: var(--font-logo);
+  --font-body: "Gothic A1", -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   /* 크기 */
   --radius-card: 20px;
   --radius-sheet: 26px;

@@ -72,10 +72,18 @@ check("공유 이미지 글자가 배경에서 읽힌다", () => {
   }
 });
 
-check("폰트는 Gothic A1 하나, 예전 폰트를 받지 않는다", () => {
-  for (const name of ["--font-logo", "--font-title", "--font-body"]) assert.match(token(name), /^"Gothic A1"/);
+check("폰트: 제목·로고는 Jua(없는 글자는 Gothic A1), 본문은 Gothic A1, 예전 폰트는 받지 않는다 (#114)", () => {
+  for (const name of ["--font-logo", "--font-title"]) assert.match(token(name), /^"Jua", "Gothic A1"/);
+  assert.match(token("--font-body"), /^"Gothic A1"/);
   assert.match(html, /family=Gothic\+A1:wght@/);
-  assert.doesNotMatch(css + html, /Jua|Gowun|Pretendard/i);
+  assert.match(html, /family=Jua&/);
+  assert.doesNotMatch(css + html, /Gowun|Pretendard/i);
+});
+
+check("책 제목에는 Jua를 쓰지 않는다 (한글 2,367자만 있어 드문 글자가 빠진다, #114)", () => {
+  for (const file of ["components/BookCard.module.css", "components/library/LibrarySpine.module.css"]) {
+    assert.doesNotMatch(read(`../src/${file}`), /--font-title/, file);
+  }
 });
 
 check("브라우저 상단 색이 바탕색과 같다", () => {

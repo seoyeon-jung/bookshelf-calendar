@@ -16,6 +16,7 @@
 }
 
 .heading {
+  font-family: var(--font-title);
   margin: 0;
   font-size: 14px;
   font-weight: 700;

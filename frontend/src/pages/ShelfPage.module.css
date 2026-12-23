@@ -67,6 +67,7 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   margin: 14px 12px 4px;
+  font-family: var(--font-title);
   font-size: 13px;
   text-align: center;
   color: var(--color-ink-muted);
