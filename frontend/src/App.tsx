@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Routes, Route, Link, NavLink, Navigate, matchPath, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, matchPath, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { isUnauthorized } from "./api/errorMessage";
 import { meQueryOptions } from "./api/useMe";
 import { Logo } from "./components/Logo";
@@ -17,7 +17,6 @@ import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
 import { parseReadDateParam } from "./shelf/logForm";
-import { parseYearParam } from "./shelf/year";
 import styles from "./App.module.css";
 
 // 하단 탭 아이콘 (#62). 시안과 같은 24 viewBox 선 아이콘, 색은 currentColor로 탭 글자색을 따른다
@@ -50,12 +49,6 @@ const ProfileIcon = (
     <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.7-5.5 7.5-5.5s6.7 1.9 7.5 5.5" />
   </svg>
 );
-
-// 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 주소의 ?year=, 없으면 KST 올해 (#119)
-function YearBadge() {
-  const [params] = useSearchParams();
-  return <span className={styles.yearBadge}>{parseYearParam(params.get("year"), todayKst())} 결산</span>;
-}
 
 /** 처리방침·약관·계정 삭제 안내 (#126). 로그인 전에는 단독으로, 로그인한 뒤에는 Shell 안에서 연다 */
 const LEGAL_PATHS = ["/privacy", "/terms", "/delete-account"];
@@ -122,10 +115,6 @@ function Shell() {
       {!hideHeader && (
         <header className={styles.header}>
           <HomeLogo />
-          <Routes>
-            <Route path="/year" element={<YearBadge />} />
-            <Route path="*" element={null} />
-          </Routes>
         </header>
       )}
       <Routes>

@@ -26,7 +26,7 @@ export function ProfilePage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.heading}>프로필</h1>
+      <h1 className={styles.srOnly}>프로필</h1>
       {me.error ? (
         <div className={styles.message} role="alert">
           {isUnauthorized(me.error) ? (
