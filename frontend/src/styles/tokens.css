@@ -18,6 +18,7 @@
   --color-on-accent: #ffffff; /* 강조색 위 글자 */
   --color-accent-soft: #efe6fd;
   --color-sunday: #a81f68;
+  --color-danger: #a81f68; /* 되돌릴 수 없는 동작의 버튼 (탈퇴) */
   --color-success: #2f6b50; /* "꽂음" */
   --color-kakao: #fee500; /* 카카오 로그인 버튼 (카카오가 정한 색) */
   --color-kakao-ink: #191600;

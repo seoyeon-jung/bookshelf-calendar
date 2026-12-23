@@ -163,10 +163,9 @@ public class ReadingLogService {
 
 	/** users 행을 쓰기 잠금한다 (트랜잭션의 첫 쿼리로 부른다) */
 	private void lockMember(Long memberId) {
-		memberRepository.findByIdForUpdate(memberId).orElseThrow(() -> {
-			log.error("잠글 사용자 행이 없음 memberId={}", memberId);
-			return new IllegalStateException("사용자 행이 없습니다.");
-		});
+		// 행이 없으면 다른 기기에서 탈퇴한 뒤의 요청이다 (#124)
+		memberRepository.findByIdForUpdate(memberId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 	}
 
 	/**

@@ -66,6 +66,7 @@ check("본문·보조·흐린 글자가 바탕, 카드, 선반 뒤판에서 읽�
 
 check("강조 버튼·배지·완료 글자가 읽힌다", () => {
   assertReadable("--color-on-accent", "--color-accent");
+  assertReadable("--color-on-accent", "--color-danger");
   assertReadable("--color-badge-ink", "--color-accent-soft");
   assertReadable("--color-ink", "--color-wood-dark");
   assertReadable("--color-success", "--color-surface");
