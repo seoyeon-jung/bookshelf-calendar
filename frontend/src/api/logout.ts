@@ -1,5 +1,5 @@
 /**
- * 로그아웃 흐름 (#87). 확인 → POST /logout → 쿼리 캐시 비우기 → 책장(/)으로 이동.
+ * 로그아웃 흐름 (#87). 확인 → POST /logout → 쿼리 캐시 비우기 → 첫 화면(/)으로 이동.
  * 브라우저·React에 묶인 동작(확인 창, 요청, 캐시, 이동, 안내)은 받아서 쓰고, 순서만 여기서 정한다 (Node 스크립트로 검사).
  */
 
@@ -25,7 +25,7 @@ export async function runLogout(deps: LogoutDeps): Promise<LogoutResult> {
     deps.notify(LOGOUT_FAILED);
     return "failed";
   }
-  // 다른 사용자의 데이터가 남지 않게 캐시를 모두 비운 뒤, 책장으로 가서 "로그인하면…" 안내를 보이게 한다
+  // 다른 사용자의 데이터가 남지 않게 캐시를 모두 비운 뒤, 첫 화면으로 보낸다 (로그인 전이라 시작 화면이 나온다)
   deps.clearCache();
   deps.navigate("/");
   return "done";

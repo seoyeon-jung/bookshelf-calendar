@@ -1,7 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch, useNavigate, useSearchParams } from "react-router-dom";
+import { isUnauthorized } from "./api/errorMessage";
+import { meQueryOptions } from "./api/useMe";
 import { Logo } from "./components/Logo";
 import { RecordSheet } from "./components/log/RecordSheet";
+import { StartScreen } from "./components/StartScreen";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -50,7 +54,20 @@ function YearBadge() {
   return <span className={styles.yearBadge}>{parseYearParam(params.get("year"), todayKst())} 결산</span>;
 }
 
+/**
+ * 로그인하지 않았으면 어느 주소든 시작 화면을 보여 준다 (#109).
+ * 확인하는 동안에는 아무것도 그리지 않는다: 로그인한 사람에게 시작 화면이, 처음 온 사람에게 빈 책장이 깜빡이지 않게.
+ * 401만 "로그인 안 함"이다. 서버 오류까지 시작 화면으로 보내면 기록이 사라진 것처럼 보여서, 그때는 각 화면이 오류를 안내한다
+ */
 export default function App() {
+  const me = useQuery(meQueryOptions);
+  if (me.isPending) return null;
+  if (isUnauthorized(me.error)) return <StartScreen />;
+  return <Shell />;
+}
+
+/** 로그인한 사용자의 화면 틀: 머리글, 페이지, + 버튼, 하단 탭 */
+function Shell() {
   // 빠른 등록(/year/add)은 페이지 안에 뒤로 가기 머리글이 있어 공통 로고 머리글을 숨긴다 (#60)
   const hideHeader = useMatch("/year/add") !== null;
   // + 버튼은 모든 화면에 떠 있다 (#105). 누르면 기록 팝업을 연다 (#109). 책장에서 고른 지난 날은 주소(?date=)로 받는다

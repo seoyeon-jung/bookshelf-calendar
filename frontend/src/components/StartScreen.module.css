@@ -1,0 +1,121 @@
+/* 화면 높이를 셋으로 나눠 쓴다: 소개(위) · 선반(가운데) · 버튼(아래). 낮은 화면에서는 스크롤된다 */
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 48px 24px calc(28px + env(safe-area-inset-bottom));
+}
+
+.title {
+  margin: 20px 0 0;
+  font-family: var(--font-title);
+  font-size: 38px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -1px;
+}
+
+.lead {
+  margin: 14px 0 0;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--color-ink-sub);
+}
+
+.shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.shelf {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 12px;
+  border-bottom: 9px solid var(--color-wood);
+}
+
+.books,
+.withCat {
+  flex: 1;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.withCat > svg {
+  margin-left: 36%;
+}
+
+.books {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.book {
+  height: 30px;
+  padding: 0 12px 0 16px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 30px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+  box-shadow:
+    inset 5px 0 0 var(--color-selected),
+    var(--shadow-spine);
+}
+
+.error {
+  margin: 0 0 10px;
+  font-size: 15px;
+  text-align: center;
+  color: var(--color-sunday);
+}
+
+.kakao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 56px;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-kakao-ink);
+  text-decoration: none;
+  background: var(--color-kakao);
+  border-radius: var(--radius-button);
+}
+
+.kakao:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* 작은 휴대폰: 스크롤하지 않아도 버튼이 보이게 여백과 글자를 줄인다 */
+@media (max-height: 640px) {
+  .page {
+    gap: 16px;
+    padding-top: 24px;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .title {
+    margin-top: 12px;
+    font-size: 32px;
+  }
+
+  .lead {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+
+  .shelves {
+    gap: 12px;
+  }
+}
