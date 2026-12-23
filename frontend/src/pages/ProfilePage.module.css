@@ -125,6 +125,10 @@
   border-radius: var(--radius-card);
 }
 
+.legal {
+  margin-top: 16px;
+}
+
 /* 눈에 덜 띄는 글자 버튼. 터치 영역은 44px 이상. 오른쪽 아래는 떠 있는 + 버튼이 가려서 왼쪽에 둔다 */
 .withdraw {
   display: block;

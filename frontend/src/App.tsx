@@ -6,10 +6,13 @@ import { meQueryOptions } from "./api/useMe";
 import { Logo } from "./components/Logo";
 import { RecordSheet } from "./components/log/RecordSheet";
 import { StartScreen } from "./components/StartScreen";
+import { DeleteAccountPage } from "./pages/DeleteAccountPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { ShelfPage } from "./pages/ShelfPage";
+import { TermsPage } from "./pages/TermsPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
@@ -54,12 +57,24 @@ function YearBadge() {
   return <span className={styles.yearBadge}>{parseYearParam(params.get("year"), todayKst())} 결산</span>;
 }
 
+/** 처리방침·약관·계정 삭제 안내는 로그인 확인보다 먼저 가른다 (#126): 로그인하지 않아도, 서버가 멈춰도 읽을 수 있어야 한다 */
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/delete-account" element={<DeleteAccountPage />} />
+      <Route path="*" element={<LoginGate />} />
+    </Routes>
+  );
+}
+
 /**
- * 로그인하지 않았으면 어느 주소든 시작 화면을 보여 준다 (#109).
+ * 로그인하지 않았으면 그 밖의 어느 주소든 시작 화면을 보여 준다 (#109).
  * 확인하는 동안에는 아무것도 그리지 않는다: 로그인한 사람에게 시작 화면이, 처음 온 사람에게 빈 책장이 깜빡이지 않게.
  * 401만 "로그인 안 함"이다. 서버 오류까지 시작 화면으로 보내면 기록이 사라진 것처럼 보여서, 그때는 각 화면이 오류를 안내한다
  */
-export default function App() {
+function LoginGate() {
   const me = useQuery(meQueryOptions);
   if (me.isPending) return null;
   if (isUnauthorized(me.error)) return <StartScreen />;
