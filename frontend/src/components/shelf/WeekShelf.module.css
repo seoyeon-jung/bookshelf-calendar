@@ -1,33 +1,40 @@
+.week {
+  position: relative;
+}
+
 .days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  height: 80px;
 }
 
-/* 날짜 칸 = 버튼. 390px에서 약 52 × 80px (터치 44px 이상) */
+/* 날짜 칸 = 버튼. 390px에서 약 52 × 120px (터치 44px 이상) */
 .cell {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: stretch;
   min-width: 0;
-  min-height: var(--tap-min);
-  padding: 4px 2px 0;
+  padding: 2px 1px 0;
   font: inherit;
   color: inherit;
   background: transparent;
   border: none;
-  border-left: 1px solid var(--color-shelf-divider);
-  border-radius: 6px 6px 0 0;
+  border-radius: 8px 8px 0 0;
   cursor: pointer;
 }
 
-.cell:first-child {
-  border-left: none;
+.head {
+  display: flex;
+  gap: 1px; /* "+N"이 다음 날 숫자가 아니라 이 날 숫자에 붙어 보이게 */
+  height: 20px;
+  padding-left: 2px;
 }
 
 .cell:disabled {
   cursor: default;
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 .selected {
@@ -43,13 +50,18 @@
 }
 
 .num {
-  align-self: flex-start;
-  min-width: 18px;
-  font-size: 11px;
-  line-height: 18px;
+  min-width: 22px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
   text-align: center;
   color: var(--color-ink-day);
-  border-radius: 9px;
+  border-radius: 10px;
+}
+
+.hasBooks {
+  font-weight: 800;
+  color: var(--color-ink);
 }
 
 .sunday {
@@ -57,39 +69,81 @@
 }
 
 .today {
-  font-weight: 700;
-  color: var(--color-bg);
-  background: var(--color-ink);
+  font-weight: 800;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
 }
 
-/* 책등은 아래쪽 정렬, 가운데 모음 */
-.spines {
+.more {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+  color: var(--color-accent);
+}
+
+/* 아래쪽에 맞춰 세우고 가운데로 모은다. gap은 dayBooks.ts의 GAP과 같아야 한다 */
+.books {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 2px;
-  height: 58px;
-  min-width: 0;
+  gap: 1px;
+  height: 98px;
 }
 
-.dense {
-  gap: 1px;
+.book {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 1px 5px 0;
+  overflow: hidden;
+  border-radius: 3px 3px 1px 1px;
+  box-shadow: var(--shadow-spine);
+}
+
+/* 책등 띠 */
+.book::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.25;
+}
+
+/* 2회독 이상: 책 위쪽 띠를 굵게 */
+.reread::before {
+  top: 0;
+  height: 4px;
+  background: var(--spine-reread);
+  opacity: 1;
+}
+
+/* 세로 제목. line-height는 dayBooks.ts의 TITLE_COLUMN과 같아야 줄이 반만 보이지 않는다 */
+.bookTitle {
+  max-height: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 13px;
+  letter-spacing: -0.6px;
+  text-align: left;
+  word-break: break-all;
+  writing-mode: vertical-rl;
+}
+
+.decor {
+  position: absolute;
+  bottom: 7px;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 
 .board {
-  height: 9px;
-  border-radius: 2px;
-  background: linear-gradient(var(--color-wood-light), var(--color-wood));
-  box-shadow: var(--shadow-shelf);
-}
-
-.lanes {
-  position: relative;
-}
-
-.ribbon {
-  position: absolute;
-  height: 3px;
-  border-radius: 2px;
-  box-shadow: var(--shadow-spine); /* 흰 책의 실도 보이게 */
+  height: 7px;
+  background: var(--color-wood);
+  border-radius: 4px;
 }

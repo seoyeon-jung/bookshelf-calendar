@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
 import { useMyBooks } from "../api/useMyBooks";
+import { useElementWidth } from "../hooks/useElementWidth";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
-import { WeekShelf } from "../components/shelf/WeekShelf";
+import { WeekShelf, type DayCell } from "../components/shelf/WeekShelf";
+import { decorSpots } from "../shelf/dayBooks";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
-import { parseReadDateParam } from "../shelf/logForm";
+import { addLogPath, parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
 import { readingStatusOf } from "../shelf/library";
 import { dayTitle } from "../shelf/sheet";
@@ -21,6 +23,9 @@ import styles from "./ShelfPage.module.css";
 /** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
 const READING_LIMIT = 10;
 
+/** 너비를 재기 전 책장 너비(px): 390px 화면 기준 */
+const DEFAULT_SHELF_WIDTH = 366;
+
 /** 처음 선택된 날: 이번 달이면 오늘, 지난 달이면 마지막 기록일, 기록이 없으면 1일 */
 function defaultSelected(month: string, today: string, data: CalendarMonth | undefined): string {
   if (month === monthOf(today)) return today;
@@ -28,7 +33,7 @@ function defaultSelected(month: string, today: string, data: CalendarMonth | und
   return last ? last.date : `${month}-01`;
 }
 
-/** 월별 책장 (시안 A안: 주간 선반). 기록은 캘린더 API, 지금 펼쳐둔 책은 서재 API(READING) */
+/** 월간 책장: 한 주가 선반 한 줄 (#106). 기록은 캘린더 API, 지금 펼쳐둔 책은 서재 API(READING) */
 export function ShelfPage() {
   // 오늘은 화면을 연 시점 기준 (KST)
   const [today] = useState(todayKst);
@@ -56,9 +61,18 @@ export function ShelfPage() {
     [data],
   );
   const weeks = useMemo(() => {
-    const grid = monthGrid(month);
-    return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7));
-  }, [month]);
+    const grid = monthGrid(month).map(
+      (c): DayCell => ({ ...c, spines: c.inMonth ? (spinesByDate.get(c.date) ?? []) : [] }),
+    );
+    // 이웃 달 날짜만 있는 마지막 줄은 뺀다
+    return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7)).filter((week) => week.some((c) => c.inMonth));
+  }, [month, spinesByDate]);
+  // 소품은 기록을 불러온 뒤에 놓는다 (불러오는 동안 빈 책장에 나왔다가 사라지지 않게)
+  const decor = useMemo(() => (data ? decorSpots(weeks, month) : []), [data, weeks, month]);
+
+  // 책 두께를 날짜 칸에 맞추려고 책장 너비를 잰다 (칸 좌우 여백 1px씩 뺀다)
+  const [weeksRef, measured] = useElementWidth<HTMLDivElement>();
+  const cellWidth = (measured || DEFAULT_SHELF_WIDTH) / 7 - 2;
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
   // 하단 + 버튼(App)이 고른 날로 기록을 시작하도록 지난 날이면 주소의 ?date=에 남긴다 (#105). 오늘·미래면 지운다.
@@ -85,27 +99,17 @@ export function ShelfPage() {
     readingNow.data?.items.find((b) => b.userBookId === userBookId)?.color ??
     miniSpineColor(userBookId, data?.days ?? []);
 
+  // 이 화면에 책이 하나라도 보이면 출처를 표시한다
+  const attribution =
+    (data?.days.length ? data.attribution : undefined) ??
+    (readingNow.data?.items.length ? readingNow.data.attribution : undefined);
+
   const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
 
   return (
     <main className={styles.page}>
       <section className={styles.monthNav}>
-        <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
         <h1 className={styles.monthTitle}>{formatMonthTitle(month)}</h1>
-        <button
-          type="button"
-          className={styles.navButton}
-          aria-label="다음 달"
-          onClick={() => moveMonth(1)}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </button>
         {!isCurrentMonth && (
           <button
             type="button"
@@ -118,6 +122,21 @@ export function ShelfPage() {
             오늘
           </button>
         )}
+        <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          className={styles.navButton}
+          aria-label="다음 달"
+          onClick={() => moveMonth(1)}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
       </section>
 
       <p className={styles.summary}>
@@ -148,12 +167,13 @@ export function ShelfPage() {
         ))}
       </div>
 
-      <div className={styles.weeks}>
-        {weeks.map((cells) => (
+      <div ref={weeksRef} className={styles.weeks}>
+        {weeks.map((cells, w) => (
           <WeekShelf
             key={cells[0].date}
             cells={cells}
-            spinesByDate={spinesByDate}
+            cellWidth={cellWidth}
+            decor={decor.find((d) => d.week === w)}
             today={today}
             selected={selected}
             onSelect={(date) => {
@@ -168,21 +188,17 @@ export function ShelfPage() {
         ))}
       </div>
 
-      <p className={styles.legend}>선반 아래 색 실은 같은 책을 이어 읽은 날입니다.</p>
-
       {/* 책장이 첫 화면의 주인공이라 펼쳐둔 책은 책장 아래에 둔다 (사용자 피드백) */}
       {readingNow.data && (
-        <>
-          <ReadingNowStrip
-            items={readingNow.data.items}
-            limit={READING_LIMIT}
-            colorOf={colorOf}
-            onOpen={() => setSheet("reading")}
-          />
-          {/* 카드에 책 제목이 보이므로 아래에 출처 한 줄 (링크는 버튼 안에 넣을 수 없어 카드 밖에 둔다) */}
-          {readingNow.data.items.length > 0 && <Attribution attribution={readingNow.data.attribution} />}
-        </>
+        <ReadingNowStrip
+          items={readingNow.data.items}
+          limit={READING_LIMIT}
+          colorOf={colorOf}
+          onOpen={() => setSheet("reading")}
+        />
       )}
+      {/* 책장과 카드에 책 제목이 보이므로 화면 아래에 출처 한 줄 */}
+      {attribution && <Attribution attribution={attribution} />}
 
       <BottomSheet
         open={sheet !== null}
@@ -207,6 +223,12 @@ export function ShelfPage() {
             // 읽는 중인 회독의 기록에만 상태 버튼 (#93 A안). 잠시 멈춤·완독 책은 서재에서 바꾼다
             statusOf={(spine) => readingStatusOf(readingNow.data?.items ?? [], spine.userBookId, spine.cycleNo)}
           />
+        )}
+        {/* 고른 날로 바로 기록하기 (#106). 기록을 불러왔고 미래가 아닐 때만. 저장하면 이 날짜로 돌아온다 */}
+        {sheet === "day" && !editingSpine && data && selected <= today && (
+          <Link className={styles.addLog} to={addLogPath("/", selected, today)}>
+            {selected === today ? "오늘" : "이 날"} 읽은 책 {daySpines.length > 0 ? "더 " : ""}기록하기
+          </Link>
         )}
         {sheet === "reading" && readingNow.data && (
           <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />

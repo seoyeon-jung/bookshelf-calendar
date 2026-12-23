@@ -1,4 +1,4 @@
-/* 날짜 시트 안 기록 고치기·지우기 (#73). 입력 칸 모양은 기록 화면(LogPage.module.css) 시트와 같다 */
+/* 날짜 시트 안 기록 고치기·지우기 (#73). 기록 화면(LogPage)은 #109에서 같은 모양으로 맞춘다 */
 .form {
   display: flex;
   flex-direction: column;
@@ -8,8 +8,8 @@
 
 .book {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 800;
   overflow-wrap: anywhere;
 }
 
@@ -27,7 +27,8 @@
 }
 
 .label {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--color-ink-sub);
 }
 
@@ -39,8 +40,8 @@
   font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-button);
 }
 
 .input {
@@ -56,7 +57,7 @@
 
 .hint {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-ink-muted);
 }
 
@@ -83,7 +84,7 @@
   padding: 0 16px;
   font: inherit;
   font-size: 15px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-button);
   cursor: pointer;
 }
 
@@ -96,9 +97,10 @@
 .primary {
   flex: 1;
   min-height: var(--tap-primary);
-  color: var(--color-bg);
-  background: var(--color-ink);
-  border: 1px solid var(--color-ink);
+  font-weight: 800;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
 }
 
 .danger {
