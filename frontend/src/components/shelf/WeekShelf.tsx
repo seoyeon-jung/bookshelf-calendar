@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { CalendarSpine } from "../../api/calendar";
 import { DAY_NAMES, formatMonthDay, type GridCell } from "../../shelf/date";
 import { weekBooks, type DecorSpot, type LyingBook, type ShelfCell } from "../../shelf/lyingBooks";
@@ -19,6 +20,9 @@ type WeekShelfProps = {
   onSelect: (date: string) => void;
 };
 
+/** 책이 적은 주도 이만큼은 비워 둔다 (소품 높이, 날짜 버튼 높이) */
+const MIN_LAYERS = 2;
+
 /** 칸 번호 → 선반 왼쪽에서의 위치 (7칸으로 나눈 %) */
 const colPercent = (cols: number) => `${(cols * 100) / 7}%`;
 
@@ -29,9 +33,11 @@ const colPercent = (cols: number) => `${(cols * 100) / 7}%`;
  */
 export function WeekShelf({ cells, decor, today, selected, onSelect }: WeekShelfProps) {
   const { books, hidden } = weekBooks(cells);
+  // 3층까지 쌓인 주만 높아진다. 제목을 두 줄로 쓰느라 책이 두꺼워도 한 달이 너무 길어지지 않게
+  const layers = Math.max(MIN_LAYERS, ...books.map((b) => b.layer + 1));
 
   return (
-    <div className={styles.week}>
+    <div className={styles.week} style={{ "--layers": layers } as CSSProperties}>
       <div className={styles.days}>
         {cells.map((d, i) => {
           const future = d.date > today;
@@ -79,11 +85,11 @@ export function WeekShelf({ cells, decor, today, selected, onSelect }: WeekShelf
   );
 }
 
-/** 눕힌 책 한 권. 하루짜리는 칸이 좁아 색만, 이틀부터 제목을 쓴다. 책 정보를 못 불러와도 색 책은 그린다 */
+/** 눕힌 책 한 권. 제목은 두 줄까지, 하루짜리는 칸이 좁아 글자를 줄인다. 책 정보를 못 불러와도 색 책은 그린다 */
 function Book({ book: { spine, startCol, span, layer } }: { book: LyingBook<CalendarSpine> }) {
   return (
     <span
-      className={`${styles.book} ${spine.cycleNo >= 2 ? styles.reread : ""}`}
+      className={`${styles.book} ${span === 1 ? styles.oneDay : ""} ${spine.cycleNo >= 2 ? styles.reread : ""}`}
       style={{
         left: `calc(${colPercent(startCol)} + 1px)`,
         width: `calc(${colPercent(span)} - 2px)`,
@@ -92,7 +98,7 @@ function Book({ book: { spine, startCol, span, layer } }: { book: LyingBook<Cale
         backgroundColor: spineColorVar(spine.color),
       }}
     >
-      {span >= 2 && <span className={styles.bookTitle}>{spine.title}</span>}
+      <span className={styles.bookTitle}>{spine.title}</span>
       {span >= 3 && spine.cycleNo >= 2 && <span className={styles.cycle}>{spine.cycleNo}회독</span>}
     </span>
   );

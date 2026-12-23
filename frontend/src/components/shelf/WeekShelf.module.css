@@ -1,16 +1,16 @@
 .week {
-  --layer-height: 22px; /* 책 20px + 틈 2px */
+  --layer-height: 32px; /* 책 30px(제목 두 줄) + 틈 2px */
   position: relative;
 }
 
-/* 날짜 한 줄(22px) + 책 3층(66px) */
+/* 날짜 한 줄 + 책이 쌓인 층 (--layers는 WeekShelf가 정한다) */
 .days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  height: 90px;
+  height: calc(24px + var(--layers) * var(--layer-height));
 }
 
-/* 날짜 칸 = 버튼. 390px에서 약 52 × 90px (터치 44px 이상) */
+/* 날짜 칸 = 버튼. 390px에서 약 52 × 88~120px (터치 44px 이상) */
 .cell {
   display: flex;
   align-items: flex-start;
@@ -91,12 +91,12 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 20px;
+  height: 30px;
   padding: 0 5px 0 9px;
   overflow: hidden;
   font-size: 13px;
   font-weight: 700;
-  line-height: 20px;
+  line-height: 14px;
   letter-spacing: -0.4px;
   border-radius: 4px;
   box-shadow: var(--shadow-spine);
@@ -105,9 +105,21 @@
 .bookTitle {
   flex: 1;
   min-width: 0;
+  max-height: 28px; /* 두 줄 */
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  word-break: break-all; /* 좁은 책에 한 글자라도 더 들어가게 */
+}
+
+/* 하루짜리: 한 칸(약 50px)에 네 글자씩 두 줄 */
+.oneDay {
+  padding: 0 1px 0 5px;
+  font-size: 11px;
+  line-height: 13px;
+  letter-spacing: -0.6px;
+}
+
+.oneDay .bookTitle {
+  max-height: 26px;
 }
 
 .cycle {
@@ -118,7 +130,7 @@
 /* 2회독 이상: 책 왼쪽 끝 띠 */
 .reread {
   border-left: 4px solid var(--spine-reread);
-  padding-left: 5px;
+  padding-left: 4px;
 }
 
 .decor {
