@@ -8,6 +8,7 @@ import { useYearShelf } from "../api/useYearShelf";
 import { BottomSheet } from "../components/BottomSheet";
 import { LogoutButton } from "../components/LogoutButton";
 import { NicknameForm } from "../components/profile/NicknameForm";
+import { WithdrawForm } from "../components/profile/WithdrawForm";
 import { ShelfDecor } from "../components/ShelfDecor";
 import { todayKst } from "../shelf/date";
 import { joinedText, libraryStats, yearStats, type ProfileStat } from "../shelf/profile";
@@ -20,6 +21,7 @@ import styles from "./ProfilePage.module.css";
 export function ProfilePage() {
   const me = useQuery(meQueryOptions);
   const [editing, setEditing] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   return (
     <main className={styles.page}>
@@ -64,10 +66,16 @@ export function ProfilePage() {
               <span>카카오로 로그인했습니다</span>
               <LogoutButton />
             </div>
+            <button type="button" className={styles.withdraw} aria-haspopup="dialog" onClick={() => setWithdrawing(true)}>
+              회원 탈퇴
+            </button>
           </section>
 
           <BottomSheet open={editing} onClose={() => setEditing(false)} title="닉네임 바꾸기">
             <NicknameForm current={me.data.nickname} onDone={() => setEditing(false)} />
+          </BottomSheet>
+          <BottomSheet open={withdrawing} onClose={() => setWithdrawing(false)} title="회원 탈퇴">
+            <WithdrawForm onCancel={() => setWithdrawing(false)} />
           </BottomSheet>
         </>
       )}

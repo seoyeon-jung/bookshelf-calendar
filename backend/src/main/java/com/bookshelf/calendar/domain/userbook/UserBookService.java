@@ -218,6 +218,10 @@ public class UserBookService {
 			if (userBookRepository.existsByUserIdAndBookId(memberId, bookId)) {
 				throw new BusinessException(ErrorCode.ALREADY_IN_SHELF);
 			}
+			// WISH는 users를 먼저 잠그지 않아, 탈퇴한 회원이면 user_book의 FK 위반으로 드러난다 (#124)
+			if (!memberRepository.existsById(memberId)) {
+				throw new BusinessException(ErrorCode.UNAUTHORIZED);
+			}
 			throw e;
 		}
 	}

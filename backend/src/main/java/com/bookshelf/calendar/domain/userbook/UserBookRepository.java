@@ -86,4 +86,9 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 	@Query("delete from UserBook ub where ub.id = :id")
 	int bulkDeleteById(@Param("id") Long id);
 
+	/** 회원의 서재 항목을 모두 벌크 DELETE 한 문장으로 지운다 (회원 탈퇴, #124). 회독을 먼저 지운 뒤 부른다 */
+	@Modifying(flushAutomatically = true)
+	@Query("delete from UserBook ub where ub.user.id = :userId")
+	int bulkDeleteByUserId(@Param("userId") Long userId);
+
 }

@@ -62,4 +62,9 @@ public interface ReadingLogRepository extends JpaRepository<ReadingLog, Long> {
 	@Query("delete from ReadingLog l where l.cycle.id in :cycleIds")
 	int bulkDeleteByCycleIdIn(@Param("cycleIds") Collection<Long> cycleIds);
 
+	/** 회원의 하루 기록을 모두 벌크 DELETE 한 문장으로 지운다 (회원 탈퇴, #124) */
+	@Modifying(flushAutomatically = true)
+	@Query("delete from ReadingLog l where l.user.id = :userId")
+	int bulkDeleteByUserId(@Param("userId") Long userId);
+
 }

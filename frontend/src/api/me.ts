@@ -21,3 +21,8 @@ export function getMe(signal?: AbortSignal): Promise<Me> {
 export function updateNickname(nickname: string): Promise<Me> {
   return api<Me>("/me", { method: "PATCH", body: JSON.stringify({ nickname }) });
 }
+
+/** DELETE /api/me. 내 계정과 기록을 모두 지운다 (#124). kakaoUnlinked가 false면 카카오 쪽 연결만 남아 있을 수 있다 */
+export function withdraw(): Promise<{ kakaoUnlinked: boolean }> {
+  return api<{ kakaoUnlinked: boolean }>("/me", { method: "DELETE" });
+}

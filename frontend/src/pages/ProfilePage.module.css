@@ -125,6 +125,23 @@
   border-radius: var(--radius-card);
 }
 
+/* 눈에 덜 띄는 글자 버튼. 터치 영역은 44px 이상. 오른쪽 아래는 떠 있는 + 버튼이 가려서 왼쪽에 둔다 */
+.withdraw {
+  display: block;
+  min-height: var(--tap-min);
+  margin: 4px 0 0;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-ink-sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.withdraw:focus-visible,
 .loginButton:focus-visible,
 .edit:focus-visible,
 .stat:focus-visible {
