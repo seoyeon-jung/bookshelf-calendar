@@ -26,8 +26,9 @@
   bottom: 0;
   z-index: 2;
   display: grid;
-  /* 책장 · 올해 책장 · 서재 + 기록하기(+) 버튼 (#105) */
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 72px;
+  /* 탭 수가 바뀌어도 같은 너비로 나눈다 */
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: center;
   height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
   padding: 0 8px env(safe-area-inset-bottom);
@@ -61,17 +62,32 @@
   flex: none;
 }
 
-/* 오늘 읽은 책 꽂기 (#105, 책장 화면에만 떠 있던 버튼을 탭 막대로 옮겼다) */
+/*
+  오늘 읽은 책 꽂기 (#105). 하단 탭 위 오른쪽에 떠 있는 버튼.
+  sticky라 스크롤 중에는 떠 있고, 맨 끝에서는 자기 자리를 차지해 마지막 내용을 가리지 않는다.
+  빈 부분은 뒤 화면을 누를 수 있게 한다
+*/
+.addArea {
+  position: sticky;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 16px 12px;
+  pointer-events: none;
+}
+
 .add {
   display: flex;
   align-items: center;
   justify-content: center;
-  justify-self: center;
   width: 56px;
   height: 56px;
   color: var(--color-on-accent);
   background: var(--color-accent);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-fab);
+  pointer-events: auto;
 }
 
 .add svg {
