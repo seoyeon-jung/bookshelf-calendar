@@ -3,9 +3,6 @@
  * 브라우저·React에 묶인 동작(확인 창, 요청, 캐시, 이동, 안내)은 받아서 쓰고, 순서만 여기서 정한다 (Node 스크립트로 검사).
  */
 
-/** 로그아웃 버튼을 보이는 화면: 책장·서재 머리글에만 (올해 책장·빠른 등록·기록에는 없음) */
-export const LOGOUT_PATHS = ["/", "/library"] as const;
-
 export const LOGOUT_CONFIRM = "로그아웃하시겠습니까?";
 export const LOGOUT_FAILED = "로그아웃하지 못했습니다. 다시 시도해 주세요.";
 

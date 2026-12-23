@@ -7,7 +7,7 @@ import { meQueryOptions } from "../api/useMe";
 import styles from "./LogoutButton.module.css";
 
 /**
- * 머리글 오른쪽 로그아웃 버튼 (#87). 책장·서재 머리글에만 둔다 (App.tsx의 LOGOUT_PATHS).
+ * 로그아웃 버튼 (#87). 프로필의 계정 칸에 둔다 (#111, 전에는 책장·서재 머리글).
  * 로그인했을 때(GET /api/me 성공)만 보인다. 비로그인 화면에 로그아웃이 보이면 어색해서.
  */
 export function LogoutButton() {

@@ -1,4 +1,5 @@
 import { bookPickErrorText, logEditErrorText } from "../shelf/logForm";
+import { NICKNAME_RULE } from "../shelf/profile";
 import { ApiError } from "./client";
 
 /** 로그인 페이지 (Spring Security OAuth2, registrationId = kakao). /oauth2는 vite 프록시로 서버에 간다 */
@@ -84,6 +85,12 @@ export function logErrorMessage(error: unknown): string {
 export function bookPickErrorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : undefined;
   return bookPickErrorText(code) ?? quickDoneErrorMessage(error);
+}
+
+/** 닉네임 변경 실패 문구 (#111). 네트워크·CSRF·로그인은 quickDoneErrorMessage로 넘긴다 */
+export function nicknameErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === "INVALID_REQUEST") return NICKNAME_RULE;
+  return quickDoneErrorMessage(error);
 }
 
 export function isAlreadyInShelf(error: unknown): boolean {

@@ -1,9 +1,8 @@
 import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch } from "react-router-dom";
-import { LOGOUT_PATHS } from "./api/logout";
 import { Logo } from "./components/Logo";
-import { LogoutButton } from "./components/LogoutButton";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { ShelfPage } from "./pages/ShelfPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
@@ -36,6 +35,12 @@ const LibraryIcon = (
   </svg>
 );
 
+const ProfileIcon = (
+  <svg {...iconProps}>
+    <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.6 3.7-5.5 7.5-5.5s6.7 1.9 7.5 5.5" />
+  </svg>
+);
+
 // 연간 책장(/year) 머리글 오른쪽 배지 (#58). 연도는 화면과 같이 KST 올해
 function YearBadge() {
   return <span className={styles.yearBadge}>{todayKst().slice(0, 4)} 결산</span>;
@@ -55,9 +60,6 @@ export default function App() {
           <Logo />
           <Routes>
             <Route path="/year" element={<YearBadge />} />
-            {LOGOUT_PATHS.map((path) => (
-              <Route key={path} path={path} element={<LogoutButton />} />
-            ))}
             <Route path="*" element={null} />
           </Routes>
         </header>
@@ -70,6 +72,7 @@ export default function App() {
         {/* 검색 탭은 하루 기록의 "다른 책 찾기"로 합쳤다 (#71). 예전 링크는 기록 화면으로 보내고 방문 기록에 남기지 않는다 */}
         <Route path="/search" element={<Navigate to="/add" replace />} />
         <Route path="/library" element={<LibraryPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
       </Routes>
       {/* 어느 화면에서나 기록을 시작하는 떠 있는 버튼 (#105). 기록 화면 자신에서는 필요 없어 숨긴다 */}
       {pathname !== "/add" && (
@@ -93,6 +96,10 @@ export default function App() {
         <NavLink to="/library" className={styles.tab}>
           {LibraryIcon}
           서재
+        </NavLink>
+        <NavLink to="/profile" className={styles.tab}>
+          {ProfileIcon}
+          프로필
         </NavLink>
       </nav>
     </>
