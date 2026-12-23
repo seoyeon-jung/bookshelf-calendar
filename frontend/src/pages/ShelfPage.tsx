@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
@@ -12,7 +12,7 @@ import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf, type DayCell } from "../components/shelf/WeekShelf";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
-import { parseReadDateParam } from "../shelf/logForm";
+import { addLogPath, parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
 import { readingStatusOf } from "../shelf/library";
 import { decorSpots } from "../shelf/lyingBooks";
@@ -213,6 +213,12 @@ export function ShelfPage() {
             // 읽는 중인 회독의 기록에만 상태 버튼 (#93 A안). 잠시 멈춤·완독 책은 서재에서 바꾼다
             statusOf={(spine) => readingStatusOf(readingNow.data?.items ?? [], spine.userBookId, spine.cycleNo)}
           />
+        )}
+        {/* 고른 날로 바로 기록하기 (#106). 기록을 불러왔고 미래가 아닐 때만. 저장하면 이 날짜로 돌아온다 */}
+        {sheet === "day" && !editingSpine && data && selected <= today && (
+          <Link className={styles.addLog} to={addLogPath("/", selected, today)}>
+            {selected === today ? "오늘" : "이 날"} 읽은 책 {daySpines.length > 0 ? "더 " : ""}기록하기
+          </Link>
         )}
         {sheet === "reading" && readingNow.data && (
           <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />
