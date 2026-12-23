@@ -1,4 +1,4 @@
-import { Routes, Route, NavLink, Navigate, useMatch } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, useLocation, useMatch } from "react-router-dom";
 import { LOGOUT_PATHS } from "./api/logout";
 import { Logo } from "./components/Logo";
 import { LogoutButton } from "./components/LogoutButton";
@@ -8,6 +8,7 @@ import { ShelfPage } from "./pages/ShelfPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
+import { addLogPath } from "./shelf/logForm";
 import styles from "./App.module.css";
 
 // 하단 탭 아이콘 (#62). 시안과 같은 24 viewBox 선 아이콘, 색은 currentColor로 탭 글자색을 따른다
@@ -43,6 +44,9 @@ function YearBadge() {
 export default function App() {
   // 빠른 등록(/year/add)은 페이지 안에 뒤로 가기 머리글이 있어 공통 로고 머리글을 숨긴다 (#60)
   const hideHeader = useMatch("/year/add") !== null;
+  // + 버튼은 모든 화면의 하단 탭에 있다 (#105). 책장에서 고른 지난 날은 주소(?date=)로 받는다
+  const { pathname, search } = useLocation();
+  const addPath = addLogPath(pathname, new URLSearchParams(search).get("date"), todayKst());
 
   return (
     <>
@@ -80,6 +84,11 @@ export default function App() {
           {LibraryIcon}
           서재
         </NavLink>
+        <Link to={addPath} className={styles.add} aria-label="오늘 읽은 책 꽂기">
+          <svg {...iconProps} strokeWidth={2.4} strokeLinecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </Link>
       </nav>
     </>
   );

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
@@ -34,7 +34,7 @@ export function ShelfPage() {
   const [today] = useState(todayKst);
   const currentMonth = monthOf(today);
   // 하루 기록 화면에서 꽂고 돌아오면 ?date=기록한날로 온다. 그 날의 달을 열고 그 날을 선택한다 (첫 화면 상태로만 읽는다)
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [initialDate] = useState(() => parseReadDateParam(searchParams.get("date"), today));
   const [month, setMonth] = useState(initialDate ? monthOf(initialDate) : currentMonth);
   // 사용자가 고른 날. 다른 달로 가면 무시하고 그 달의 기본값을 쓴다 (effect로 초기화하지 않기 위해)
@@ -61,6 +61,13 @@ export function ShelfPage() {
   }, [month]);
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
+  // 하단 + 버튼(App)이 고른 날로 기록을 시작하도록 지난 날이면 주소의 ?date=에 남긴다 (#105). 오늘·미래면 지운다.
+  // replace라 뒤로 가기 기록은 늘지 않는다
+  const dateParam = selected < today ? selected : null;
+  const currentParam = searchParams.get("date");
+  useEffect(() => {
+    if (dateParam !== currentParam) setSearchParams(dateParam ? { date: dateParam } : {}, { replace: true });
+  }, [dateParam, currentParam, setSearchParams]);
   const daySpines = spinesByDate.get(selected) ?? [];
   // 고치던 기록이 목록에서 사라지면(지운 뒤 다시 불러옴) 그날 목록을 보여 준다
   const editingSpine = editingLogId === null ? undefined : daySpines.find((s) => s.logId === editingLogId);
@@ -205,13 +212,6 @@ export function ShelfPage() {
           <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />
         )}
       </BottomSheet>
-
-      {/* 선택한 날이 오늘보다 앞이면 그 날로 기록을 시작한다. 오늘·미래면 기본값(오늘) */}
-      <Link to={selected < today ? `/add?date=${selected}` : "/add"} className={styles.fab} aria-label="오늘 읽은 책 꽂기">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </Link>
     </main>
   );
 }

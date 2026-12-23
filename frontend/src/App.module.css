@@ -26,11 +26,13 @@
   bottom: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)); /* 책장 · 올해 책장 · 서재 (#71에서 검색 탭 제거) */
+  /* 책장 · 올해 책장 · 서재 + 기록하기(+) 버튼 (#105) */
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 72px;
+  align-items: center;
   height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  border-top: 1px solid var(--color-border);
+  padding: 0 8px env(safe-area-inset-bottom);
   background: var(--color-surface);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
 /* 탭 한 칸: 아이콘 + 글자, 터치 영역 44px 이상 */
@@ -39,21 +41,46 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: var(--tap-min);
-  font-size: 11px;
+  gap: 4px;
+  min-height: 56px;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--color-ink-muted);
   text-decoration: none;
 }
 
 /* 현재 탭: NavLink가 붙이는 aria-current="page"로 강조 (접근성 속성과 겉모양을 한 정보로) */
 .tab[aria-current="page"] {
-  font-weight: 700;
-  color: var(--color-ink);
+  font-weight: 800;
+  color: var(--color-accent);
 }
 
 .tab svg {
   width: 22px;
   height: 22px;
   flex: none;
+}
+
+/* 오늘 읽은 책 꽂기 (#105, 책장 화면에만 떠 있던 버튼을 탭 막대로 옮겼다) */
+.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 56px;
+  height: 56px;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border-radius: var(--radius-card);
+}
+
+.add svg {
+  width: 26px;
+  height: 26px;
+}
+
+.tab:focus-visible,
+.add:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }

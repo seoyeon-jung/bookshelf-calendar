@@ -1,8 +1,7 @@
-/* 아래쪽 여백: + 버튼이 마지막 주 선반을 가리지 않게 */
 .page {
   flex: 1;
   min-width: 0;
-  padding-bottom: 96px;
+  padding-bottom: 24px;
 }
 
 .monthNav {
@@ -82,20 +81,4 @@
   margin: 6px 20px 0;
   font-size: 11px;
   color: var(--color-ink-muted);
-}
-
-/* 오늘 읽은 책 꽂기. 앱 너비(최대 430px) 안쪽 오른쪽 아래, 하단 탭(+ 안전 영역) 위 12px (#62) */
-.fab {
-  position: fixed;
-  right: max(16px, calc((100vw - var(--app-max-width)) / 2 + 16px));
-  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 12px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  color: var(--color-bg);
-  background: var(--color-ink);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-fab);
 }
