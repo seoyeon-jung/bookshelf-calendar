@@ -56,7 +56,6 @@
 .title {
   max-height: calc(100% - 20px);
   overflow: hidden;
-  font-family: var(--font-title);
   font-size: 11px;
   letter-spacing: 0.5px;
   line-height: 1.2;

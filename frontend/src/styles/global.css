@@ -11,6 +11,8 @@ body {
   color: var(--color-ink);
   font-family: var(--font-body);
   font-weight: 500;
+  /* Jua는 굵기가 하나뿐이라 브라우저가 억지로 굵게 그리면 뭉개진다 (#114) */
+  font-synthesis: style;
   -webkit-font-smoothing: antialiased;
 }
 button {

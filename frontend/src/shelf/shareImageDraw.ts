@@ -77,7 +77,8 @@ function family(font: FontRole, t: ShareTokens) {
 
 /** 글꼴 CSS. 길이 측정과 그리기에 같은 값을 쓴다. 기본값은 책등 세로 제목 글꼴(body 500) */
 function fontCss(px: number, t: ShareTokens, font: FontRole = "body", weight = 500) {
-  return `${weight} ${px}px ${family(font, t)}`;
+  // 제목·로고 글꼴(Jua)은 굵기가 하나뿐이다. 700으로 그리면 캔버스가 억지로 굵게 만들어 뭉개진다 (#114)
+  return `${font === "body" ? weight : 400} ${px}px ${family(font, t)}`;
 }
 
 /**
@@ -96,7 +97,6 @@ async function loadFonts(data: ShareInput, nickname: string | null, tokens: Shar
   const loads = (async () => {
     await document.fonts.ready;
     await Promise.allSettled([
-      document.fonts.load(`700 64px ${tokens.fontTitle}`, titleText),
       document.fonts.load(`400 64px ${tokens.fontTitle}`, titleText),
       document.fonts.load(`700 24px ${tokens.fontBody}`, bodyText),
       document.fonts.load(`500 24px ${tokens.fontBody}`, bodyText),
