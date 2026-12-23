@@ -7,7 +7,7 @@
   height: 100%;
   max-height: none;
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--keyboard-inset, 0px);
   border: 0;
   color: var(--color-ink);
   background: var(--color-backdrop);
@@ -30,7 +30,7 @@
   flex-direction: column;
   width: 100%;
   max-width: var(--app-max-width);
-  max-height: 85dvh;
+  max-height: calc((100dvh - var(--keyboard-inset, 0px)) * 0.85);
   background: var(--color-surface);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
   box-shadow: var(--shadow-sheet);

@@ -1,0 +1,21 @@
+.date {
+  margin-top: 10px;
+}
+
+.message {
+  margin: 16px 0;
+  font-size: 15px;
+  color: var(--color-ink-sub);
+}
+
+.message p {
+  margin: 0 0 12px;
+}
+
+.login {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  font-weight: 800;
+  color: var(--color-accent);
+}

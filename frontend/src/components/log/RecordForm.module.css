@@ -1,0 +1,82 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.when {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: var(--color-ink-sub);
+}
+
+.finish {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-min);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.finish input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+/* 키패드가 올라와 창이 짧아져도 꽂기 버튼과 오류는 늘 보이게 창 아래에 붙인다 */
+.footer {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--color-surface);
+}
+
+.error {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--color-sunday);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.back,
+.primary {
+  min-height: var(--tap-primary);
+  padding: 0 20px;
+  font: inherit;
+  font-size: 16px;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+}
+
+.back {
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.primary {
+  flex: 1;
+  font-weight: 800;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+}
+
+.back:disabled,
+.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.back:focus-visible,
+.primary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

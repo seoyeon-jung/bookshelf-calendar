@@ -9,12 +9,14 @@ import { Attribution } from "../components/Attribution";
 import { BookCard } from "../components/BookCard";
 import { BottomSheet } from "../components/BottomSheet";
 import { BookFinder } from "../components/log/BookFinder";
-import { addDays, formatMonthDay, todayKst } from "../shelf/date";
+import { LogDateRow } from "../components/log/LogDateRow";
+import { LogFields } from "../components/log/LogFields";
+import { formatMonthDay, todayKst } from "../shelf/date";
 import {
   draftSummary,
   finishLabel,
   logDraftErrorMessage,
-  MEMO_MAX,
+  logHeading,
   isSearching,
   mergeLoggableBooks,
   parseBookParam,
@@ -69,7 +71,6 @@ export function LogPage() {
   const listError = reading.error ?? paused.error;
   const isListPending = reading.isPending || paused.isPending;
   const attribution = reading.data?.attribution ?? paused.data?.attribution;
-  const yesterday = addDays(today, -1);
   const hasFailed = Object.keys(bookErrors).length > 0;
 
   // 서재에서 넘긴 ?book=은 목록을 다 받은 뒤 한 번만 반영한다 (렌더 중 상태 조정, effect 없이).
@@ -291,40 +292,11 @@ export function LogPage() {
     const error = bookErrors[id];
     return (
       <div className={styles.fields}>
-        <div className={styles.pages}>
-          <label className={styles.field}>
-            <span className={styles.label}>시작 쪽</span>
-            <input
-              className={styles.input}
-              inputMode="numeric"
-              value={draft.startPage}
-              onChange={(e) => updateDraft(id, { startPage: e.target.value })}
-              autoComplete="off"
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>끝 쪽</span>
-            <input
-              className={styles.input}
-              inputMode="numeric"
-              value={draft.endPage}
-              onChange={(e) => updateDraft(id, { endPage: e.target.value })}
-              autoComplete="off"
-            />
-          </label>
-        </div>
-        <p className={styles.hint}>시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다.</p>
-        <label className={styles.field}>
-          <span className={styles.label}>
-            메모 ({draft.memo.length}/{MEMO_MAX})
-          </span>
-          <textarea
-            className={styles.textarea}
-            value={draft.memo}
-            onChange={(e) => updateDraft(id, { memo: e.target.value })}
-            rows={3}
-          />
-        </label>
+        <LogFields
+          draft={draft}
+          onChange={(patch) => updateDraft(id, patch)}
+          hint="시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다."
+        />
         {error && (
           <p className={styles.error} role="alert">
             {error}
@@ -350,40 +322,14 @@ export function LogPage() {
   return (
     <>
       <main className={styles.page}>
-        <h1 className={styles.heading}>오늘 읽은 책 꽂기</h1>
+        <h1 className={styles.heading}>{logHeading(date, today)}</h1>
         <p className={styles.lead}>읽은 날과 책을 고르고 꽂아 주세요. 쪽수와 메모는 적지 않아도 됩니다.</p>
 
         <section className={styles.step} aria-labelledby="log-date-heading">
           <h2 className={styles.subheading} id="log-date-heading">
             읽은 날
           </h2>
-          <div className={styles.dateRow}>
-            <input
-              className={styles.dateInput}
-              type="date"
-              aria-label="읽은 날"
-              value={date}
-              max={today}
-              required
-              onChange={(e) => changeDate(e.target.value)}
-            />
-            <button
-              type="button"
-              className={styles.chip}
-              aria-pressed={date === today}
-              onClick={() => changeDate(today)}
-            >
-              오늘
-            </button>
-            <button
-              type="button"
-              className={styles.chip}
-              aria-pressed={date === yesterday}
-              onClick={() => changeDate(yesterday)}
-            >
-              어제
-            </button>
-          </div>
+          <LogDateRow date={date} today={today} onChange={changeDate} />
           {parseReadDateParam(date, today) && <p className={styles.meta}>{formatMonthDay(date)}에 읽은 책을 꽂습니다.</p>}
         </section>
 

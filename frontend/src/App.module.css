@@ -84,8 +84,11 @@
   justify-content: center;
   width: 56px;
   height: 56px;
+  padding: 0;
   color: var(--color-on-accent);
   background: var(--color-accent);
+  border: none;
+  cursor: pointer;
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-fab);
   pointer-events: auto;

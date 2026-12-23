@@ -5,10 +5,10 @@ import { useDeleteLog, useUpdateLog } from "../../api/useEditLog";
 import {
   logDraftErrorMessage,
   logDraftFromLog,
-  MEMO_MAX,
   validateLogDraft,
   type LogDraft,
 } from "../../shelf/logForm";
+import { LogFields } from "../log/LogFields";
 import styles from "./LogEditForm.module.css";
 
 type LogEditFormProps = {
@@ -56,40 +56,11 @@ export function LogEditForm({ spine, onDone, onBack }: LogEditFormProps) {
   return (
     <div className={styles.form}>
       <p className={styles.book}>{spine.title ?? "도서 정보를 불러오지 못했습니다"}</p>
-      <div className={styles.pages}>
-        <label className={styles.field}>
-          <span className={styles.label}>시작 쪽</span>
-          <input
-            className={styles.input}
-            inputMode="numeric"
-            value={draft.startPage}
-            onChange={(e) => change({ startPage: e.target.value })}
-            autoComplete="off"
-          />
-        </label>
-        <label className={styles.field}>
-          <span className={styles.label}>끝 쪽</span>
-          <input
-            className={styles.input}
-            inputMode="numeric"
-            value={draft.endPage}
-            onChange={(e) => change({ endPage: e.target.value })}
-            autoComplete="off"
-          />
-        </label>
-      </div>
-      <p className={styles.hint}>시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다. 날짜와 책은 바꿀 수 없습니다.</p>
-      <label className={styles.field}>
-        <span className={styles.label}>
-          메모 ({draft.memo.length}/{MEMO_MAX})
-        </span>
-        <textarea
-          className={styles.textarea}
-          value={draft.memo}
-          onChange={(e) => change({ memo: e.target.value })}
-          rows={3}
-        />
-      </label>
+      <LogFields
+        draft={draft}
+        onChange={change}
+        hint="시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다. 날짜와 책은 바꿀 수 없습니다."
+      />
 
       {(draftError ?? serverError) && (
         <p className={styles.error} role="alert">
