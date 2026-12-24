@@ -36,45 +36,16 @@
   border-radius: var(--radius-pill);
 }
 
-/* 탭 3개 (잠시 멈춤 · 완독 · 읽고 싶은 책): 알약 모양, 높이 44px 이상. 고른 탭은 보라 (#108) */
-.tabs {
+/* 작은 책장 두 칸 (읽고 싶은 책 · 완독, #135) */
+.cards {
   display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+  gap: 10px;
   margin-top: 24px;
 }
 
-.tab {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: var(--tap-min);
-  padding: 0 14px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
-  color: var(--color-ink);
-  background: var(--color-surface);
-  border: none;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-
-.tab[aria-selected="true"] {
-  font-weight: 800;
-  color: var(--color-on-accent);
-  background: var(--color-accent);
-}
-
-.tab:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.tabCount {
-  font-size: 14px;
+/* 펼친 선반을 화면 안으로 옮길 때 위는 칸, 아래는 하단 메뉴만큼 비운다 */
+.unfolded {
+  scroll-margin: 130px 0 96px;
 }
 
 .find {

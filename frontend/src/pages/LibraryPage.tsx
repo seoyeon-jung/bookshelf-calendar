@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useMyBooks } from "../api/useMyBooks";
@@ -7,18 +7,18 @@ import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { LibraryBookSheet } from "../components/library/LibraryBookSheet";
 import { LibraryShelf } from "../components/library/LibraryShelf";
+import { ShelfCard } from "../components/library/ShelfCard";
 import { WishFinder } from "../components/library/WishFinder";
 import { fillListItem, pendingIds } from "../shelf/deferredInfo";
-import { libraryBookTitle, libraryView, nextTabIndex, parseTab, type LibraryTab } from "../shelf/library";
+import { libraryBookTitle, libraryView, parseFolded, toggleFolded, type FoldedShelf } from "../shelf/library";
 import styles from "./LibraryPage.module.css";
 
-const PANEL_ID = "library-tabpanel";
-const tabId = (tab: LibraryTab) => `library-tab-${tab}`;
+const UNFOLDED_ID = "library-unfolded";
 
 /**
- * 내 서재 (/library, #77). 위에는 "읽는 중" 선반을 항상 두고, 아래는 탭 3개(잠시 멈춤 · 완독 · 읽고 싶은 책)로
- * 고른 상태의 선반 하나만 보여 준다. 고른 탭은 URL ?tab=에 둬서 새로고침·뒤로 가기에도 유지된다 (처음은 완독).
- * 전체 목록을 한 번만 받아 화면에서 나눈다 (GET /api/me/books 그대로, 탭을 바꿔도 다시 조회하지 않음).
+ * 내 서재 (/library, #77). "읽는 중"·"잠시 멈춤" 선반은 항상 보이고, "읽고 싶은 책"·"완독"은 작은 책장 칸을 누르면
+ * 아래에 펼쳐진다 (#135, 한 번에 하나). 펼친 칸은 URL ?tab=에 둬서 새로고침·뒤로 가기에도 유지된다 (처음은 모두 닫힘).
+ * 전체 목록을 한 번만 받아 화면에서 나눈다 (GET /api/me/books 그대로, 칸을 펼쳐도 다시 조회하지 않음).
  * 책등을 누르면 그 책의 바텀 시트(#61)가 열린다.
  */
 export function LibraryPage() {
@@ -27,15 +27,28 @@ export function LibraryPage() {
   const { fills, settled } = useDeferredBookInfo(data ? pendingIds(data.items) : []);
   const items = data?.items.map((item) => fillListItem(item, fills, settled));
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = parseTab(searchParams.get("tab"));
+  const open = parseFolded(searchParams.get("tab"));
   // 시트에 띄운 책. 목록을 다시 불러와도 최신 값을 쓰도록 id만 들고 있는다
   const [openId, setOpenId] = useState<number | null>(null);
   // "읽고 싶은 책 찾기" 시트 (#135)
   const [finding, setFinding] = useState(false);
   const openBook = items?.find((b) => b.userBookId === openId) ?? null;
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const unfoldedRef = useRef<HTMLDivElement>(null);
+  /** 눌러서 펼친 칸. 새로고침으로 펼쳐진 채 열릴 때는 화면을 옮기지 않는다 */
+  const [pressed, setPressed] = useState<FoldedShelf | null>(null);
 
-  const selectTab = (next: LibraryTab) => setSearchParams({ tab: next }, { replace: true });
+  const pressCard = (key: FoldedShelf) => {
+    const next = toggleFolded(open, key);
+    setPressed(next);
+    setSearchParams(next ? { tab: next } : {}, { replace: true });
+  };
+
+  // 펼친 선반이 하단 메뉴 아래에 숨어 있으면 보이는 곳까지만 옮긴다 (이미 보이면 그대로)
+  useEffect(() => {
+    if (open === null || open !== pressed) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    unfoldedRef.current?.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+  }, [open, pressed]);
 
   return (
     <main className={styles.page}>
@@ -60,59 +73,47 @@ export function LibraryPage() {
         </p>
       ) : (
         (() => {
-          const view = libraryView(items ?? [], tab);
+          const view = libraryView(items ?? [], open);
           const selectedId = openBook?.userBookId ?? null;
           const openOf = (book: { userBookId: number }) => setOpenId(book.userBookId);
 
-          // WAI-ARIA tabs: 고른 탭만 Tab 키로 들어가고(roving tabindex), 탭 사이는 화살표·Home·End로 옮긴다
-          const onTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-            const next = nextTabIndex(index, e.key, view.tabs.length);
-            if (next === null) return;
-            e.preventDefault();
-            selectTab(view.tabs[next].tab);
-            tabRefs.current[next]?.focus();
-          };
-
           return (
             <div aria-busy={isFetching}>
-              {(items ?? []).length === 0 && <p className={styles.message}>서재에 담은 책이 없습니다.</p>}
+              {(items ?? []).length === 0 && <p className={styles.message}>아래 + 버튼을 눌러 읽고 있는 책을 꽂아 보세요.</p>}
 
-              <LibraryShelf shelf={view.reading} selectedId={selectedId} onOpen={openOf} />
+              {view.always.map((shelf) => (
+                <LibraryShelf key={shelf.status} shelf={shelf} selectedId={selectedId} onOpen={openOf} />
+              ))}
 
-              <div role="tablist" aria-label="서재 상태" className={styles.tabs}>
-                {view.tabs.map((t, i) => (
-                  <button
-                    key={t.tab}
-                    ref={(el) => {
-                      tabRefs.current[i] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={tabId(t.tab)}
-                    aria-selected={t.selected}
-                    aria-controls={PANEL_ID}
-                    tabIndex={t.selected ? 0 : -1}
-                    className={styles.tab}
-                    onClick={() => selectTab(t.tab)}
-                    onKeyDown={(e) => onTabKeyDown(e, i)}
-                  >
-                    {t.label}
-                    <span className={styles.tabCount}>{t.count}</span>
-                  </button>
+              <div className={styles.cards}>
+                {view.folded.map(({ key, shelf }) => (
+                  <ShelfCard
+                    key={key}
+                    label={shelf.label}
+                    colors={shelf.books.map((b) => b.color)}
+                    open={key === open}
+                    controls={UNFOLDED_ID}
+                    onToggle={() => pressCard(key)}
+                  />
                 ))}
               </div>
-              <LibraryShelf
-                shelf={view.selected}
-                selectedId={selectedId}
-                onOpen={openOf}
-                panel={{ id: PANEL_ID, labelledBy: tabId(tab) }}
-              />
 
-              {/* 읽고 싶은 책은 여기서만 담는다 (#135). 기록 화면은 읽는 중, 빠른 등록은 완독으로 담는다 */}
-              {tab === "wish" && (
-                <button type="button" className={styles.find} aria-haspopup="dialog" onClick={() => setFinding(true)}>
-                  읽고 싶은 책 찾기
-                </button>
+              {view.opened && (
+                <div ref={unfoldedRef} className={styles.unfolded}>
+                  <LibraryShelf
+                    key={view.opened.status}
+                    shelf={view.opened}
+                    selectedId={selectedId}
+                    onOpen={openOf}
+                    unfolded={{ id: UNFOLDED_ID }}
+                  />
+                  {/* 읽고 싶은 책은 여기서만 담는다 (#135). 기록 화면은 읽는 중, 빠른 등록은 완독으로 담는다 */}
+                  {open === "wish" && (
+                    <button type="button" className={styles.find} aria-haspopup="dialog" onClick={() => setFinding(true)}>
+                      읽고 싶은 책 찾기
+                    </button>
+                  )}
+                </div>
               )}
 
               {/* 목록 하단 출처 한 번 (YES24 약관 제6조 ③). 각 책의 상품 링크는 시트에 있다 */}

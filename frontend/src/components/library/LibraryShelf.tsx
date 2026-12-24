@@ -27,8 +27,8 @@ type LibraryShelfProps = {
   shelf: Shelf<MyBookItem>;
   selectedId: number | null;
   onOpen: (book: MyBookItem) => void;
-  /** 탭 패널로 쓸 때 (#77 탭): 제목 대신 탭이 이름이 된다 (role="tabpanel", aria-labelledby = 고른 탭) */
-  panel?: { id: string; labelledBy: string };
+  /** 작은 책장 칸을 눌러 펼친 선반 (#135): 칸에 이름·권수가 있으므로 제목을 그리지 않는다 */
+  unfolded?: { id: string };
 };
 
 /** 남는 자리의 소품. 장식이라 스크린리더는 읽지 않는다 */
@@ -41,7 +41,7 @@ function decorOf(items: LibraryDecor[]) {
  * 책등은 폭이 서로 달라서, 틀의 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춰 넘치면 다음 줄로 넘긴다.
  * 이미지 책등은 판형 폭으로 자리를 잡았다가, 이미지를 불러오면 실제 비율 폭(또는 대체 색 책등)으로 바꾸고 줄을 다시 나눈다.
  */
-export function LibraryShelf({ shelf, selectedId, onOpen, panel }: LibraryShelfProps) {
+export function LibraryShelf({ shelf, selectedId, onOpen, unfolded }: LibraryShelfProps) {
   const [frameRef, measured] = useElementWidth<HTMLDivElement>();
   const rowWidth = measured ? measured - ROW_PADDING * 2 : DEFAULT_ROW_WIDTH;
   // 책등 이미지 URL별 불러오기 결과 (화면 메모리에만, 저장 없음. 세 화면 공용 훅)
@@ -98,11 +98,11 @@ export function LibraryShelf({ shelf, selectedId, onOpen, panel }: LibraryShelfP
     </div>
   );
 
-  if (panel) {
+  if (unfolded) {
     return (
-      <div role="tabpanel" id={panel.id} aria-labelledby={panel.labelledBy} tabIndex={0} className={styles.panel}>
+      <section id={unfolded.id} aria-label={libraryShelfName(shelf.status, shelf.books.length)} className={styles.unfolded}>
         {frame}
-      </div>
+      </section>
     );
   }
 

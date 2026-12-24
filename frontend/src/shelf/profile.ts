@@ -50,12 +50,12 @@ function mostReadText(months: number[]): string {
   return `${months[0]}월 외 ${months.length - 1}달`;
 }
 
-/** 서재 숫자: 누르면 서재의 그 탭으로 간다. 읽는 중은 서재 맨 위에 늘 보인다 */
+/** 서재 숫자: 누르면 서재로 간다. 읽는 중·잠시 멈춤은 늘 보이고, 읽고 싶은 책은 그 칸을 펼쳐서 연다 */
 export function libraryStats(books: { status: "READING" | "PAUSED" | "DONE" | "WISH" }[]): ProfileStat[] {
   const count = (status: string) => `${books.filter((b) => b.status === status).length}권`;
   return [
     { label: "읽는 중", value: count("READING"), to: "/library" },
-    { label: "잠시 멈춤", value: count("PAUSED"), to: "/library?tab=paused" },
+    { label: "잠시 멈춤", value: count("PAUSED"), to: "/library" },
     { label: "읽고 싶은 책", value: count("WISH"), to: "/library?tab=wish" },
   ];
 }
