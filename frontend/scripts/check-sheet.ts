@@ -4,7 +4,8 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
-import { dayTitle, isBackdropTap, readingNowLine, yearSheetTitle } from "../src/shelf/sheet.ts";
+import { dayTitle, isBackdropTap,
+  keyboardInset, readingNowLine, yearSheetTitle } from "../src/shelf/sheet.ts";
 
 let passed = 0;
 function check(name: string, fn: () => void) {
@@ -49,6 +50,14 @@ check("배경 탭: 누른 곳과 뗀 곳이 모두 배경 레이어일 때만 �
   assert.equal(isBackdropTap(inside, inside, layer), false);
   // pointerdown을 못 받았으면(null) 닫지 않는다
   assert.equal(isBackdropTap(null, layer, layer), false);
+});
+
+check("키패드가 가린 높이(#109): 확대 중이거나 주소창만큼 작은 차이는 0", () => {
+  assert.equal(keyboardInset(844, { height: 844, offsetTop: 0, scale: 1 }), 0);
+  assert.equal(keyboardInset(844, { height: 508, offsetTop: 0, scale: 1 }), 336);
+  assert.equal(keyboardInset(844, { height: 508, offsetTop: 100, scale: 1 }), 236);
+  assert.equal(keyboardInset(844, { height: 788, offsetTop: 0, scale: 1 }), 0);
+  assert.equal(keyboardInset(844, { height: 422, offsetTop: 0, scale: 2 }), 0);
 });
 
 console.log(`\n${passed}개 확인 통과`);

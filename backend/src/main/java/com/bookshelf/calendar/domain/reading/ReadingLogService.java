@@ -23,8 +23,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <li>user_book 락: 상태 변경·재독도 같은 행을 잠그므로, 기록은 그 요청들이 커밋한 뒤의 상태와 현재 회독을 본다</li>
  * <li>users 락: reading_log INSERT의 FK 검사가 users 행에 공유락을 건다. user_book만 잠그면, users를 먼저 잠근 READING 진입
  * (PAUSED → READING 등)과 서로를 기다려 데드락이 난다. 그래서 INSERT 전에 users를 먼저 쓰기 잠금한다</li>
- * <li>같은 날 중복은 락 아래의 exists로 거른다. 락이 첫 쿼리라 exists가 첫 일반 읽기가 되어, 앞 요청이 커밋한 기록이 보인다
- * (REPEATABLE READ 스냅샷이 락 뒤에 만들어진다). uk(cycle_id, read_date)는 마지막 안전망이다</li>
+ * <li>같은 날 중복은 락 아래의 exists로 거른다. 첫 일반 읽기는 findOwnedForUpdate의 소유권 확인(#35)이고 users 락 뒤에 실행된다.
+ * 같은 사용자의 기록 INSERT·회독 변경은 users 락 아래라 앞 요청이 커밋한 기록이 보인다 (REPEATABLE READ 스냅샷이 users 락 뒤에
+ * 만들어진다). uk(cycle_id, read_date)는 마지막 안전망이다</li>
  * <li>안전망 위반은 트랜잭션 밖에서 잡는다 (UserBookService와 같은 이유: 안에서 잡으면 rollback-only라 커밋 때 실패한다)</li>
  * <li>회독 변경(started_at, current_page)은 원자적 UPDATE로, 기록 INSERT보다 먼저 실행한다. 엔티티로 읽어 비교하면 서재 항목 락을
  * 잡지 않는 PATCH가 올린 current_page를 옛 값과 비교해 덮어쓴다. INSERT 뒤에 UPDATE하면 FK 공유락을 쓰기 락으로 올리다
@@ -90,13 +91,24 @@ public class ReadingLogService {
 	 * @throws IllegalStateException READING·PAUSED인데 회독이 없음 (데이터 불일치, 500)
 	 */
 	public Saved create(Long memberId, Long userBookId, LocalDate readDate, Content content) {
+		return create(memberId, userBookId, readDate, content, false);
+	}
+
+	/**
+	 * 기록하기 + (finished면) 완독 (#94). 기록 저장, 상태 DONE, 회독 완독일 = 기록 날짜(DAY)를 한 트랜잭션으로 처리한다.
+	 * 하나라도 실패하면 모두 롤백된다. 완독은 READING·PAUSED 모두 허용한다 ({@link UserBook#finishWithLog}).
+	 * @throws BusinessException 기록하기의 예외 전부 + FINISH_BEFORE_LAST_LOG(같은 회독에 기록 날짜보다 뒤의 기록이 있음).
+	 * 판단 순서는 미래 날짜 → 404 → 상태 → 이전 회독 → 중복 → 마지막 기록
+	 */
+	public Saved create(Long memberId, Long userBookId, LocalDate readDate, Content content, boolean finished) {
 		if (readDate.isAfter(LocalDate.now(clock))) {
 			throw new BusinessException(ErrorCode.FUTURE_READ_DATE);
 		}
 		Content normalized = content.normalized();
 		Long[] cycleId = new Long[1];
 		try {
-			return transactionTemplate.execute(tx -> createLocked(memberId, userBookId, readDate, normalized, cycleId));
+			return transactionTemplate
+				.execute(tx -> createLocked(memberId, userBookId, readDate, normalized, finished, cycleId));
 		}
 		catch (DataIntegrityViolationException e) {
 			// 트랜잭션은 이미 롤백됐다. 새 트랜잭션에서 상대가 커밋한 같은 날 기록이 있으면 409, 아니면(FK 위반 등) 그대로
@@ -107,9 +119,10 @@ public class ReadingLogService {
 		}
 	}
 
-	private Saved createLocked(Long memberId, Long userBookId, LocalDate readDate, Content content, Long[] cycleId) {
+	private Saved createLocked(Long memberId, Long userBookId, LocalDate readDate, Content content, boolean finished,
+			Long[] cycleId) {
 		lockMember(memberId);
-		UserBook userBook = userBookRepository.findByIdAndUserId(userBookId, memberId)
+		UserBook userBook = userBookRepository.findOwnedForUpdate(userBookId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
 		UserBookStatus status = userBook.getStatus();
 		if (status != UserBookStatus.READING && status != UserBookStatus.PAUSED) {
@@ -125,6 +138,12 @@ public class ReadingLogService {
 		if (readingLogRepository.existsByCycleIdAndReadDate(cycle.getId(), readDate)) {
 			throw new BusinessException(ErrorCode.LOG_ALREADY_EXISTS);
 		}
+		// 완독 뒤에 기록이 남으면 2026 책장(완독 월)과 달력 기록이 어긋난다 (#94 결정 2: 409로 거절)
+		if (finished && readingLogRepository.findLastReadDate(cycle.getId())
+			.filter(last -> last.isAfter(readDate))
+			.isPresent()) {
+			throw new BusinessException(ErrorCode.FINISH_BEFORE_LAST_LOG);
+		}
 
 		// 회독 UPDATE(쓰기 락)를 기록 INSERT(FK 공유락)보다 먼저 실행한다. 둘 다 원자적 UPDATE라 엔티티는 더럽히지 않는다
 		readingCycleRepository.pullStartedAt(cycle.getId(), readDate);
@@ -133,15 +152,20 @@ public class ReadingLogService {
 		}
 		ReadingLog saved = readingLogRepository.saveAndFlush(
 				ReadingLog.create(cycle, readDate, content.startPage(), content.endPage(), content.memo()));
+		if (finished) {
+			// users 락 아래라 상태 변경·재독과 한 줄로 선다. 회독은 @DynamicUpdate라 완독 컬럼만 UPDATE되고,
+			// 위 원자적 UPDATE(started_at·current_page)를 옛 값으로 덮어쓰지 않는다
+			userBook.finishWithLog();
+			cycle.finish(readDate);
+		}
 		return Saved.from(saved);
 	}
 
 	/** users 행을 쓰기 잠금한다 (트랜잭션의 첫 쿼리로 부른다) */
 	private void lockMember(Long memberId) {
-		memberRepository.findByIdForUpdate(memberId).orElseThrow(() -> {
-			log.error("잠글 사용자 행이 없음 memberId={}", memberId);
-			return new IllegalStateException("사용자 행이 없습니다.");
-		});
+		// 행이 없으면 다른 기기에서 탈퇴한 뒤의 요청이다 (#124)
+		memberRepository.findByIdForUpdate(memberId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 	}
 
 	/**

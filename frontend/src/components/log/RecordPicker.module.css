@@ -1,0 +1,99 @@
+/* 기록할 책 목록. 날짜 시트의 그날 기록(SelectedDayCard)과 같은 줄 모양 */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--tap-min);
+  padding: 0;
+  font: inherit;
+  color: var(--color-ink);
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.pick:disabled {
+  cursor: default;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.pick:disabled .title {
+  color: var(--color-ink-muted);
+}
+
+.author {
+  font-size: 14px;
+  color: var(--color-ink-muted);
+}
+
+.logged {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-badge-ink);
+}
+
+.link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--tap-min);
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+
+.empty {
+  margin: 16px 0 0;
+  font-size: 15px;
+  color: var(--color-ink-muted);
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-primary);
+  margin-top: 14px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-accent);
+  text-decoration: none;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius-button);
+}
+
+.pick:focus-visible,
+.find:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}

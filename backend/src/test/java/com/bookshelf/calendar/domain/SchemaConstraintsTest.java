@@ -128,6 +128,30 @@ class SchemaConstraintsTest {
 		assertThat(count).isEqualTo(2);
 	}
 
+	@Test
+	void CUSTOM_책에_yes24_item_id를_넣으면_CHECK_제약으로_저장_실패() {
+		Member owner = user("1");
+		em.flush();
+
+		assertThatThrownBy(() -> jdbcTemplate.update("""
+			INSERT INTO book (source, yes24_item_id, owner_user_id, custom_title, created_at)
+			VALUES ('CUSTOM', 1, ?, '직접 입력한 책', NOW())
+			""", owner.getId()))
+			.hasStackTraceContaining("chk_book_custom_no_yes24_item_id");
+
+		Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM book", Integer.class);
+		assertThat(count).isZero();
+	}
+
+	@Test
+	void CUSTOM_책을_itemId_있는_상태로_바꾸는_UPDATE도_CHECK_제약으로_실패() {
+		Book custom = em.persist(Book.ofCustom(user("1"), "직접 입력한 책", null, null, null));
+		em.flush();
+
+		assertThatThrownBy(() -> jdbcTemplate.update("UPDATE book SET yes24_item_id = 1 WHERE id = ?", custom.getId()))
+			.hasStackTraceContaining("chk_book_custom_no_yes24_item_id");
+	}
+
 	@ParameterizedTest
 	@CsvSource({
 		"user_book, idx_user_book_user_id_status, user_id|status",

@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { BookCover } from "./BookCover";
 import styles from "./BookCard.module.css";
 
 const SPINE_COLORS = 6;
@@ -27,23 +28,11 @@ export function BookCard({
   fallbackText = "책 정보 없음",
   children,
 }: BookCardProps) {
-  // 표지 URL이 있어도 불러오기에 실패하면 대체 박스로 바꾼다
-  const [coverFailed, setCoverFailed] = useState(false);
-  const spine = `var(--spine-${(Math.abs(colorSeed) % SPINE_COLORS) + 1})`;
+  const color = `spine-${(Math.abs(colorSeed) % SPINE_COLORS) + 1}`;
 
   return (
     <article className={styles.card}>
-      {coverUrl && !coverFailed ? (
-        <img
-          className={styles.cover}
-          src={coverUrl}
-          alt=""
-          loading="lazy"
-          onError={() => setCoverFailed(true)}
-        />
-      ) : (
-        <div className={styles.cover} style={{ background: spine }} aria-hidden="true" />
-      )}
+      <BookCover coverUrl={coverUrl} color={color} className={styles.cover} />
       <div className={styles.body}>
         {title ? (
           <h3 className={styles.title}>{title}</h3>

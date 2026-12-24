@@ -7,13 +7,9 @@
   border-radius: var(--radius-card);
 }
 
-.cover {
-  flex: none;
+.card .cover {
   width: 64px;
   height: 92px;
-  object-fit: cover;
-  border-radius: 4px;
-  background: var(--color-shelf-inner);
 }
 
 .body {
@@ -26,7 +22,6 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-title);
   font-size: 16px;
   line-height: 1.35;
   color: var(--color-ink);
@@ -55,5 +50,5 @@
   align-items: center;
   min-height: var(--tap-min);
   font-size: 13px;
-  color: var(--color-wood);
+  color: var(--color-accent);
 }

@@ -44,6 +44,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
  * <li>READING 책에 기록 + 같은 책 DONE: 기록이 먼저면 회독 1에 붙고, 늦으면 409</li>
  * <li>같은 회독에 기록(endPage) + 다른 날 기록 수정(endPage): current_page는 둘 중 큰 값</li>
  * <li>기록 수정으로 current_page 상승 + 완독: 완독 UPDATE가 옛 current_page로 덮어쓰지 않는다 (ReadingCycle @DynamicUpdate)</li>
+ * <li>(#94) 같은 책에 완독 기록 2건: 성공 1 + 409 1, 완독일 = 남은 기록 날짜</li>
+ * <li>(#94) 완독 기록 + 잠시 멈춤 전환: 어느 순서든 끝은 DONE, 데드락 없음</li>
  * </ul>
  * 테스트 구성(@MockitoBean BookSearchClient 하나)은 다른 동시성 테스트와 같게 두어 컨텍스트를 공유한다.
  */
@@ -331,6 +333,68 @@ class ReadingLogConcurrencyTest {
 			assertThat(((Number) row.get("current_page")).intValue()).as("round %d: 완독이 옛 쪽수로 덮어쓰지 않는다", round)
 				.isEqualTo(200);
 			assertThat(row.get("finished_at")).as("round %d", round).isNotNull();
+		}
+	}
+
+
+	// --- 기록하면서 완독 (#94) ---
+
+	private Callable<Object> finishOn(Long memberId, long userBookId, LocalDate readDate) {
+		return () -> readingLogService.create(memberId, userBookId, readDate,
+				new ReadingLogService.Content(null, null, null), true);
+	}
+
+	@Test
+	void 같은_책에_완독_기록_2건이_동시에_오면_1건만_성공하고_완독일은_그_기록_날짜다() throws Exception {
+		for (int round = 0; round < ROUNDS; round++) {
+			Long me = member("finish-twice-" + round);
+			long id = userBook(me, 925900000L + round, "READING");
+			long cycleId = cycle(id, me, 1, null);
+			LocalDate other = DAY.plusDays(1);
+
+			List<Object> results = runConcurrently(List.of(finishOn(me, id, DAY), finishOn(me, id, other)));
+			int rows = count("SELECT COUNT(*) FROM reading_log WHERE cycle_id = ?", cycleId);
+			report("finish-twice", round, results, "rows=" + rows, ErrorCode.INVALID_LOG_STATUS);
+
+			// 두 요청은 users 락으로 한 줄로 선다. 뒤 요청은 앞 요청이 커밋한 DONE을 보고, 상태 검사가 마지막 기록 검사보다
+			// 먼저라서 항상 INVALID_LOG_STATUS다. FINISH_BEFORE_LAST_LOG가 나오면 검사 순서나 락이 깨진 것이므로 허용하지 않는다
+			assertThat(unexpected(results, ErrorCode.INVALID_LOG_STATUS))
+				.as("round %d: 데드락 등 예외가 없어야 한다", round)
+				.isEmpty();
+			assertThat(results.stream().filter(r -> !isFailure(r)).count()).as("round %d", round).isEqualTo(1);
+			assertThat(rows).as("round %d", round).isEqualTo(1);
+			assertThat(jdbcTemplate.queryForObject("SELECT status FROM user_book WHERE id = ?", String.class, id))
+				.as("round %d", round)
+				.isEqualTo("DONE");
+			LocalDate logDate = jdbcTemplate.queryForObject("SELECT read_date FROM reading_log WHERE cycle_id = ?",
+					LocalDate.class, cycleId);
+			LocalDate finishedAt = jdbcTemplate.queryForObject("SELECT finished_at FROM reading_cycle WHERE id = ?",
+					LocalDate.class, cycleId);
+			assertThat(finishedAt).as("round %d: 완독일 = 남은 기록 날짜", round).isEqualTo(logDate);
+		}
+	}
+
+	@Test
+	void 완독_기록과_잠시_멈춤_전환이_동시에_와도_데드락_없이_마지막은_DONE이다() throws Exception {
+		for (int round = 0; round < ROUNDS; round++) {
+			Long me = member("finish-pause-" + round);
+			long id = userBook(me, 925910000L + round, "READING");
+			long cycleId = cycle(id, me, 1, null);
+
+			List<Object> results = runConcurrently(List.of(finishOn(me, id, DAY),
+					() -> userBookStatusService.changeStatus(me, id, UserBookStatus.PAUSED)));
+			int rows = count("SELECT COUNT(*) FROM reading_log WHERE cycle_id = ?", cycleId);
+			report("finish+pause", round, results, "rows=" + rows, ErrorCode.INVALID_STATUS_TRANSITION);
+
+			// 완독이 먼저면 DONE → PAUSED는 409. 멈춤이 먼저면 PAUSED 책도 기록과 함께 완독된다. 어느 쪽이든 끝은 DONE
+			assertThat(unexpected(results, ErrorCode.INVALID_STATUS_TRANSITION))
+				.as("round %d: 데드락 등 예외가 없어야 한다", round)
+				.isEmpty();
+			assertThat(isFailure(results.get(0))).as("round %d: 완독 기록은 항상 성공", round).isFalse();
+			assertThat(rows).as("round %d", round).isEqualTo(1);
+			assertThat(jdbcTemplate.queryForObject("SELECT status FROM user_book WHERE id = ?", String.class, id))
+				.as("round %d", round)
+				.isEqualTo("DONE");
 		}
 	}
 

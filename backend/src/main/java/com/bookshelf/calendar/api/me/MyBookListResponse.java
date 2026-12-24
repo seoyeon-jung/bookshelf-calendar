@@ -77,17 +77,20 @@ public record MyBookListResponse(List<Item> items, Attribution attribution) {
 
 	/**
 	 * 도서 정보가 없는 이유. 내부 구분(한도 초과·장애·대기 시간 초과)은 드러내지 않고 화면에 필요한 것만 남긴다.
-	 * NOT_FOUND: 상품이 없음 ("정보 없음"), TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음
+	 * NOT_FOUND: 상품이 없음 ("정보 없음"), TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음, PENDING: 아직 불러오지 않음 (#98)
 	 */
 	public enum BookInfoUnavailableReason {
 
 		NOT_FOUND,
-		TEMPORARY;
+		TEMPORARY,
+		/** 아직 불러오지 않음 (#98, deferInfo=true 응답만). 화면이 GET /api/me/books/info로 채운다 */
+		PENDING;
 
 		static BookInfoUnavailableReason from(BookInfo.MissingReason reason) {
 			return switch (reason) {
 				case NOT_FOUND -> NOT_FOUND;
 				case RATE_LIMITED, UNAVAILABLE, TIMEOUT -> TEMPORARY;
+				case PENDING -> PENDING;
 			};
 		}
 

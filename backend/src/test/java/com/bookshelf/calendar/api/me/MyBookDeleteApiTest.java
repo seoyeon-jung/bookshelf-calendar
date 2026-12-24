@@ -292,7 +292,7 @@ class MyBookDeleteApiTest {
 
 	/**
 	 * 기록 1개와 30개일 때 삭제의 JDBC 문장 수가 같다 (cascade REMOVE처럼 기록마다 DELETE를 보내지 않는다).
-	 * 절대값 6 = users 락 + user_book 락 + 회독 id 조회 + DELETE 3 (log, cycle, user_book).
+	 * 절대값 7 = users 락 + 소유권 확인(락 없음, #35) + user_book 락 + 회독 id 조회 + DELETE 3 (log, cycle, user_book).
 	 * entityDeleteCount 0 = 엔티티 단위 remove가 한 번도 없다 (모두 벌크 DELETE).
 	 * CSRF 쿠키를 받는 GET /api/me는 측정 전에 끝낸다.
 	 */
@@ -320,7 +320,7 @@ class MyBookDeleteApiTest {
 			long forThirty = statistics.getPrepareStatementCount();
 			long deletesForThirty = statistics.getEntityDeleteCount();
 
-			assertThat(forOne).isEqualTo(6);
+			assertThat(forOne).isEqualTo(7);
 			assertThat(forThirty).isEqualTo(forOne);
 			assertThat(deletesForOne).isZero();
 			assertThat(deletesForThirty).isZero();

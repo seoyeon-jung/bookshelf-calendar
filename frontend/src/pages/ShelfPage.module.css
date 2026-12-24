@@ -1,15 +1,13 @@
-/* 아래쪽 여백: + 버튼이 마지막 주 선반을 가리지 않게 */
 .page {
   flex: 1;
   min-width: 0;
-  padding-bottom: 96px;
+  padding-bottom: 24px;
 }
 
 .monthNav {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 20px 0;
+  padding: 8px 8px 0 20px;
 }
 
 .navButton {
@@ -20,8 +18,8 @@
   width: var(--tap-min);
   height: var(--tap-min);
   color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
+  background: none;
+  border: none;
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
@@ -34,37 +32,50 @@
 .todayButton {
   flex: none;
   min-height: var(--tap-min);
-  margin-left: auto;
   padding: 0 16px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: none;
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
 
 .monthTitle {
-  margin: 0 4px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-family: var(--font-title);
-  font-size: 26px;
-  font-weight: 700;
+  font-size: var(--text-title);
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.5px;
 }
 
 .summary {
-  margin: 10px 20px 0;
-  font-size: 15px;
+  margin: 2px 20px 0;
+  font-size: 16px;
   line-height: 1.5;
+}
+
+.summary a {
+  color: var(--color-accent);
 }
 
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin: 20px 12px 4px;
-  font-size: 11px;
+  margin: 14px 12px 4px;
+  font-family: var(--font-title);
+  font-size: 13px;
   text-align: center;
   color: var(--color-ink-muted);
+}
+
+/* 날짜 숫자(칸 왼쪽)와 세로줄을 맞춘다 */
+.weekdays span {
+  width: 28px;
 }
 
 .sunday {
@@ -74,28 +85,13 @@
 .weeks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   margin: 0 12px;
 }
 
-.legend {
-  margin: 6px 20px 0;
-  font-size: 11px;
-  color: var(--color-ink-muted);
-}
-
-/* 오늘 읽은 책 꽂기. 앱 너비(최대 430px) 안쪽 오른쪽 아래, 하단 탭(+ 안전 영역) 위 12px (#62) */
-.fab {
-  position: fixed;
-  right: max(16px, calc((100vw - var(--app-max-width)) / 2 + 16px));
-  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + 12px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  color: var(--color-bg);
-  background: var(--color-ink);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-fab);
+/* 그날 기록 시트의 "이 날 읽은 책 기록하기" */
+.moreHeading {
+  margin: 20px 0 0;
+  font-size: 17px;
+  font-weight: 800;
 }

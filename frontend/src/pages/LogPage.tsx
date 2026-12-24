@@ -6,14 +6,17 @@ import type { MyBookItem } from "../api/myBooks";
 import { useCreateLogs } from "../api/useCreateLogs";
 import { useMyBooks } from "../api/useMyBooks";
 import { Attribution } from "../components/Attribution";
-import { BookCard } from "../components/BookCard";
+import { BookCover } from "../components/BookCover";
 import { BottomSheet } from "../components/BottomSheet";
 import { BookFinder } from "../components/log/BookFinder";
-import { addDays, formatMonthDay, todayKst } from "../shelf/date";
+import { LogDateRow } from "../components/log/LogDateRow";
+import { LogFields } from "../components/log/LogFields";
+import { formatMonthDay, todayKst } from "../shelf/date";
 import {
   draftSummary,
+  finishLabel,
   logDraftErrorMessage,
-  MEMO_MAX,
+  logHeading,
   isSearching,
   mergeLoggableBooks,
   parseBookParam,
@@ -27,6 +30,9 @@ import {
 import styles from "./LogPage.module.css";
 
 const EMPTY_DRAFT: LogDraft = { startPage: "", endPage: "", memo: "" };
+
+/** 카드의 책별 오류 문구 id (완독 체크의 aria-describedby, #94) */
+const errorId = (userBookId: number) => `log-book-error-${userBookId}`;
 
 /** 도서 정보를 불러오지 못한 책의 카드 제목 자리 문구 */
 const BOOK_FALLBACK = "책 정보를 불러오지 못했습니다";
@@ -46,6 +52,8 @@ export function LogPage() {
   // 고른 책 id (목록 순서대로 보내기 위해 Set으로 두고 보낼 때 목록 순서로 고른다)
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [drafts, setDrafts] = useState<Record<number, LogDraft>>({});
+  // 이 기록과 함께 완독할 책 id (#94). 쪽수·메모(LogDraft)는 기록 고치기와 같이 쓰는 타입이라 따로 둔다
+  const [finishing, setFinishing] = useState<Set<number>>(() => new Set());
   // 쪽수·메모를 적는 바텀 시트의 책 id. 시트는 한 번에 하나만 연다 (null이면 닫힘)
   const [sheetBookId, setSheetBookId] = useState<number | null>(null);
   // 책별 오류 문구 (입력 오류·서버 오류)
@@ -63,7 +71,6 @@ export function LogPage() {
   const listError = reading.error ?? paused.error;
   const isListPending = reading.isPending || paused.isPending;
   const attribution = reading.data?.attribution ?? paused.data?.attribution;
-  const yesterday = addDays(today, -1);
   const hasFailed = Object.keys(bookErrors).length > 0;
 
   // 서재에서 넘긴 ?book=은 목록을 다 받은 뒤 한 번만 반영한다 (렌더 중 상태 조정, effect 없이).
@@ -112,6 +119,16 @@ export function LogPage() {
   const toggleBook = (id: number) => {
     // 고르기만 한다. 쪽수·메모는 고른 카드의 요약 버튼으로 시트를 열어 적는다
     setSelected((prev) => toggleSet(prev, id));
+    // 고르기를 풀면 완독 체크도 푼다 (다시 고를 때 체크가 남아 있지 않게)
+    setFinishing((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    clearBookError(id);
+  };
+
+  const clearBookError = (id: number) => {
     setBookErrors((prev) => Object.fromEntries(Object.entries(prev).filter(([key]) => Number(key) !== id)));
   };
 
@@ -162,7 +179,12 @@ export function LogPage() {
     for (const book of targets) {
       const result = validateLogDraft(drafts[book.userBookId] ?? EMPTY_DRAFT);
       if (result.ok) {
-        requests.push({ userBookId: book.userBookId, readDate: date, ...result.content });
+        requests.push({
+          userBookId: book.userBookId,
+          readDate: date,
+          ...result.content,
+          finished: finishing.has(book.userBookId),
+        });
       } else {
         inputErrors[book.userBookId] = logDraftErrorMessage(result.error);
       }
@@ -186,6 +208,7 @@ export function LogPage() {
         const done = new Set(succeeded);
         setSelected((prev) => new Set([...prev].filter((id) => !done.has(id))));
         setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !done.has(Number(id)))));
+        setFinishing((prev) => new Set([...prev].filter((id) => !done.has(id))));
         setBookErrors(Object.fromEntries(failed.map((f) => [f.userBookId, logErrorMessage(f.error)])));
         setNotice(
           succeeded.length > 0
@@ -203,42 +226,71 @@ export function LogPage() {
     const error = bookErrors[id];
     return (
       <li key={id} ref={id === scrollTargetId ? scrollToPicked : undefined}>
-        <BookCard
-          title={book.bookInfo?.title ?? null}
-          author={book.bookInfo?.author ?? null}
-          coverUrl={book.bookInfo?.coverUrl ?? null}
-          detailUrl={book.detailUrl}
-          colorSeed={book.itemId ?? id}
-          fallbackText={BOOK_FALLBACK}
-        >
-          {book.status === "PAUSED" && <p className={styles.badge}>잠시 멈춤</p>}
-          <button
-            type="button"
-            className={styles.pick}
-            aria-pressed={isSelected}
-            onClick={() => toggleBook(id)}
-          >
-            {isSelected ? "골랐습니다" : "이 책 고르기"}
-          </button>
+        <article className={`${styles.card} ${isSelected ? styles.cardSelected : ""}`}>
+          <div className={styles.cardRow}>
+            <BookCover coverUrl={book.bookInfo?.coverUrl ?? null} color={book.color} className={styles.cover} />
+            <div className={styles.cardBody}>
+              {book.bookInfo?.title ? (
+                <h3 className={styles.bookTitle}>{book.bookInfo.title}</h3>
+              ) : (
+                <p className={styles.fallback}>{BOOK_FALLBACK}</p>
+              )}
+              {book.bookInfo?.author && <p className={styles.author}>{book.bookInfo.author}</p>}
+              {book.status === "PAUSED" && <p className={styles.badge}>잠시 멈춤</p>}
+              <div className={styles.cardActions}>
+                <button
+                  type="button"
+                  className={styles.pick}
+                  aria-pressed={isSelected}
+                  onClick={() => toggleBook(id)}
+                >
+                  {isSelected ? "골랐습니다" : "이 책 고르기"}
+                </button>
+                {book.detailUrl && (
+                  <a className={styles.link} href={book.detailUrl} target="_blank" rel="noopener noreferrer">
+                    예스24에서 보기
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
 
-          {/* 고른 책: 적은 쪽수·메모 요약(없으면 "쪽수·메모 적기"). 누르면 그 책 시트를 다시 연다 */}
           {isSelected && (
-            <button
-              type="button"
-              className={styles.more}
-              aria-haspopup="dialog"
-              onClick={() => setSheetBookId(id)}
-            >
-              {draftSummary(draft)}
-            </button>
+            <div className={styles.cardFoot}>
+              {/* 적은 쪽수·메모 요약(없으면 "쪽수·메모 적기"). 누르면 그 책 시트를 다시 연다 */}
+              <button
+                type="button"
+                className={styles.more}
+                aria-haspopup="dialog"
+                onClick={() => setSheetBookId(id)}
+              >
+                {draftSummary(draft)}
+              </button>
+              {/* 기록하면서 완독 (#94). 완독일은 고른 날. 기록과 완독은 서버에서 한 번에 처리된다 */}
+              <label className={styles.finish}>
+                <input
+                  type="checkbox"
+                  checked={finishing.has(id)}
+                  // 보내는 중에는 바꾸지 못하게 한다 (보낸 요청과 화면이 어긋나지 않게)
+                  disabled={mutation.isPending}
+                  aria-describedby={error ? errorId(id) : undefined}
+                  onChange={() => {
+                    setFinishing((prev) => toggleSet(prev, id));
+                    // 체크를 바꾸면 이전 서버 오류(예: "완독 체크를 빼 주세요")는 지운다 (리뷰 반영)
+                    clearBookError(id);
+                  }}
+                />
+                <span>{finishLabel(date, today)}</span>
+              </label>
+            </div>
           )}
 
           {error && (
-            <p className={styles.error} role="alert">
+            <p id={errorId(id)} className={styles.error} role="alert">
               {error}
             </p>
           )}
-        </BookCard>
+        </article>
       </li>
     );
   };
@@ -250,40 +302,11 @@ export function LogPage() {
     const error = bookErrors[id];
     return (
       <div className={styles.fields}>
-        <div className={styles.pages}>
-          <label className={styles.field}>
-            <span className={styles.label}>시작 쪽</span>
-            <input
-              className={styles.input}
-              inputMode="numeric"
-              value={draft.startPage}
-              onChange={(e) => updateDraft(id, { startPage: e.target.value })}
-              autoComplete="off"
-            />
-          </label>
-          <label className={styles.field}>
-            <span className={styles.label}>끝 쪽</span>
-            <input
-              className={styles.input}
-              inputMode="numeric"
-              value={draft.endPage}
-              onChange={(e) => updateDraft(id, { endPage: e.target.value })}
-              autoComplete="off"
-            />
-          </label>
-        </div>
-        <p className={styles.hint}>시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다.</p>
-        <label className={styles.field}>
-          <span className={styles.label}>
-            메모 ({draft.memo.length}/{MEMO_MAX})
-          </span>
-          <textarea
-            className={styles.textarea}
-            value={draft.memo}
-            onChange={(e) => updateDraft(id, { memo: e.target.value })}
-            rows={3}
-          />
-        </label>
+        <LogFields
+          draft={draft}
+          onChange={(patch) => updateDraft(id, patch)}
+          hint="시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다."
+        />
         {error && (
           <p className={styles.error} role="alert">
             {error}
@@ -309,40 +332,14 @@ export function LogPage() {
   return (
     <>
       <main className={styles.page}>
-        <h1 className={styles.heading}>오늘 읽은 책 꽂기</h1>
-        <p className={styles.lead}>읽은 날과 책을 고르고 꽂아 주세요. 쪽수와 메모는 적지 않아도 됩니다.</p>
+        <h1 className={styles.heading}>{logHeading(date, today)}</h1>
+        <p className={styles.lead}>쪽수와 메모는 적지 않아도 됩니다.</p>
 
         <section className={styles.step} aria-labelledby="log-date-heading">
           <h2 className={styles.subheading} id="log-date-heading">
             읽은 날
           </h2>
-          <div className={styles.dateRow}>
-            <input
-              className={styles.dateInput}
-              type="date"
-              aria-label="읽은 날"
-              value={date}
-              max={today}
-              required
-              onChange={(e) => changeDate(e.target.value)}
-            />
-            <button
-              type="button"
-              className={styles.chip}
-              aria-pressed={date === today}
-              onClick={() => changeDate(today)}
-            >
-              오늘
-            </button>
-            <button
-              type="button"
-              className={styles.chip}
-              aria-pressed={date === yesterday}
-              onClick={() => changeDate(yesterday)}
-            >
-              어제
-            </button>
-          </div>
+          <LogDateRow date={date} today={today} onChange={changeDate} />
           {parseReadDateParam(date, today) && <p className={styles.meta}>{formatMonthDay(date)}에 읽은 책을 꽂습니다.</p>}
         </section>
 
@@ -378,7 +375,7 @@ export function LogPage() {
         ) : (
           <section className={styles.step} aria-labelledby="log-books-heading">
             <h2 className={styles.subheading} id="log-books-heading">
-              읽은 책
+              지금 읽는 책
             </h2>
             {listError ? (
               <div className={styles.message} role="alert">

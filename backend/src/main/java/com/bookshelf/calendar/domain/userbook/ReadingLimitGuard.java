@@ -4,7 +4,6 @@ import com.bookshelf.calendar.common.error.BusinessException;
 import com.bookshelf.calendar.common.error.ErrorCode;
 import com.bookshelf.calendar.domain.member.MemberRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
  * 개수 확인({@link LockedMember#checkReadingLimit})은 {@link #lock}이 돌려준 객체에만 있다. 락 없이 세는 실수를 타입으로
  * 막기 위해서다 (락 → 세기 순서를 호출자가 기억할 필요가 없다).
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class ReadingLimitGuard {
@@ -41,14 +39,12 @@ public class ReadingLimitGuard {
 	/**
 	 * 사용자 행을 트랜잭션 끝까지 쓰기 잠금한다. 같은 사용자의 다른 READING 진입은 이 트랜잭션이 끝날 때까지 기다린다.
 	 * @param memberId 로그인 사용자 (세션에서. 자기 행만 잠근다)
-	 * @throws IllegalStateException 사용자 행이 없음 (세션은 있는데 행이 없는 데이터 불일치, 500)
+	 * @throws BusinessException UNAUTHORIZED(세션은 있는데 사용자 행이 없음: 다른 기기에서 탈퇴한 뒤의 요청, #124)
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public LockedMember lock(Long memberId) {
-		memberRepository.findByIdForUpdate(memberId).orElseThrow(() -> {
-			log.error("잠글 사용자 행이 없음 memberId={}", memberId);
-			return new IllegalStateException("사용자 행이 없습니다.");
-		});
+		memberRepository.findByIdForUpdate(memberId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 		return new LockedMember(memberId);
 	}
 

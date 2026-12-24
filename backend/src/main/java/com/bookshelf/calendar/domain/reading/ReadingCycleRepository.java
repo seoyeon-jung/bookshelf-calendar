@@ -94,4 +94,9 @@ public interface ReadingCycleRepository extends JpaRepository<ReadingCycle, Long
 	@Query("delete from ReadingCycle rc where rc.userBook.id = :userBookId")
 	int bulkDeleteByUserBookId(@Param("userBookId") Long userBookId);
 
+	/** 회원의 회독을 모두 벌크 DELETE 한 문장으로 지운다 (회원 탈퇴, #124). 기록을 먼저 지운 뒤 부른다 */
+	@Modifying(flushAutomatically = true)
+	@Query("delete from ReadingCycle rc where rc.user.id = :userId")
+	int bulkDeleteByUserId(@Param("userId") Long userId);
+
 }

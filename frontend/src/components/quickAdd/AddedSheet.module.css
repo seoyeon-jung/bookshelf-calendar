@@ -1,85 +1,63 @@
-/* 나무 시트. 페이지 좌우 여백(16px)을 넘어 화면 끝까지 붙인다 */
+/* 흰 시트. 페이지 좌우 여백(16px)을 넘어 화면 끝까지 붙인다 */
 .sheet {
   margin: 24px -16px -24px;
-  padding: 16px 20px 22px;
-  color: var(--color-bg);
-  background: var(--color-wood-dark);
-  border-radius: 18px 18px 0 0;
-}
-
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 8px;
+  padding: 16px 16px 22px;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
 }
 
 .heading {
   margin: 0;
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--font-title);
+  font-size: 17px;
 }
 
-.hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--color-shelf-inner);
-}
-
+/* 선반 위에 눕힌 책. 꽂은 순서대로 아래부터 쌓아 가장 최근 책이 맨 위에 온다 */
 .shelf {
-  margin-top: 10px;
-}
-
-/* 밝은 뒤판. 책등 영역 58px(가장 큰 책등 높이)에 위 여백 6px */
-.spines {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column-reverse;
   gap: 2px;
-  height: 64px;
-  min-width: 0;
-  padding: 0 6px;
-  overflow: hidden; /* fitSpines로 넘치지 않지만 계산이 어긋나도 가로 스크롤이 생기지 않게 */
-  background: var(--color-shelf-inner);
-  border-radius: 3px 3px 0 0;
-  box-shadow: var(--shadow-shelf-inner);
+  margin-top: 10px;
+  border-bottom: 7px solid var(--color-wood);
 }
 
-.spine {
-  display: block;
-  flex: none;
-  border-radius: 2px 2px 0 0;
-  box-shadow: var(--shadow-spine);
+/* 연간 책장의 눕힌 책(MonthStack)과 같은 모양 */
+.book {
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 8px 0 12px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+  box-shadow:
+    inset 5px 0 0 var(--color-selected),
+    var(--shadow-spine);
 }
 
-/* "+N" 표시 너비는 MORE_BADGE_WIDTH(24px)와 같다 */
 .more {
-  flex: none;
-  width: 24px;
-  padding-bottom: 2px;
-  font-size: 10px;
-  text-align: center;
-  color: var(--color-ink-muted);
-}
-
-.board {
-  height: 6px;
-  border-radius: 0 0 2px 2px;
-  background: linear-gradient(var(--color-wood-light), var(--color-wood));
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--color-ink-sub);
 }
 
 .cta {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
+  min-height: var(--tap-primary);
   margin-top: 14px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--color-ink);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-on-accent);
   text-decoration: none;
-  background: var(--color-bg);
-  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  border-radius: var(--radius-button);
 }
 
 .cta:focus-visible {

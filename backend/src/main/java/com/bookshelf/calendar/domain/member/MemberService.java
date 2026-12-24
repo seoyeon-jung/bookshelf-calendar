@@ -41,4 +41,12 @@ public class MemberService {
 		return memberRepository.findById(memberId);
 	}
 
+	/** 닉네임을 바꾼다 (#111). 다시 로그인해도 findOrCreate는 기존 회원의 닉네임을 건드리지 않아 유지된다 */
+	@Transactional
+	public Optional<Member> changeNickname(Long memberId, String nickname) {
+		Optional<Member> member = memberRepository.findById(memberId);
+		member.ifPresent(m -> m.changeNickname(nickname));
+		return member;
+	}
+
 }

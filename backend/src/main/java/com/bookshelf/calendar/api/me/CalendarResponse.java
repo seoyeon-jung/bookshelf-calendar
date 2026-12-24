@@ -42,30 +42,33 @@ public record CalendarResponse(String month, List<Day> days, Attribution attribu
 	 * @param endPage 사용자가 적은 끝 쪽. 없으면 null
 	 * @param memo 사용자가 쓴 메모 (사용자 데이터, YES24 정보 아님). 없으면 null
 	 * @param spineUrl 예스24 책등 이미지 주소 (#79, 화면 표시만, 저장 없음). 조회 실패·CUSTOM이면 null
+	 * @param coverUrl 예스24 표지 이미지 주소 (#117, 화면 표시만, 저장 없음). 조회 실패·CUSTOM이면 null
 	 */
 	public record Spine(Long userBookId, int cycleNo, String title, String color, Integer pagesRead, int heightLevel,
 			boolean continuesFromPrevDay, boolean continuesToNextDay,
 			BookInfoUnavailableReason bookInfoUnavailableReason, String detailUrl, Long logId, Integer startPage,
-			Integer endPage, String memo, String spineUrl) {
+			Integer endPage, String memo, String spineUrl, String coverUrl) {
 
 		static Spine from(CalendarQueryService.Spine spine) {
 			return new Spine(spine.userBookId(), spine.cycleNo(), spine.title(), spine.color(), spine.pagesRead(),
 					spine.heightLevel(), spine.continuesFromPrevDay(), spine.continuesToNextDay(),
 					BookInfoUnavailableReason.from(spine.missingReason()),
 					(spine.itemId() == null) ? null : YES24_DETAIL_URL + spine.itemId(), spine.logId(),
-					spine.startPage(), spine.endPage(), spine.memo(), spine.spineUrl());
+					spine.startPage(), spine.endPage(), spine.memo(), spine.spineUrl(), spine.coverUrl());
 		}
 
 	}
 
 	/**
 	 * 도서 정보가 없는 이유. 서재 목록 응답과 같은 이름·값이다. 내부 구분(한도 초과·장애·대기 시간 초과)은 드러내지 않는다.
-	 * NOT_FOUND: 상품이 없음 ("정보 없음"), TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음
+	 * NOT_FOUND: 상품이 없음 ("정보 없음"), TEMPORARY: 잠시 후 다시 조회하면 보일 수 있음, PENDING: 아직 불러오지 않음 (#98)
 	 */
 	public enum BookInfoUnavailableReason {
 
 		NOT_FOUND,
-		TEMPORARY;
+		TEMPORARY,
+		/** 아직 불러오지 않음 (#98, deferInfo=true 응답만). 화면이 GET /api/me/books/info로 채운다 */
+		PENDING;
 
 		static BookInfoUnavailableReason from(BookInfo.MissingReason reason) {
 			if (reason == null) {
@@ -74,6 +77,7 @@ public record CalendarResponse(String month, List<Day> days, Attribution attribu
 			return switch (reason) {
 				case NOT_FOUND -> NOT_FOUND;
 				case RATE_LIMITED, UNAVAILABLE, TIMEOUT -> TEMPORARY;
+				case PENDING -> PENDING;
 			};
 		}
 

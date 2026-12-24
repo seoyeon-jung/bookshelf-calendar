@@ -7,11 +7,12 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_ROW_WIDTH,
   LIBRARY_SPINE_GAP,
-  LIBRARY_TABS,
-  DEFAULT_TAB,
+  FOLDED_SHELVES,
+  MINI_SPINE_MAX,
   libraryView,
-  nextTabIndex,
-  parseTab,
+  miniSpines,
+  parseFolded,
+  toggleFolded,
   PLACEHOLDER_RATIO,
   imageSpineWidth,
   isPlaceholderSpine,
@@ -25,6 +26,7 @@ import {
   SPINE_WIDTH_MIN,
   spineWidthMax,
   coverColorSeed,
+  removeBookText,
   cycleText,
   emptyShelfText,
   groupShelves,
@@ -33,8 +35,17 @@ import {
   libraryHeight,
   libraryWidth,
   splitRows,
+  libraryDecor,
+  rowUsedWidth,
+  DECOR_CLEARANCE,
+  DECOR_GAP,
   spineFace,
   spineLabel,
+  readingStatusOf,
+  statusChangedText,
+  statusActions,
+  wishAddState,
+  wishAddText,
   type LibraryBook,
 } from "../src/shelf/library.ts";
 
@@ -199,6 +210,40 @@ check("줄 나누기: 390px 화면 기준 너비에 44px 책등은 7권, 가장 
   assert.deepEqual(thin.map((r) => r.length), [12, 1]);
 });
 
+// ---- 빈자리 소품 (#108) ----
+const kinds = (status: LibraryBook["status"], used: number, row = DEFAULT_ROW_WIDTH) =>
+  libraryDecor(status, used, row).map((d) => d.kind);
+
+check("소품: 책이 적으면 상태마다 정해진 소품, 꽉 찬 줄에는 없다", () => {
+  assert.deepEqual(kinds("READING", 28), ["cat"]);
+  assert.deepEqual(kinds("DONE", 98), ["mug", "plant"]);
+  assert.deepEqual(kinds("PAUSED", 28), ["mug", "lamp"]);
+  assert.deepEqual(kinds("WISH", 28), ["plant", "lamp"]);
+  for (const status of SHELF_ORDER) assert.deepEqual(kinds(status, DEFAULT_ROW_WIDTH), []);
+});
+
+check("소품: 자리가 줄면 하나씩 빠지고, 어떤 폭에서도 책과 겹치지 않는다", () => {
+  assert.deepEqual(kinds("DONE", 220), ["plant"]);
+  for (const status of SHELF_ORDER) {
+    for (const row of [272, 312, DEFAULT_ROW_WIDTH, 390]) {
+      let before = Infinity;
+      for (let used = 0; used <= row + 50; used++) {
+        const items = libraryDecor(status, used, row);
+        const width = items.reduce((sum, d) => sum + d.width + DECOR_GAP, 0);
+        if (items.length > 0) assert.ok(used + DECOR_CLEARANCE + width <= row, `${status} ${used}/${row}`);
+        assert.ok(items.length <= before);
+        before = items.length;
+      }
+    }
+  }
+});
+
+check("줄에 꽂힌 폭: 책 사이 간격만 더한다", () => {
+  assert.equal(rowUsedWidth([]), 0);
+  assert.equal(rowUsedWidth([28]), 28);
+  assert.equal(rowUsedWidth([30, 26, 34]), 98);
+});
+
 // ---- 책등 모양 ----
 check("책등: YES24 책에 책등 이미지가 있으면 이미지, 크기는 판형으로", () => {
   const face = spineFace(book(1, { bookInfo: { title: "가", spineUrl: "https://example.test/s", length: 225, height: 25 } }));
@@ -345,71 +390,154 @@ check("이미지 폭이 바뀌면 줄 나누기도 바뀐다 (판형 폭 24px은
   assert.deepEqual(splitRows(after, (f) => f.width, DEFAULT_ROW_WIDTH, LIBRARY_SPINE_GAP).map((r) => r.length), [6, 6, 3]);
 });
 
-// ---- 탭 (읽는 중은 위에 항상, 나머지 3개는 탭, 사용자 결정 12/5) ----
-check("탭: 잠시 멈춤 · 완독 · 읽고 싶은 책 순서, URL 값 paused|done|wish, 처음은 완독", () => {
+// ---- 화면 배치 (읽는 중·잠시 멈춤은 항상, 읽고 싶은 책·완독은 눌러서 펼치기, 사용자 결정 12/24) ----
+check("작은 책장 칸: 읽고 싶은 책 · 완독 순서, URL 값 wish|done", () => {
   assert.deepEqual(
-    LIBRARY_TABS.map((t) => [t.tab, t.status]),
+    FOLDED_SHELVES.map((f) => [f.key, f.status]),
     [
-      ["paused", "PAUSED"],
-      ["done", "DONE"],
       ["wish", "WISH"],
+      ["done", "DONE"],
     ],
   );
-  assert.equal(DEFAULT_TAB, "done");
 });
 
-check("탭 파싱: 아는 값만, 없거나 모르는 값·대문자·상태 이름은 완독", () => {
-  assert.equal(parseTab("paused"), "paused");
-  assert.equal(parseTab("done"), "done");
-  assert.equal(parseTab("wish"), "wish");
-  assert.equal(parseTab(null), "done");
-  assert.equal(parseTab(""), "done");
-  assert.equal(parseTab("reading"), "done");
-  assert.equal(parseTab("WISH"), "done");
-  assert.equal(parseTab("toString"), "done");
+check("펼친 칸 파싱: 아는 값만, 없거나 모르는 값·대문자·예전 paused는 모두 닫힘", () => {
+  assert.equal(parseFolded("wish"), "wish");
+  assert.equal(parseFolded("done"), "done");
+  for (const value of [null, "", "paused", "reading", "WISH", "toString"]) assert.equal(parseFolded(value), null);
 });
 
-check("화면 나누기: 읽는 중 선반은 따로, 탭 3개는 권수와 함께, 고른 탭의 선반 하나", () => {
+check("칸 누르기: 닫혀 있으면 펼치고, 다른 칸이면 그 칸만, 펼친 칸이면 닫는다", () => {
+  assert.equal(toggleFolded(null, "wish"), "wish");
+  assert.equal(toggleFolded("wish", "done"), "done");
+  assert.equal(toggleFolded("wish", "wish"), null);
+});
+
+check("화면 나누기: 읽는 중·잠시 멈춤은 항상, 칸 2개는 권수와 함께, 펼친 칸의 선반 하나", () => {
   const items = [
     book(1, { status: "WISH", currentCycle: null }),
     book(2, { status: "DONE" }),
     book(3, { status: "READING" }),
     book(4, { status: "DONE" }),
     book(5, { status: "READING" }),
+    book(6, { status: "PAUSED" }),
   ];
   const view = libraryView(items, "wish");
-  assert.equal(view.reading.status, "READING");
-  assert.deepEqual(view.reading.books.map((b) => b.userBookId), [3, 5]);
-  assert.equal(view.reading.countText, "2권");
   assert.deepEqual(
-    view.tabs.map((t) => [t.tab, t.label, t.count, t.selected]),
+    view.always.map((s) => [s.status, s.books.map((b) => b.userBookId), s.countText]),
     [
-      ["paused", "잠시 멈춤", 0, false],
-      ["done", "완독", 2, false],
-      ["wish", "읽고 싶은 책", 1, true],
+      ["READING", [3, 5], "2권"],
+      ["PAUSED", [6], "1권"],
     ],
   );
-  assert.equal(view.selected.status, "WISH");
-  assert.deepEqual(view.selected.books.map((b) => b.userBookId), [1]);
+  assert.deepEqual(
+    view.folded.map((f) => [f.key, f.shelf.label, f.shelf.books.length]),
+    [
+      ["wish", "읽고 싶은 책", 1],
+      ["done", "완독", 2],
+    ],
+  );
+  assert.equal(view.opened?.status, "WISH");
+  assert.deepEqual(view.opened?.books.map((b) => b.userBookId), [1]);
+  assert.equal(libraryView(items, null).opened, null);
 });
 
-check("화면 나누기: 책이 없어도 읽는 중 선반·탭 3개는 있고 권수 0, 빈 탭도 고를 수 있다", () => {
-  const view = libraryView([], "paused");
-  assert.equal(view.reading.books.length, 0);
-  assert.deepEqual(view.tabs.map((t) => t.count), [0, 0, 0]);
-  assert.equal(view.selected.status, "PAUSED");
-  assert.equal(view.selected.books.length, 0);
+check("화면 나누기: 책이 없어도 선반 2개·칸 2개는 있고, 빈 칸도 펼칠 수 있다", () => {
+  const view = libraryView([], "done");
+  assert.deepEqual(view.always.map((s) => s.books.length), [0, 0]);
+  assert.deepEqual(view.folded.map((f) => f.shelf.books.length), [0, 0]);
+  assert.equal(view.opened?.status, "DONE");
+  assert.equal(view.opened?.books.length, 0);
 });
 
-check("탭 키보드: 오른쪽·왼쪽은 돌아가며, Home·End는 처음·끝, 다른 키는 null", () => {
-  assert.equal(nextTabIndex(0, "ArrowRight", 3), 1);
-  assert.equal(nextTabIndex(2, "ArrowRight", 3), 0);
-  assert.equal(nextTabIndex(0, "ArrowLeft", 3), 2);
-  assert.equal(nextTabIndex(1, "ArrowLeft", 3), 0);
-  assert.equal(nextTabIndex(2, "Home", 3), 0);
-  assert.equal(nextTabIndex(0, "End", 3), 2);
-  assert.equal(nextTabIndex(1, "Enter", 3), null);
-  assert.equal(nextTabIndex(1, "ArrowDown", 3), null);
+check("작은 책: 앞에서부터 최대 8권, 320px 화면의 칸 안쪽(111px)에 들어간다", () => {
+  assert.deepEqual(miniSpines([]), []);
+  assert.deepEqual(miniSpines(["spine-2", "spine-5"]).map((s) => s.color), ["spine-2", "spine-5"]);
+  const many = miniSpines(Array(50).fill("spine-1"));
+  assert.equal(many.length, MINI_SPINE_MAX);
+  assert.ok(many.reduce((sum, s) => sum + s.width, 0) + 2 * (many.length - 1) <= 111);
+});
+
+check("상태 버튼: 백엔드 전이표대로만 (#93)", () => {
+  const names = (status: Parameters<typeof statusActions>[0]) =>
+    statusActions(status).map((a) => (a.kind === "reread" ? "reread" : a.target));
+  assert.deepEqual(names("WISH"), ["READING"]);
+  assert.deepEqual(names("READING"), ["DONE", "PAUSED"]);
+  assert.deepEqual(names("PAUSED"), ["READING"]);
+  assert.deepEqual(names("DONE"), ["reread"]);
+  // 전이표에 없는 방향은 버튼이 없다
+  assert.ok(!names("READING").includes("WISH"));
+  assert.ok(!names("PAUSED").includes("DONE"));
+  assert.ok(!names("WISH").includes("DONE"));
+});
+
+// 리뷰 반영으로 기대값 변경: 다시 읽기도 새 회독이 생겨 되돌릴 수 없으므로 확인 대상에 넣었다 (사용자 승인 12/8)
+check("상태 버튼: 되돌릴 수 없는 완독·다시 읽기만 한 번 더 묻는다 (#93)", () => {
+  for (const status of SHELF_ORDER) {
+    for (const a of statusActions(status)) {
+      const irreversible = a.kind === "reread" || a.target === "DONE";
+      assert.equal(a.confirm !== null, irreversible, `${status} → ${a.label}`);
+      if (a.confirm) {
+        assert.ok(a.confirm.question.length > 0);
+        assert.ok(a.confirm.button.length > 0);
+      }
+    }
+  }
+});
+
+check("상태를 바꾼 뒤 문구 (#93)", () => {
+  assert.equal(statusChangedText("DONE", false, 1), "완독으로 바꿨습니다.");
+  assert.equal(statusChangedText("PAUSED", false, 1), "잠시 멈춤으로 바꿨습니다.");
+  assert.equal(statusChangedText("READING", false, 1), "읽는 중으로 바꿨습니다.");
+  assert.equal(statusChangedText("READING", true, 2), "다시 읽기를 시작했습니다 (2회독).");
+  assert.equal(statusChangedText("READING", true, null), "다시 읽기를 시작했습니다.");
+});
+
+check("달력 기록의 상태: 읽는 중 목록의 같은 책·같은 회독일 때만 READING (#93)", () => {
+  const reading = [
+    { userBookId: 1, currentCycle: { cycleNo: 1 } },
+    { userBookId: 2, currentCycle: { cycleNo: 2 } },
+  ];
+  assert.equal(readingStatusOf(reading, 1, 1), "READING");
+  assert.equal(readingStatusOf(reading, 2, 2), "READING");
+  // 다시 읽는 중인 책의 지난 회독 기록
+  assert.equal(readingStatusOf(reading, 2, 1), null);
+  // 읽는 중 목록에 없는 책 (잠시 멈춤·완독)
+  assert.equal(readingStatusOf(reading, 3, 1), null);
+  assert.equal(readingStatusOf([], 1, 1), null);
+});
+
+check("서재에서 뺄 때 함께 지워지는 것 (#128)", () => {
+  assert.equal(removeBookText("DONE", { logCount: 12, cycleCount: 1 }), "하루 기록 12개와 완독 기록도 함께 지워지고 되돌릴 수 없습니다.");
+  assert.equal(removeBookText("DONE", { logCount: 0, cycleCount: 1 }), "완독 기록도 함께 지워지고 되돌릴 수 없습니다.");
+  // 읽는 중에도 회독은 1개지만 완독한 적은 없다
+  assert.equal(removeBookText("READING", { logCount: 3, cycleCount: 1 }), "하루 기록 3개도 함께 지워지고 되돌릴 수 없습니다.");
+  assert.equal(removeBookText("READING", { logCount: 3, cycleCount: 2 }), "하루 기록 3개와 완독 기록도 함께 지워지고 되돌릴 수 없습니다.");
+  assert.equal(removeBookText("WISH", { logCount: 0, cycleCount: 0 }), "아직 남긴 기록이 없어 서재에서만 빠집니다.");
+});
+
+// ---- 읽고 싶은 책 담기 (#135) ----
+check("담기 상태: 이번에 담음 > 담는 중 > 이미 있음 > 담을 수 있음", () => {
+  const none = new Set<number>();
+  const shelf = [
+    { itemId: 1, status: "DONE" as const },
+    { itemId: null, status: "READING" as const },
+  ];
+  assert.deepEqual(wishAddState(9, shelf, none, none), { kind: "ready" });
+  assert.deepEqual(wishAddState(9, shelf, new Set([9]), none), { kind: "pending" });
+  assert.deepEqual(wishAddState(1, shelf, none, none), { kind: "in-shelf", status: "DONE" });
+  // 담은 직후 목록을 다시 받으면 WISH로 들어 있고, 다시 받는 동안은 담는 중이기도 하다
+  const after = [...shelf, { itemId: 9, status: "WISH" as const }];
+  assert.deepEqual(wishAddState(9, after, new Set([9]), new Set([9])), { kind: "added" });
+  assert.deepEqual(wishAddState(9, after, new Set([9]), none), { kind: "pending" });
+});
+
+check("담기 글자: 이미 있는 책은 상태마다 다르게 보인다", () => {
+  assert.equal(wishAddText({ kind: "ready" }), "담기");
+  assert.equal(wishAddText({ kind: "pending" }), "담는 중…");
+  assert.equal(wishAddText({ kind: "added" }), "담았습니다");
+  const texts = SHELF_ORDER.map((status) => wishAddText({ kind: "in-shelf", status }));
+  assert.deepEqual(texts, ["읽는 중", "잠시 멈춤", "완독한 책", "담아 둔 책"]);
 });
 
 console.log(`\n${passed}개 확인 통과`);

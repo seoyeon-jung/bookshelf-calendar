@@ -24,7 +24,12 @@ public sealed interface BookInfo permits BookInfo.Found, BookInfo.Missing {
 		/** 외부 API 장애·설정 오류 */
 		UNAVAILABLE,
 		/** 화면 응답 대기 시간 안에 조회가 끝나지 않음. 로딩은 계속되어 다음 요청에서 보일 수 있다 */
-		TIMEOUT
+		TIMEOUT,
+		/**
+		 * 캐시에 아직 없음 (#98 점진 로딩, {@link BookInfoService#findCached}). 외부 호출을 하지 않았고,
+		 * 화면이 도서 정보 API로 따로 채운다
+		 */
+		PENDING
 
 	}
 

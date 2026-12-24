@@ -1,5 +1,6 @@
 package com.bookshelf.calendar.domain.userbook;
 
+import java.util.Collection;
 import java.util.List;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
@@ -30,11 +31,37 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 			""")
 	List<ShelfRow> findShelf(@Param("userId") Long userId, @Param("status") UserBookStatus status, Limit limit);
 
+	/** 내 서재 항목 중 ids에 있는 것만 (#98 도서 정보 채우기). 남의 id·없는 id는 결과에 없다 */
+	@Query("""
+			select new com.bookshelf.calendar.domain.userbook.ShelfRow(
+			    ub.id, ub.status, ub.createdAt, b.source, b.yes24ItemId, b.id)
+			from UserBook ub join ub.book b
+			where ub.user.id = :userId and ub.id in :ids
+			""")
+	List<ShelfRow> findShelfByIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
+
 	/**
-	 * 로그인 사용자의 서재 항목을 쓰기 잠금으로 읽는다 (SELECT ... FOR UPDATE). 같은 항목의 상태 변경을 한 줄로 세워,
-	 * 뒤 요청은 앞 요청의 커밋을 기다린 뒤 최신 상태를 보고 전이를 판단한다.
+	 * 로그인 사용자의 서재 항목을 쓰기 잠금으로 읽는다. 서비스는 이것만 쓴다 (#35).
+	 * 같은 항목의 상태 변경을 한 줄로 세워, 뒤 요청은 앞 요청의 커밋을 기다린 뒤 최신 상태를 보고 전이를 판단한다.
 	 * 없는 id와 남의 id를 구분하지 않는다 (둘 다 empty → 404).
-	 * 참고: InnoDB(REPEATABLE READ)는 PK로 찾은 행을 user_id 조건과 관계없이 트랜잭션 끝까지 잠글 수 있다. 짧은 트랜잭션이라 영향은 작다.
+	 * <p>
+	 * 먼저 락 없이 내 항목인지 확인하고, 내 것일 때만 FOR UPDATE를 건다. InnoDB(REPEATABLE READ)는 PK로 찾은 행을
+	 * user_id 조건과 관계없이 트랜잭션 끝까지 잠그므로, 바로 FOR UPDATE를 하면 남의 id 요청이 404여도 주인의 행을 잠근다
+	 * (#35 측정: 남의 트랜잭션이 열린 동안 주인 요청이 락 대기).
+	 * <p>
+	 * 확인과 잠금 사이에 행이 지워지면 잠금 조회가 empty → 404. user_id는 바뀌지 않으므로 그 사이 소유권이 바뀌지 않는다.
+	 * 확인(일반 SELECT)이 이 트랜잭션의 스냅샷 시점을 정하지만, 호출하는 쪽은 모두 users 행 락을 먼저 잡아 같은 사용자의
+	 * 쓰기가 이미 한 줄로 서 있으므로 이후 일반 SELECT가 놓치는 같은 사용자의 커밋은 없다.
+	 */
+	default Optional<UserBook> findOwnedForUpdate(Long id, Long userId) {
+		if (!existsByIdAndUserId(id, userId)) {
+			return Optional.empty();
+		}
+		return findByIdAndUserId(id, userId);
+	}
+
+	/**
+	 * SELECT ... FOR UPDATE. 남의 id여도 그 행을 잠그므로 서비스에서 직접 부르지 말고 findOwnedForUpdate를 쓴다 (#35)
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	Optional<UserBook> findByIdAndUserId(Long id, Long userId);
@@ -58,5 +85,10 @@ public interface UserBookRepository extends JpaRepository<UserBook, Long> {
 	@Modifying(flushAutomatically = true, clearAutomatically = true)
 	@Query("delete from UserBook ub where ub.id = :id")
 	int bulkDeleteById(@Param("id") Long id);
+
+	/** 회원의 서재 항목을 모두 벌크 DELETE 한 문장으로 지운다 (회원 탈퇴, #124). 회독을 먼저 지운 뒤 부른다 */
+	@Modifying(flushAutomatically = true)
+	@Query("delete from UserBook ub where ub.user.id = :userId")
+	int bulkDeleteByUserId(@Param("userId") Long userId);
 
 }

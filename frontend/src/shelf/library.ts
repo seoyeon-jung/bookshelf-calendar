@@ -30,7 +30,7 @@ export type LibraryBook = {
     /** 두께 mm. 예스24 판형 값 */
     height: number | null;
   } | null;
-  bookInfoUnavailableReason: "NOT_FOUND" | "TEMPORARY" | null;
+  bookInfoUnavailableReason: "NOT_FOUND" | "TEMPORARY" | "PENDING" | null;
 };
 
 /** 선반 순서 = 앱의 상태 순서 */
@@ -145,6 +145,46 @@ export function splitRows<T>(items: T[], widthOf: (item: T) => number, rowWidth:
   return rows;
 }
 
+// ---- 빈자리 소품 (#108) ----
+
+export type LibraryDecor = { kind: "cat" | "plant" | "mug" | "lamp"; width: number; height: number };
+
+/** 소품 크기(px). 폭은 ShelfDecor의 원래 비율을 올림한 값. 책(120~180px)보다 작게 둔다 */
+const DECOR: Record<LibraryDecor["kind"], LibraryDecor> = {
+  cat: { kind: "cat", width: 104, height: 60 },
+  plant: { kind: "plant", width: 61, height: 88 },
+  mug: { kind: "mug", width: 48, height: 42 },
+  lamp: { kind: "lamp", width: 65, height: 92 },
+};
+
+/** 선반마다 놓을 소품. 상태로 정해서 다시 열어도 같다 */
+const SHELF_DECOR: Record<LibraryStatus, LibraryDecor["kind"][]> = {
+  READING: ["cat"],
+  PAUSED: ["mug", "lamp"],
+  DONE: ["mug", "plant"],
+  WISH: ["plant", "lamp"],
+};
+
+/** 소품 사이 간격과 오른쪽 끝 여백(px). CSS .decor의 gap·padding-right와 같다 */
+export const DECOR_GAP = 14;
+/** 책과 소품 사이에 적어도 비워 둘 폭(px). 책이 다 꽂힌 줄처럼 보이면 소품을 두지 않는다 */
+export const DECOR_CLEARANCE = 24;
+/** 빈 선반의 안내 문구가 차지하는 폭(px)으로 본 값 */
+export const EMPTY_TEXT_WIDTH = 160;
+
+/** 선반 마지막 줄의 남는 자리에 놓을 소품. 다 못 놓으면 앞의 것부터 빼고, 자리가 없으면 빈 배열 (책이 늘면 저절로 사라진다) */
+export function libraryDecor(status: LibraryStatus, usedWidth: number, rowWidth: number): LibraryDecor[] {
+  const items = SHELF_DECOR[status].map((kind) => DECOR[kind]);
+  const free = rowWidth - usedWidth - DECOR_CLEARANCE;
+  while (items.length > 0 && items.reduce((sum, d) => sum + d.width + DECOR_GAP, 0) > free) items.shift();
+  return items;
+}
+
+/** 한 줄에 꽂힌 책등들의 폭 합 (사이 간격 포함) */
+export function rowUsedWidth(widths: number[]): number {
+  return widths.reduce((sum, w) => sum + w, 0) + LIBRARY_SPINE_GAP * Math.max(0, widths.length - 1);
+}
+
 // ---- 책등 모양·글자 ----
 
 /** 제목 자리에 보여 줄 글자: 도서 정보 제목, 없으면 대체 문구 (기록과 링크는 그대로 둔다) */
@@ -152,6 +192,8 @@ export function libraryBookTitle(book: LibraryBook): string {
   if (book.bookInfo?.title) return book.bookInfo.title;
   if (book.source === "CUSTOM") return "직접 등록한 책";
   if (book.bookInfoUnavailableReason === "TEMPORARY") return "책 정보를 불러오지 못했습니다";
+  // #98 점진 로딩: 아직 채우는 중
+  if (book.bookInfoUnavailableReason === "PENDING") return "불러오는 중…";
   return "책 정보 없음";
 }
 
@@ -230,62 +272,183 @@ export function coverColorSeed(colorKey: string): number {
   return Number.isNaN(n) ? 0 : n - 1;
 }
 
-// ---- 화면 나누기: 읽는 중은 위에 항상, 나머지 3개는 탭 (사용자 결정 12/5) ----
+// ---- 화면 배치 (#135, 사용자 결정 12/24) ----
+// 읽는 중·잠시 멈춤은 항상 선반으로, 읽고 싶은 책·완독은 작은 책장 칸을 눌렀을 때만 펼친다 (완독은 책장·올해 책장에서도 보인다)
 
-export type LibraryTab = "paused" | "done" | "wish";
+export type FoldedShelf = "wish" | "done";
 
-/** 탭 순서와 URL 값(?tab=) */
-export const LIBRARY_TABS: { tab: LibraryTab; status: LibraryStatus }[] = [
-  { tab: "paused", status: "PAUSED" },
-  { tab: "done", status: "DONE" },
-  { tab: "wish", status: "WISH" },
+/** 작은 책장 칸 순서와 URL 값(?tab=) */
+export const FOLDED_SHELVES: { key: FoldedShelf; status: LibraryStatus }[] = [
+  { key: "wish", status: "WISH" },
+  { key: "done", status: "DONE" },
 ];
 
-/** 처음 보이는 탭 = 완독 */
-export const DEFAULT_TAB: LibraryTab = "done";
-
-/** URL의 ?tab= 값. 아는 값만 쓰고, 없거나 모르는 값이면 완독 */
-export function parseTab(value: string | null): LibraryTab {
-  return LIBRARY_TABS.find((t) => t.tab === value)?.tab ?? DEFAULT_TAB;
+/** URL의 ?tab= 값 = 펼친 칸. 없거나 모르는 값(예전 ?tab=paused 포함)이면 모두 닫힘 */
+export function parseFolded(value: string | null): FoldedShelf | null {
+  return FOLDED_SHELVES.find((f) => f.key === value)?.key ?? null;
 }
 
-export type LibraryTabItem = {
-  tab: LibraryTab;
-  label: string;
-  count: number;
-  selected: boolean;
-};
+/** 칸을 눌렀을 때 펼쳐질 칸: 펼친 칸을 다시 누르면 닫고, 다른 칸이면 그 칸만 펼친다 */
+export function toggleFolded(open: FoldedShelf | null, pressed: FoldedShelf): FoldedShelf | null {
+  return open === pressed ? null : pressed;
+}
 
-/** 서재 화면: 읽는 중 선반, 탭 3개(이름·권수·선택), 고른 탭의 선반 */
+/** 서재 화면: 항상 보이는 선반 2개, 작은 책장 칸 2개, 펼친 칸의 선반(없으면 null) */
 export function libraryView<T extends { status: LibraryStatus }>(
   items: T[],
-  tab: LibraryTab,
-): { reading: LibraryShelf<T>; tabs: LibraryTabItem[]; selected: LibraryShelf<T> } {
+  open: FoldedShelf | null,
+): { always: LibraryShelf<T>[]; folded: { key: FoldedShelf; shelf: LibraryShelf<T> }[]; opened: LibraryShelf<T> | null } {
   const shelves = groupShelves(items);
   const shelfOf = (status: LibraryStatus) => shelves.find((s) => s.status === status)!;
-  const selectedStatus = LIBRARY_TABS.find((t) => t.tab === tab)!.status;
+  const folded = FOLDED_SHELVES.map((f) => ({ key: f.key, shelf: shelfOf(f.status) }));
   return {
-    reading: shelfOf("READING"),
-    tabs: LIBRARY_TABS.map((t) => {
-      const shelf = shelfOf(t.status);
-      return { tab: t.tab, label: shelf.label, count: shelf.books.length, selected: t.tab === tab };
-    }),
-    selected: shelfOf(selectedStatus),
+    always: [shelfOf("READING"), shelfOf("PAUSED")],
+    folded,
+    opened: folded.find((f) => f.key === open)?.shelf ?? null,
   };
 }
 
-/** 탭 키보드 이동 (WAI-ARIA tabs): 오른쪽·왼쪽은 돌아가며, Home·End는 처음·끝. 다른 키는 null */
-export function nextTabIndex(current: number, key: string, count: number): number | null {
-  switch (key) {
-    case "ArrowRight":
-      return (current + 1) % count;
-    case "ArrowLeft":
-      return (current - 1 + count) % count;
-    case "Home":
-      return 0;
-    case "End":
-      return count - 1;
-    default:
-      return null;
+/** 작은 책장 칸에 그리는 최대 권수 (320px 화면의 칸 너비 기준) */
+export const MINI_SPINE_MAX = 8;
+const MINI_WIDTHS = [12, 10, 13, 11];
+const MINI_HEIGHTS = [48, 42, 46, 50, 44];
+
+/** 작은 책장 칸의 책: 앞에서부터 최대 8권. 크기는 장식이라 자리마다 정해 둔 값 */
+export function miniSpines(colors: string[]): { color: string; width: number; height: number }[] {
+  return colors.slice(0, MINI_SPINE_MAX).map((color, i) => ({
+    color,
+    width: MINI_WIDTHS[i % MINI_WIDTHS.length],
+    height: MINI_HEIGHTS[i % MINI_HEIGHTS.length],
+  }));
+}
+
+// ---- 읽고 싶은 책 담기 (#135) ----
+
+/** 검색 결과 한 줄의 상태 */
+export type WishAddState =
+  | { kind: "ready" }
+  | { kind: "pending" }
+  /** 이번에 담은 책 */
+  | { kind: "added" }
+  /** 전부터 서재에 있던 책 */
+  | { kind: "in-shelf"; status: LibraryStatus };
+
+/** 우선순위: 이번에 담음 > 담는 중 > 이미 서재에 있음 > 담을 수 있음 (담은 직후 목록에 나타나도 "담았습니다"로 남는다) */
+export function wishAddState(
+  itemId: number,
+  books: readonly { itemId: number | null; status: LibraryStatus }[],
+  pendingIds: ReadonlySet<number>,
+  addedIds: ReadonlySet<number>,
+): WishAddState {
+  if (addedIds.has(itemId)) return { kind: "added" };
+  if (pendingIds.has(itemId)) return { kind: "pending" };
+  const book = books.find((b) => b.itemId === itemId);
+  return book ? { kind: "in-shelf", status: book.status } : { kind: "ready" };
+}
+
+const IN_SHELF_TEXT: Record<LibraryStatus, string> = {
+  READING: "읽는 중",
+  PAUSED: "잠시 멈춤",
+  DONE: "완독한 책",
+  WISH: "담아 둔 책",
+};
+
+export function wishAddText(state: WishAddState): string {
+  switch (state.kind) {
+    case "ready":
+      return "담기";
+    case "pending":
+      return "담는 중…";
+    case "added":
+      return "담았습니다";
+    case "in-shelf":
+      return IN_SHELF_TEXT[state.status];
   }
+}
+
+// ---- 상태 바꾸기 (#93) ----
+
+/**
+ * 상태 버튼 하나. change는 PATCH /api/me/books/{id}, reread는 POST .../reread(새 회독).
+ * confirm이 있으면 한 번 더 묻는다: 완독(되돌릴 수 없고 완독 날짜가 오늘로 남는다),
+ * 다시 읽기(새 회독이 생겨 되돌릴 수 없고 10권에 포함된다. 리뷰 반영: 완독 직후 같은 자리에 나오는 버튼이라 실수로 누르기 쉽다)
+ */
+export type StatusConfirm = { question: string; button: string };
+
+export type StatusAction =
+  | { kind: "change"; target: LibraryStatus; label: string; confirm: StatusConfirm | null }
+  | { kind: "reread"; label: string; confirm: StatusConfirm | null };
+
+/**
+ * 지금 상태에서 누를 수 있는 버튼 (서재·달력 공용). 백엔드 전이표(UserBookStatus.TRANSITIONS)를 그대로 따른다:
+ * WISH→READING, READING→DONE·PAUSED, PAUSED→READING, DONE은 다시 읽기(/reread)만.
+ * 전이표에 없는 방향(예: READING→WISH)은 서버가 409를 주므로 버튼을 만들지 않는다
+ */
+export function statusActions(status: LibraryStatus): StatusAction[] {
+  switch (status) {
+    case "WISH":
+      return [{ kind: "change", target: "READING", label: "읽기 시작", confirm: null }];
+    case "READING":
+      return [
+        {
+          kind: "change",
+          target: "DONE",
+          label: "완독",
+          confirm: {
+            question: "오늘 날짜로 완독할까요? 완독한 책은 다시 읽기로만 이어 읽을 수 있습니다.",
+            button: "완독하기",
+          },
+        },
+        { kind: "change", target: "PAUSED", label: "잠시 멈춤", confirm: null },
+      ];
+    case "PAUSED":
+      return [{ kind: "change", target: "READING", label: "다시 읽기 시작", confirm: null }];
+    case "DONE":
+      return [
+        {
+          kind: "reread",
+          label: "다시 읽기",
+          confirm: {
+            question: "처음부터 다시 읽을까요? 새 회독이 시작되고 읽는 중인 책으로 셉니다.",
+            button: "다시 읽기",
+          },
+        },
+      ];
+  }
+}
+
+/**
+ * 상태를 바꾼 뒤 알려 줄 문구 (#93 리뷰 반영: 누른 버튼이 사라지므로 결과를 문구로 남긴다).
+ * 상태 이름이 모두 받침으로 끝나서 조사는 "으로"
+ */
+export function statusChangedText(status: LibraryStatus, reread: boolean, cycleNo: number | null): string {
+  if (reread) return cycleNo ? `다시 읽기를 시작했습니다 (${cycleNo}회독).` : "다시 읽기를 시작했습니다.";
+  return `${STATUS_LABEL[status]}으로 바꿨습니다.`;
+}
+
+/**
+ * 달력 기록 한 줄(책·회독)에 상태 버튼을 붙일지 (#93 A안). 달력 응답에는 책의 지금 상태가 없어서
+ * 이미 불러온 "읽는 중" 목록과 맞춰 본다: 같은 책의 지금 회독이 읽는 중이면 "READING", 아니면 null(버튼 없음).
+ * 회독 번호까지 비교하는 이유: 다시 읽는 중인 책의 지난 회독 기록에서 완독을 누르면 지금 회독이 완독되기 때문
+ */
+export function readingStatusOf(
+  readingItems: { userBookId: number; currentCycle: { cycleNo: number } | null }[],
+  userBookId: number,
+  cycleNo: number,
+): "READING" | null {
+  const item = readingItems.find((b) => b.userBookId === userBookId);
+  return item && item.currentCycle?.cycleNo === cycleNo ? "READING" : null;
+}
+
+/**
+ * 서재에서 뺄 때 함께 지워지는 것 (#128). 회독은 읽는 중에도 1개라 수를 그대로 쓰지 않고,
+ * 완독이거나 회독이 2개 이상(다시 읽는 중)일 때만 "완독 기록"이 있다고 알린다
+ */
+export function removeBookText(status: LibraryStatus, preview: { logCount: number; cycleCount: number }): string {
+  const parts = [
+    preview.logCount > 0 ? `하루 기록 ${preview.logCount}개` : null,
+    status === "DONE" || preview.cycleCount > 1 ? "완독 기록" : null,
+  ].filter((part) => part !== null);
+  if (parts.length === 0) return "아직 남긴 기록이 없어 서재에서만 빠집니다.";
+  return `${parts.join("와 ")}도 함께 지워지고 되돌릴 수 없습니다.`;
 }

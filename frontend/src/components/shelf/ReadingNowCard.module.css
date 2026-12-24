@@ -1,13 +1,13 @@
 /* 바텀 시트 안 목록 (#61). 날짜 시트(SelectedDayCard)와 같은 세로 목록 */
 .count {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--color-ink-muted);
 }
 
 .empty {
   margin: 12px 0 0;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--color-ink-muted);
 }
 
@@ -20,6 +20,13 @@
   list-style: none;
 }
 
+/* 책 한 권 = 책 줄 + 상태 버튼 (#93) */
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .item {
   display: flex;
   align-items: center;
@@ -30,15 +37,15 @@
 .bookTitle {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 16px;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .badge {
   flex: none;
   padding: 1px 5px;
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
   color: var(--color-badge-ink);
   background: var(--color-accent-soft);
@@ -50,6 +57,6 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--tap-min);
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-ink-muted);
 }

@@ -1,10 +1,10 @@
 /**
- * 공유 이미지 저장·공유 확인 스크립트 (#87, 테스트 도구 없이 Node 내장 assert만 사용)
+ * 공유 이미지 저장·공유 확인 스크립트 (#87, #104 여러 장, 테스트 도구 없이 Node 내장 assert만 사용)
  * 실행: cd frontend && node scripts/check-save-image.ts
  * navigator·document·URL·setTimeout은 가짜로 바꿔 끼운다. 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
-import { canShareImage, downloadImage, shareImage } from "../src/shelf/saveImage.ts";
+import { canShareImages, downloadImage, shareImages } from "../src/shelf/saveImage.ts";
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -13,7 +13,8 @@ async function check(name: string, fn: () => void | Promise<void>) {
   console.log(`ok - ${name}`);
 }
 
-const file = new File([new Uint8Array([1, 2, 3])], "독서잉-2026-책장-9x16.png", { type: "image/png" });
+const file = new File([new Uint8Array([1, 2, 3])], "독서잉-2026-책장-1.png", { type: "image/png" });
+const files = [file, new File([new Uint8Array([4])], "독서잉-2026-책장-2.png", { type: "image/png" })];
 
 type FakeNavigator = { canShare?: (data: ShareData) => boolean; share?: (data: ShareData) => Promise<void> };
 
@@ -69,31 +70,31 @@ await check("이미지 저장: canShare가 true여도 공유 시트를 열지 �
 
 await check("공유하기 버튼 노출: canShare가 false거나 API가 없으면 false, true면 true", () => {
   fakeNavigator({ canShare: false });
-  assert.equal(canShareImage(file), false);
+  assert.equal(canShareImages(files), false);
   fakeNavigator({ noApi: true });
-  assert.equal(canShareImage(file), false);
+  assert.equal(canShareImages(files), false);
   fakeNavigator({ canShare: true });
-  assert.equal(canShareImage(file), true);
+  assert.equal(canShareImages(files), true);
 });
 
-await check("공유하기: navigator.share에 파일을 넘기고, 첫 await 전에 부른다 (사용자 제스처 안)", async () => {
+await check("공유하기: navigator.share에 모든 장을 한 번에 넘기고, 첫 await 전에 부른다 (사용자 제스처 안)", async () => {
   const shared = fakeNavigator({ canShare: true });
-  const pending = shareImage(file);
-  assert.equal(shared.length, 1, "shareImage를 부른 즉시(동기) share가 불려야 함");
-  assert.deepEqual(shared[0], { files: [file] });
+  const pending = shareImages(files);
+  assert.equal(shared.length, 1, "shareImages를 부른 즉시(동기) share가 불려야 함");
+  assert.deepEqual(shared[0], { files });
   assert.equal(await pending, "shared");
 });
 
 await check("공유하기: 공유 시트를 닫으면(AbortError) 오류 없이 cancelled", async () => {
   fakeNavigator({ canShare: true, shareError: new DOMException("Share canceled", "AbortError") });
-  assert.equal(await shareImage(file), "cancelled");
+  assert.equal(await shareImages(files), "cancelled");
 });
 
 await check("공유하기: 그 밖의 오류(NotAllowedError 포함)는 던져서 화면이 안내하게 하고, 내려받지 않는다", async () => {
   for (const error of [new DOMException("not allowed", "NotAllowedError"), new DOMException("x", "DataError"), new TypeError("x")]) {
     fakeNavigator({ canShare: true, shareError: error });
     const clicked = fakeDocument();
-    await assert.rejects(shareImage(file), (e: unknown) => e === error);
+    await assert.rejects(shareImages(files), (e: unknown) => e === error);
     assert.equal(clicked.length, 0);
   }
 });

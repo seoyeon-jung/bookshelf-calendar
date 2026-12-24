@@ -4,27 +4,22 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
+import { todayKst } from "../src/shelf/date.ts";
+import { isPastYear, parseYearParam, yearAddPath, yearPath } from "../src/shelf/year.ts";
 import {
+  PILE_HEIGHT,
   DEFAULT_SHELF_WIDTH,
-  MORE_BADGE_WIDTH,
   SHELF_SPINE_AREA,
-  YEAR_HEIGHT_DEFAULT,
-  YEAR_HEIGHT_MIN,
-  YEAR_PX_PER_MM,
-  YEAR_SPINE_GAP,
-  YEAR_WIDTH_DEFAULT,
   YEAR_SPINE_MIN_WIDTH,
   YEAR_SPINE_WIDTH,
   fitSpines,
-  fitVariableSpines,
-  variableSpinesWidth,
-  yearImageWidth,
-  yearSpineHeight,
-  yearSpineWidth,
+  oncePerBook,
+  pileBook,
+  yearDecor,
+  yearLine,
   lyingStackWidth,
   lyingThickness,
   propKind,
-  shelfCountLabel,
   spinesWidth,
   yearFinishedLabel,
   yearStats,
@@ -159,12 +154,6 @@ check("숫자 카드: 달 모름 완독만 있으면 가장 많이 읽은 달 �
   });
 });
 
-check("선반 권수: N권, 0권이면 숨긴다(null)", () => {
-  assert.equal(shelfCountLabel(0), null);
-  assert.equal(shelfCountLabel(1), "1권");
-  assert.equal(shelfCountLabel(12), "12권");
-});
-
 check("책등: 12월에 지금 읽는 책을 눕혀도 기본 선반 너비를 넘지 않는다", () => {
   const stack = lyingStackWidth([58, 46]);
   const available = DEFAULT_SHELF_WIDTH - stack;
@@ -174,118 +163,99 @@ check("책등: 12월에 지금 읽는 책을 눕혀도 기본 선반 너비를 �
   }
 });
 
-// ---- 실제 비율 책등 (#79): 1mm = 0.25px, 지금 선반 높이(58px) 안 ----
-check("실제 비율 높이: 세로(mm) × 0.25px, 40~58px로 보정 (200mm → 50px), 모르면 50px", () => {
-  assert.equal(YEAR_PX_PER_MM, 0.25);
-  assert.equal(YEAR_HEIGHT_MIN, 40);
-  assert.equal(YEAR_HEIGHT_DEFAULT, 50);
-  assert.equal(yearSpineHeight(200), 50);
-  assert.equal(yearSpineHeight(188), 47);
-  assert.equal(yearSpineHeight(210), 53);
-  assert.equal(yearSpineHeight(225), 56);
-  assert.equal(yearSpineHeight(170), 43);
-  assert.equal(yearSpineHeight(160), 40);
-  assert.equal(yearSpineHeight(150), 40);
-  assert.equal(yearSpineHeight(232), 58);
-  assert.equal(yearSpineHeight(300), 58);
-  assert.equal(yearSpineHeight(null), 50);
-  assert.equal(yearSpineHeight(0), 50);
+// ---- 같은 책은 한 번만 (#107) ----
+type B = { userBookId: number; cycleNo: number };
+const b = (userBookId: number, cycleNo = 1): B => ({ userBookId, cycleNo });
+function shelf(finished: Record<number, B[]>, someday: B[] = [], reading: B[] = []) {
+  const months = Array.from({ length: 12 }, (_, i) => ({ month: i + 1, books: finished[i + 1] ?? [] }));
+  // 서버 요약은 회독마다 한 권씩 센 값이다. 합친 결과는 이 숫자를 그대로 쓰면 안 된다
+  return { months, someday, reading, summary: { totalFinished: 99, mostReadMonths: [1], mostReadCount: 99, rereadBooks: 1 } };
+}
+const placed = (s: ReturnType<typeof shelf>) => [
+  ...s.months.flatMap((m) => m.books.map((x) => `${m.month}월:${x.userBookId}(${x.cycleNo})`)),
+  ...s.someday.map((x) => `언젠가:${x.userBookId}(${x.cycleNo})`),
+  ...s.reading.map((x) => `읽는 중:${x.userBookId}(${x.cycleNo})`),
+];
+
+check("같은 책: 2월·9월에 완독하면 마지막 달(9월)에만 한 번, 전체 1권", () => {
+  const r = oncePerBook(shelf({ 2: [b(1)], 9: [b(1, 2)] }));
+  assert.deepEqual(placed(r), ["9월:1(2)"]);
+  assert.deepEqual(r.summary, { totalFinished: 1, mostReadMonths: [9], mostReadCount: 1, rereadBooks: 1 });
 });
 
-check("실제 비율 높이: 세로 순서 유지, 언제나 선반 책등 영역(58px) 안", () => {
-  let prev = 0;
-  for (let mm = 1; mm <= 400; mm++) {
-    const h = yearSpineHeight(mm);
-    assert.ok(h >= prev && h >= 40 && h <= SHELF_SPINE_AREA, `${mm}mm`);
-    prev = h;
+check("같은 책: 같은 달에 두 번 완독해도 한 번 (마지막 회독)", () => {
+  const r = oncePerBook(shelf({ 5: [b(1), b(2), b(1, 2)] }));
+  assert.deepEqual(placed(r), ["5월:2(1)", "5월:1(2)"]);
+  assert.equal(r.summary.mostReadCount, 2);
+});
+
+check("같은 책: 달을 아는 완독이 '언젠가'보다 먼저, '언젠가'만 두 번이면 거기에 한 번. 회독 수는 가장 큰 값", () => {
+  assert.deepEqual(placed(oncePerBook(shelf({ 3: [b(1)] }, [b(1, 2)]))), ["3월:1(2)"]);
+  const r = oncePerBook(shelf({}, [b(1), b(1, 2)]));
+  assert.deepEqual(placed(r), ["언젠가:1(2)"]);
+  assert.deepEqual(r.summary, { totalFinished: 1, mostReadMonths: [], mostReadCount: 0, rereadBooks: 1 });
+});
+
+check("같은 책: 올해 완독한 책을 지금 다시 읽으면 완독한 달에만, 다른 읽는 책은 그대로", () => {
+  assert.deepEqual(placed(oncePerBook(shelf({ 4: [b(1)] }, [], [b(1, 2), b(7)]))), ["4월:1(1)", "읽는 중:7(1)"]);
+});
+
+check("같은 책: 겹치는 책이 없으면 책·순서 그대로, 권수는 꽂힌 책 수와 같다 (한 달 0·1·7·15·40권)", () => {
+  let id = 0;
+  const many = (n: number) => Array.from({ length: n }, () => b(++id));
+  const input = shelf({ 2: many(1), 3: many(7), 4: many(15), 5: many(40) }, many(2));
+  const r = oncePerBook(input);
+  assert.deepEqual(placed(r), placed(input));
+  assert.deepEqual(r.summary, { totalFinished: 65, mostReadMonths: [5], mostReadCount: 40, rereadBooks: 1 });
+  assert.deepEqual(oncePerBook(shelf({ 3: [b(1)], 11: [b(2)] })).summary.mostReadMonths, [3, 11]);
+  assert.equal(oncePerBook(shelf({})).summary.totalFinished, 0);
+});
+
+check("제목 아래 한 줄: 가장 많이 읽은 달 하나·여럿·없음, 네 달 이상 같으면 달은 뺀다", () => {
+  const line = (totalFinished: number, mostReadMonths: number[]) => yearLine({ totalFinished, mostReadMonths });
+  assert.deepEqual(line(40, [7]), { total: "40권", rest: "을 읽었고, 7월에 가장 많이 읽었습니다" });
+  assert.deepEqual(line(6, [3, 11]), { total: "6권", rest: "을 읽었고, 3월·11월에 가장 많이 읽었습니다" });
+  assert.deepEqual(line(2, []), { total: "2권", rest: "을 읽었습니다" });
+  assert.deepEqual(line(4, [1, 2, 3, 4]), { total: "4권", rest: "을 읽었습니다" });
+});
+
+check("권수 카드: 가장 많은 달이 몇 권이어도 더미가 카드 높이를 넘지 않고, 한 권도 보인다", () => {
+  for (const most of [0, 1, 7, 9, 10, 15, 40, 150]) {
+    const { height, gap } = pileBook(most);
+    assert.ok((height + gap) * most <= PILE_HEIGHT + 0.001, `${most}권`);
+    assert.ok(height > 0 && height + gap <= 8);
   }
 });
 
-check("실제 비율 폭(이미지 전·대체): 두께(mm) × 0.25px, 최소 4px, 상한 높이 × 0.35, 모르면 5px", () => {
-  assert.equal(YEAR_WIDTH_DEFAULT, 5);
-  assert.equal(yearSpineWidth(20, 50), 5);
-  assert.equal(yearSpineWidth(40, 50), 10);
-  assert.equal(yearSpineWidth(15, 50), 4);
-  assert.equal(yearSpineWidth(10, 50), 4);
-  assert.equal(yearSpineWidth(100, 50), 17);
-  assert.equal(yearSpineWidth(100, 40), 14);
-  assert.equal(yearSpineWidth(null, 50), 5);
-  assert.equal(yearSpineWidth(0, 50), 5);
-  let prev = 0;
-  for (let mm = 1; mm <= 200; mm++) {
-    const w = yearSpineWidth(mm, 50);
-    assert.ok(w >= prev && w >= YEAR_SPINE_MIN_WIDTH && w <= 17, `${mm}mm`);
-    prev = w;
+check("소품: 책이 없는 달에만, 한 해 네 개까지, 서로 다른 소품", () => {
+  const months = (empty: number[]) =>
+    Array.from({ length: 12 }, (_, i) => ({ month: i + 1, hasBooks: !empty.includes(i + 1) }));
+  assert.deepEqual([...yearDecor(months([])).keys()], []);
+  assert.deepEqual([...yearDecor(months([4, 9])).keys()], [4, 9]);
+  const all = yearDecor(months([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
+  assert.deepEqual([...all.keys()], [1, 4, 7, 10]);
+  assert.equal(new Set(all.values()).size, 4);
+});
+
+check("연도 선택(#119): 2000년~올해만, 나머지는 올해", () => {
+  const today = "2027-01-01";
+  assert.equal(parseYearParam("2026", today), 2026);
+  assert.equal(parseYearParam("2000", today), 2000);
+  for (const bad of [null, "", "abc", "2028", "1999", "0000", "2026.0", " 2026", "-2026", "02026"]) {
+    assert.equal(parseYearParam(bad, today), 2027, String(bad));
   }
 });
 
-check("실제 비율 폭(이미지): 이미지 폭/높이 × 책등 높이, 최소 4px, 상한 높이 × 0.35", () => {
-  assert.equal(yearImageWidth(30, 300, 50), 5);
-  assert.equal(yearImageWidth(60, 300, 50), 10);
-  assert.equal(yearImageWidth(10, 300, 50), 4);
-  assert.equal(yearImageWidth(60, 200, 58), 17);
-  assert.equal(yearImageWidth(100, 200, 50), 17);
-});
-
-check("가변 폭 줄이기: 0권이면 빈 결과, 들어가면 원래 폭 그대로 (딱 맞는 경우 포함)", () => {
-  assert.deepEqual(fitVariableSpines([], 100), { widths: [], visible: 0, hidden: 0 });
-  assert.deepEqual(fitVariableSpines([5, 10, 6], 100), { widths: [5, 10, 6], visible: 3, hidden: 0 });
-  // 5 + 2 + 10 + 2 + 6 = 25
-  assert.deepEqual(fitVariableSpines([5, 10, 6], 25), { widths: [5, 10, 6], visible: 3, hidden: 0 });
-});
-
-check("가변 폭 줄이기: 넘치면 같은 비율로 줄이고(내림) 순서·권수 유지", () => {
-  // 1px 모자람: 남는 너비 20 / 원래 합 21 → [4.76, 9.52, 5.71] 내림
-  assert.deepEqual(fitVariableSpines([5, 10, 6], 24), { widths: [4, 9, 5], visible: 3, hidden: 0 });
-});
-
-check("가변 폭 줄이기: 최소 폭(4px)에 닿은 책은 그대로 두고 나머지만 다시 줄인다", () => {
-  // 간격 4, 남는 16: 처음 비율이면 [2, 2, 11] → 앞 두 권은 4px로 두고 남는 8을 마지막 책에
-  assert.deepEqual(fitVariableSpines([4, 4, 20], 20), { widths: [4, 4, 8], visible: 3, hidden: 0 });
-});
-
-check("가변 폭 줄이기: 최소 폭으로도 안 들어가면 앞에서부터 들어가는 만큼 + '+N' (배지 너비 포함)", () => {
-  const fit = fitVariableSpines(Array(100).fill(5), DEFAULT_SHELF_WIDTH);
-  // (316 - 24) / (4 + 2) = 48.6 → 48권
-  assert.equal(fit.visible, 48);
-  assert.equal(fit.hidden, 52);
-  assert.ok(fit.widths.every((w) => w === YEAR_SPINE_MIN_WIDTH));
-  assert.equal(fit.widths.length, 48);
-  assert.ok(variableSpinesWidth(fit) <= DEFAULT_SHELF_WIDTH);
-  assert.equal(variableSpinesWidth(fit), 48 * 4 + 47 * YEAR_SPINE_GAP + YEAR_SPINE_GAP + MORE_BADGE_WIDTH);
-});
-
-check("가변 폭 줄이기: 여러 경우에 합계가 너비 안, 권수 보존, 최소 폭 이상, 두꺼운 책이 더 얇아지지 않음", () => {
-  const cases: [number[], number][] = [
-    [[5, 17, 4, 9, 12, 6], 40],
-    [[17, 17, 17, 17], 50],
-    [Array.from({ length: 30 }, (_, i) => 4 + (i % 14)), 316],
-    [Array.from({ length: 60 }, (_, i) => 4 + ((i * 7) % 14)), 200],
-    [[10], 3],
-  ];
-  for (const [widths, available] of cases) {
-    const fit = fitVariableSpines(widths, available);
-    assert.equal(fit.visible + fit.hidden, widths.length);
-    assert.equal(fit.widths.length, fit.visible);
-    assert.ok(fit.widths.every((w) => w >= YEAR_SPINE_MIN_WIDTH));
-    if (fit.visible > 0 || widths.length === 0) {
-      assert.ok(variableSpinesWidth(fit) <= available, `넘침: ${available}`);
-    }
-    for (let i = 0; i < fit.visible; i++) {
-      for (let j = 0; j < fit.visible; j++) {
-        if (widths[i] > widths[j]) assert.ok(fit.widths[i] >= fit.widths[j], `순서: ${i}, ${j}`);
-      }
-    }
-  }
-});
-
-check("가변 폭 줄이기: 12월에 눕힌 책(실제 비율 길이)이 있어도 선반 너비를 넘지 않는다", () => {
-  const stack = lyingStackWidth([yearSpineHeight(225), yearSpineHeight(188)]);
-  const available = DEFAULT_SHELF_WIDTH - stack;
-  for (const count of [1, 5, 20, 60]) {
-    const fit = fitVariableSpines(Array(count).fill(10), available);
-    assert.ok(variableSpinesWidth(fit) + stack <= DEFAULT_SHELF_WIDTH, `넘침: count=${count}`);
-  }
+check("연도 선택(#119): KST로 새해가 되는 순간 2026은 지난 해가 된다", () => {
+  const before = todayKst(new Date("2026-12-31T14:59:59Z"));
+  const after = todayKst(new Date("2026-12-31T15:00:00Z"));
+  assert.equal(isPastYear(2026, before), false);
+  assert.equal(isPastYear(2026, after), true);
+  assert.equal(parseYearParam(null, before), 2026);
+  assert.equal(parseYearParam(null, after), 2027);
+  assert.equal(yearPath(2026, before), "/year");
+  assert.equal(yearPath(2026, after), "/year?year=2026");
+  assert.equal(yearAddPath(2026), "/year/add?year=2026");
 });
 
 console.log(`\n${passed}개 통과`);

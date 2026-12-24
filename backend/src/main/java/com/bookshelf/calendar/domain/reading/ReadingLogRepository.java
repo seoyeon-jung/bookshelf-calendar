@@ -14,6 +14,10 @@ public interface ReadingLogRepository extends JpaRepository<ReadingLog, Long> {
 	/** 같은 회독·같은 날 기록이 있는지. uk(cycle_id, read_date) 인덱스만 읽는다 */
 	boolean existsByCycleIdAndReadDate(Long cycleId, LocalDate readDate);
 
+	/** 회독의 마지막 기록 날짜 (#94, 기록하면서 완독). 기록이 없으면 empty */
+	@Query("select max(l.readDate) from ReadingLog l where l.cycle.id = :cycleId")
+	Optional<LocalDate> findLastReadDate(@Param("cycleId") Long cycleId);
+
 	/**
 	 * 로그인 사용자의 기록을 회독과 함께 읽는다 (응답의 cycleNo·userBookId용). 없는 id와 남의 id를 구분하지 않는다 (둘 다 empty → 404)
 	 */
@@ -57,5 +61,10 @@ public interface ReadingLogRepository extends JpaRepository<ReadingLog, Long> {
 	@Modifying(flushAutomatically = true)
 	@Query("delete from ReadingLog l where l.cycle.id in :cycleIds")
 	int bulkDeleteByCycleIdIn(@Param("cycleIds") Collection<Long> cycleIds);
+
+	/** 회원의 하루 기록을 모두 벌크 DELETE 한 문장으로 지운다 (회원 탈퇴, #124) */
+	@Modifying(flushAutomatically = true)
+	@Query("delete from ReadingLog l where l.user.id = :userId")
+	int bulkDeleteByUserId(@Param("userId") Long userId);
 
 }

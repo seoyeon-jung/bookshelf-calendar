@@ -4,11 +4,12 @@
  * fetch·document.cookie는 가짜로 바꿔 끼운다 (실제 서버를 부르지 않는다). 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { ApiError, logout } from "../src/api/client.ts";
 import {
   LOGOUT_CONFIRM,
   LOGOUT_FAILED,
-  LOGOUT_PATHS,
   runLogout,
   type LogoutDeps,
 } from "../src/api/logout.ts";
@@ -95,11 +96,12 @@ await check("로그아웃 실패(서버 오류·네트워크)면 합니다체 �
   assert.equal(LOGOUT_FAILED, "로그아웃하지 못했습니다. 다시 시도해 주세요.");
 });
 
-await check("로그아웃 버튼은 책장(/)·서재(/library) 머리글에만 (올해 책장·빠른 등록·기록에는 없음)", () => {
-  assert.deepEqual([...LOGOUT_PATHS].sort(), ["/", "/library"]);
-  for (const path of ["/year", "/year/add", "/add", "/search"]) {
-    assert.ok(!(LOGOUT_PATHS as readonly string[]).includes(path), `${path}에 로그아웃 버튼`);
-  }
+await check("로그아웃 버튼은 프로필 화면에만 둔다 (#111에서 책장·서재 머리글에서 옮김)", () => {
+  const src = fileURLToPath(new URL("../src", import.meta.url));
+  const users = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".tsx") && readFileSync(`${src}/${file}`, "utf8").includes("<LogoutButton"))
+    .map((file) => file.replaceAll("\\", "/"));
+  assert.deepEqual(users, ["pages/ProfilePage.tsx"]);
 });
 
 console.log(`\n${passed}개 통과`);

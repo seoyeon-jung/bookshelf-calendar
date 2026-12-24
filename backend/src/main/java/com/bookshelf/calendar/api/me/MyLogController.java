@@ -28,7 +28,7 @@ public class MyLogController {
 	public ResponseEntity<LogResponse> create(@AuthenticationPrincipal LoginMember loginMember,
 			@Valid @RequestBody CreateLogRequest request) {
 		ReadingLogService.Saved saved = readingLogService.create(loginMember.memberId(), request.userBookId(),
-				request.readDate(), request.content());
+				request.readDate(), request.content(), request.finishedOrFalse());
 		return ResponseEntity.status(HttpStatus.CREATED).body(LogResponse.from(saved));
 	}
 

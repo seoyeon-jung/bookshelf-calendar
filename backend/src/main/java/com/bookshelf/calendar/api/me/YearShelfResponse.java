@@ -42,17 +42,18 @@ public record YearShelfResponse(int year, List<Month> months, List<ShelfBook> so
 	 * @param spineUrl 예스24 책등 이미지 주소 (#79, 화면 표시만, 저장 없음). 조회 실패·CUSTOM이면 null
 	 * @param lengthMm 책 세로(mm). 책등 높이를 실제 비율로 그린다. 없으면 null
 	 * @param thicknessMm 책 두께(mm). 이미지를 불러오기 전 책등 폭에 쓴다. 없으면 null
+	 * @param coverUrl 예스24 표지 이미지 주소 (#117, 화면 표시만, 저장 없음). 조회 실패·CUSTOM이면 null
 	 */
 	public record ShelfBook(Long userBookId, int cycleNo, String title, String color, int heightLevel,
 			LocalDate finishedAt, FinishedPrecision finishedPrecision,
 			BookInfoUnavailableReason bookInfoUnavailableReason, String detailUrl, String spineUrl, Integer lengthMm,
-			Integer thicknessMm) {
+			Integer thicknessMm, String coverUrl) {
 
 		static ShelfBook from(YearShelfQueryService.ShelfBook book) {
 			return new ShelfBook(book.userBookId(), book.cycleNo(), book.title(), book.color(), book.heightLevel(),
 					book.finishedAt(), book.finishedPrecision(),
 					BookInfoUnavailableReason.from(book.missingReason()), toDetailUrl(book.itemId()), book.spineUrl(),
-					book.lengthMm(), book.thicknessMm());
+					book.lengthMm(), book.thicknessMm(), book.coverUrl());
 		}
 
 	}
@@ -60,12 +61,12 @@ public record YearShelfResponse(int year, List<Month> months, List<ShelfBook> so
 	/** 지금 읽는 책 한 권. 필드 뜻은 ShelfBook과 같다 (완독일 없음) */
 	public record ReadingBook(Long userBookId, int cycleNo, String title, String color, int heightLevel,
 			BookInfoUnavailableReason bookInfoUnavailableReason, String detailUrl, String spineUrl, Integer lengthMm,
-			Integer thicknessMm) {
+			Integer thicknessMm, String coverUrl) {
 
 		static ReadingBook from(YearShelfQueryService.ShelfBook book) {
 			return new ReadingBook(book.userBookId(), book.cycleNo(), book.title(), book.color(), book.heightLevel(),
 					BookInfoUnavailableReason.from(book.missingReason()), toDetailUrl(book.itemId()), book.spineUrl(),
-					book.lengthMm(), book.thicknessMm());
+					book.lengthMm(), book.thicknessMm(), book.coverUrl());
 		}
 
 	}

@@ -5,11 +5,15 @@
  */
 import assert from "node:assert/strict";
 import {
+  addLogPath,
+  isLoggedOn,
+  logHeading,
   alreadyInShelfAction,
   alreadyInShelfMessage,
   bookPickErrorText,
   draftSummary,
   finderButtonLabel,
+  finishLabel,
   isLoggableStatus,
   isSearching,
   logDraftFromLog,
@@ -78,6 +82,14 @@ check("KST 경계: UTC 2026-12-04 15:00은 KST 12-05라 12-05 허용", () => {
 });
 
 // 쪽수 입력
+
+check("+ 버튼 주소: 책장에서 고른 지난 날만 이어 받는다 (#105)", () => {
+  assert.equal(addLogPath("/", "2026-12-01", TODAY), "/add?date=2026-12-01");
+  // 오늘·미래·잘못된 값·없음이면 기본값(오늘)
+  for (const date of [TODAY, "2027-01-01", "2026-02-30", null]) assert.equal(addLogPath("/", date, TODAY), "/add");
+  // 다른 화면의 주소에 남은 날짜는 쓰지 않는다
+  assert.equal(addLogPath("/library", "2026-12-01", TODAY), "/add");
+});
 
 check("빈 칸·공백은 null (입력 안 함)", () => {
   assert.equal(parsePageInput(""), null);
@@ -499,6 +511,25 @@ check("기록 고치기·지우기 오류 문구 (합니다체)", () => {
   // 나머지(네트워크·CSRF 등)는 null → 공통 문구(quickDoneErrorMessage)로 넘긴다
   assert.equal(logEditErrorText("INVALID_CSRF_TOKEN"), null);
   assert.equal(logEditErrorText(undefined), null);
+});
+
+check("기록하면서 완독 체크 글자: 오늘이면 오늘, 지난 날이면 이날 (#94)", () => {
+  assert.equal(finishLabel("2026-12-08", "2026-12-08"), "오늘 다 읽었습니다 (완독)");
+  assert.equal(finishLabel("2026-12-05", "2026-12-08"), "이날 다 읽었습니다 (완독)");
+});
+
+check("이미 꽂은 책(#109): 같은 책·같은 회독만. 다시 읽기 시작한 책은 또 꽂을 수 있다", () => {
+  const spines = [{ userBookId: 1, cycleNo: 1 }, { userBookId: 2, cycleNo: 2 }];
+  assert.equal(isLoggedOn(spines, 1, 1), true);
+  assert.equal(isLoggedOn(spines, 1, 2), false);
+  assert.equal(isLoggedOn(spines, 3, 1), false);
+  assert.equal(isLoggedOn(spines, 1, undefined), false);
+  assert.equal(isLoggedOn([], 1, 1), false);
+});
+
+check("기록 화면 제목(#109): 지난 날짜에는 오늘이라고 하지 않는다", () => {
+  assert.equal(logHeading("2026-12-05", "2026-12-05"), "오늘 읽은 책 꽂기");
+  assert.equal(logHeading("2026-12-04", "2026-12-05"), "이날 읽은 책 꽂기");
 });
 
 console.log(`\n${passed}개 확인 통과`);

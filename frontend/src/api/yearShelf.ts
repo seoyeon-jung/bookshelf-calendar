@@ -25,6 +25,8 @@ export type ShelfBook = {
   detailUrl: string | null;
   /** 예스24 책등 이미지 주소 (#79, 화면 표시만). 조회 실패·CUSTOM은 null */
   spineUrl: string | null;
+  /** 예스24 표지 이미지 주소 (#117, 화면 표시만). 조회 실패·CUSTOM은 null */
+  coverUrl: string | null;
   /** 책 세로(mm). 책등 높이를 실제 비율로 그린다. 없으면 null */
   lengthMm: number | null;
   /** 책 두께(mm). 이미지를 불러오기 전·대체 책등의 폭에 쓴다. 없으면 null */
@@ -64,6 +66,9 @@ export type YearShelf = {
 };
 
 /** GET /api/me/year-shelf?year=yyyy (로그인 사용자 기준) */
-export function getYearShelf(year: number, signal?: AbortSignal): Promise<YearShelf> {
-  return api<YearShelf>(`/me/year-shelf?${new URLSearchParams({ year: String(year) })}`, { signal });
+export function getYearShelf(year: number, signal?: AbortSignal, deferInfo = false): Promise<YearShelf> {
+  const params = new URLSearchParams({ year: String(year) });
+  // #98: 캐시에 없는 도서 정보는 기다리지 않고 PENDING으로 바로 받는다
+  if (deferInfo) params.set("deferInfo", "true");
+  return api<YearShelf>(`/me/year-shelf?${params}`, { signal });
 }

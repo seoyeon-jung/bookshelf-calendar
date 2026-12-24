@@ -28,11 +28,11 @@ public class MyYearShelfController {
 	 */
 	@GetMapping("/api/me/year-shelf")
 	public YearShelfResponse yearShelf(@AuthenticationPrincipal LoginMember loginMember,
-			@RequestParam Integer year) {
+			@RequestParam Integer year, @RequestParam(defaultValue = "false") boolean deferInfo) {
 		if (year < MIN_YEAR || year > MAX_YEAR) {
 			throw new BusinessException(ErrorCode.INVALID_REQUEST);
 		}
-		return YearShelfResponse.from(yearShelfQueryService.findYear(loginMember.memberId(), year));
+		return YearShelfResponse.from(yearShelfQueryService.findYear(loginMember.memberId(), year, deferInfo));
 	}
 
 }

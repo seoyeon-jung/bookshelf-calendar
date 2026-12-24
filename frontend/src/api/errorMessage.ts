@@ -1,4 +1,5 @@
 import { bookPickErrorText, logEditErrorText } from "../shelf/logForm";
+import { NICKNAME_RULE } from "../shelf/profile";
 import { ApiError } from "./client";
 
 /** 로그인 페이지 (Spring Security OAuth2, registrationId = kakao). /oauth2는 vite 프록시로 서버에 간다 */
@@ -62,6 +63,8 @@ export function logErrorMessage(error: unknown): string {
       return "이 날에 이미 기록한 책입니다. 책장의 그 날에서 고쳐 주세요.";
     case "FUTURE_READ_DATE":
       return "오늘 이후 날짜에는 기록할 수 없습니다.";
+    case "FINISH_BEFORE_LAST_LOG":
+      return "이 책의 마지막 기록보다 앞선 날에는 완독할 수 없습니다. 날짜를 바꾸거나 완독 체크를 빼 주세요.";
     case "READ_DATE_BEFORE_PREVIOUS_CYCLE":
       return "이전 회독을 마친 날보다 앞선 날짜입니다. 날짜를 확인해 주세요.";
     case "INVALID_LOG_STATUS":
@@ -84,6 +87,12 @@ export function bookPickErrorMessage(error: unknown): string {
   return bookPickErrorText(code) ?? quickDoneErrorMessage(error);
 }
 
+/** 닉네임 변경 실패 문구 (#111). 네트워크·CSRF·로그인은 quickDoneErrorMessage로 넘긴다 */
+export function nicknameErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === "INVALID_REQUEST") return NICKNAME_RULE;
+  return quickDoneErrorMessage(error);
+}
+
 export function isAlreadyInShelf(error: unknown): boolean {
   return error instanceof ApiError && error.code === "ALREADY_IN_SHELF";
 }
@@ -92,4 +101,10 @@ export function isAlreadyInShelf(error: unknown): boolean {
 export function logEditErrorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : undefined;
   return logEditErrorText(code) ?? quickDoneErrorMessage(error);
+}
+
+/** 서재에서 빼기 실패 문구 (#128). 다른 기기에서 이미 뺀 책이면 404다 */
+export function removeBookErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === "NOT_FOUND") return "이미 서재에 없는 책입니다. 새로고침해 주세요.";
+  return quickDoneErrorMessage(error);
 }
