@@ -34,6 +34,10 @@ import {
   libraryHeight,
   libraryWidth,
   splitRows,
+  libraryDecor,
+  rowUsedWidth,
+  DECOR_CLEARANCE,
+  DECOR_GAP,
   spineFace,
   spineLabel,
   readingStatusOf,
@@ -201,6 +205,40 @@ check("줄 나누기: 390px 화면 기준 너비에 44px 책등은 7권, 가장 
   assert.deepEqual(thick.map((r) => r.length), [7, 1]);
   const thin = splitRows(Array(13).fill(24), (n: number) => n, DEFAULT_ROW_WIDTH, LIBRARY_SPINE_GAP);
   assert.deepEqual(thin.map((r) => r.length), [12, 1]);
+});
+
+// ---- 빈자리 소품 (#108) ----
+const kinds = (status: LibraryBook["status"], used: number, row = DEFAULT_ROW_WIDTH) =>
+  libraryDecor(status, used, row).map((d) => d.kind);
+
+check("소품: 책이 적으면 상태마다 정해진 소품, 꽉 찬 줄에는 없다", () => {
+  assert.deepEqual(kinds("READING", 28), ["cat"]);
+  assert.deepEqual(kinds("DONE", 98), ["mug", "plant"]);
+  assert.deepEqual(kinds("PAUSED", 28), ["mug", "lamp"]);
+  assert.deepEqual(kinds("WISH", 28), ["plant", "lamp"]);
+  for (const status of SHELF_ORDER) assert.deepEqual(kinds(status, DEFAULT_ROW_WIDTH), []);
+});
+
+check("소품: 자리가 줄면 하나씩 빠지고, 어떤 폭에서도 책과 겹치지 않는다", () => {
+  assert.deepEqual(kinds("DONE", 220), ["plant"]);
+  for (const status of SHELF_ORDER) {
+    for (const row of [272, 312, DEFAULT_ROW_WIDTH, 390]) {
+      let before = Infinity;
+      for (let used = 0; used <= row + 50; used++) {
+        const items = libraryDecor(status, used, row);
+        const width = items.reduce((sum, d) => sum + d.width + DECOR_GAP, 0);
+        if (items.length > 0) assert.ok(used + DECOR_CLEARANCE + width <= row, `${status} ${used}/${row}`);
+        assert.ok(items.length <= before);
+        before = items.length;
+      }
+    }
+  }
+});
+
+check("줄에 꽂힌 폭: 책 사이 간격만 더한다", () => {
+  assert.equal(rowUsedWidth([]), 0);
+  assert.equal(rowUsedWidth([28]), 28);
+  assert.equal(rowUsedWidth([30, 26, 34]), 98);
 });
 
 // ---- 책등 모양 ----

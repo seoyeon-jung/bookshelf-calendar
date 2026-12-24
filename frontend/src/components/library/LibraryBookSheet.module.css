@@ -19,17 +19,17 @@
   border-radius: var(--radius-pill);
 }
 
-/* 시트의 주된 버튼: 48px 알약 (터치 44px 이상) */
+/* 시트의 주된 버튼: 48px (터치 44px 이상) */
 .logButton {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: var(--tap-primary);
-  font-weight: 700;
-  color: var(--color-surface);
+  font-weight: 800;
+  color: var(--color-on-accent);
   text-decoration: none;
-  background: var(--color-ink);
-  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  border-radius: var(--radius-button);
 }
 
 .logButton:focus-visible {
