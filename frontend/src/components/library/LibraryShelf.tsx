@@ -3,15 +3,20 @@ import { useElementWidth } from "../../hooks/useElementWidth";
 import { useSpineImages } from "../../hooks/useSpineImages";
 import {
   DEFAULT_ROW_WIDTH,
+  EMPTY_TEXT_WIDTH,
   LIBRARY_SPINE_GAP,
   emptyShelfText,
+  libraryDecor,
   libraryShelfName,
   resolveFace,
+  rowUsedWidth,
   spineFace,
   spineLabel,
   splitRows,
+  type LibraryDecor,
   type LibraryShelf as Shelf,
 } from "../../shelf/library";
+import { ShelfDecor } from "../ShelfDecor";
 import { LibrarySpine } from "./LibrarySpine";
 import styles from "./LibraryShelf.module.css";
 
@@ -26,8 +31,13 @@ type LibraryShelfProps = {
   panel?: { id: string; labelledBy: string };
 };
 
+/** 남는 자리의 소품. 장식이라 스크린리더는 읽지 않는다 */
+function decorOf(items: LibraryDecor[]) {
+  return items.map((d) => <ShelfDecor key={d.kind} kind={d.kind} height={d.height} />);
+}
+
 /**
- * 서재의 상태 선반 하나 (#77): 이름·권수 + 나무 틀 안의 선반 줄들.
+ * 서재의 상태 선반 하나 (#77): 이름·권수 + 선반 줄들. 마지막 줄에 자리가 남으면 소품을 둔다 (#108).
  * 책등은 폭이 서로 달라서, 틀의 실제 너비(ResizeObserver, 못 재면 390px 기준값)에 맞춰 넘치면 다음 줄로 넘긴다.
  * 이미지 책등은 판형 폭으로 자리를 잡았다가, 이미지를 불러오면 실제 비율 폭(또는 대체 색 책등)으로 바꾸고 줄을 다시 나눈다.
  */
@@ -42,6 +52,12 @@ export function LibraryShelf({ shelf, selectedId, onOpen, panel }: LibraryShelfP
     return { book, face: resolveFace(base, state), loading: base.kind === "image" && state === undefined };
   });
   const rows = splitRows(faces, (f) => f.face.width, rowWidth, LIBRARY_SPINE_GAP);
+  const lastRow = rows.at(-1);
+  const decor = libraryDecor(
+    shelf.status,
+    lastRow ? rowUsedWidth(lastRow.map((f) => f.face.width)) : EMPTY_TEXT_WIDTH,
+    rowWidth,
+  );
   const headingId = `library-shelf-${shelf.status}`;
 
   const frame = (
@@ -49,6 +65,7 @@ export function LibraryShelf({ shelf, selectedId, onOpen, panel }: LibraryShelfP
       {rows.length === 0 ? (
         <div className={`${styles.row} ${styles.emptyRow}`}>
           <p className={styles.empty}>{emptyShelfText(shelf.status)}</p>
+          {decor.length > 0 && <div className={styles.decor}>{decorOf(decor)}</div>}
         </div>
       ) : (
         rows.map((row) => (
@@ -70,6 +87,11 @@ export function LibraryShelf({ shelf, selectedId, onOpen, panel }: LibraryShelfP
                 />
               </li>
             ))}
+            {row === lastRow && decor.length > 0 && (
+              <li className={styles.decor} aria-hidden="true">
+                {decorOf(decor)}
+              </li>
+            )}
           </ul>
         ))
       )}

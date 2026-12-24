@@ -145,6 +145,46 @@ export function splitRows<T>(items: T[], widthOf: (item: T) => number, rowWidth:
   return rows;
 }
 
+// ---- 빈자리 소품 (#108) ----
+
+export type LibraryDecor = { kind: "cat" | "plant" | "mug" | "lamp"; width: number; height: number };
+
+/** 소품 크기(px). 폭은 ShelfDecor의 원래 비율을 올림한 값. 책(120~180px)보다 작게 둔다 */
+const DECOR: Record<LibraryDecor["kind"], LibraryDecor> = {
+  cat: { kind: "cat", width: 104, height: 60 },
+  plant: { kind: "plant", width: 61, height: 88 },
+  mug: { kind: "mug", width: 48, height: 42 },
+  lamp: { kind: "lamp", width: 65, height: 92 },
+};
+
+/** 선반마다 놓을 소품. 상태로 정해서 다시 열어도 같다 */
+const SHELF_DECOR: Record<LibraryStatus, LibraryDecor["kind"][]> = {
+  READING: ["cat"],
+  PAUSED: ["mug", "lamp"],
+  DONE: ["mug", "plant"],
+  WISH: ["plant", "lamp"],
+};
+
+/** 소품 사이 간격과 오른쪽 끝 여백(px). CSS .decor의 gap·padding-right와 같다 */
+export const DECOR_GAP = 14;
+/** 책과 소품 사이에 적어도 비워 둘 폭(px). 책이 다 꽂힌 줄처럼 보이면 소품을 두지 않는다 */
+export const DECOR_CLEARANCE = 24;
+/** 빈 선반의 안내 문구가 차지하는 폭(px)으로 본 값 */
+export const EMPTY_TEXT_WIDTH = 160;
+
+/** 선반 마지막 줄의 남는 자리에 놓을 소품. 다 못 놓으면 앞의 것부터 빼고, 자리가 없으면 빈 배열 (책이 늘면 저절로 사라진다) */
+export function libraryDecor(status: LibraryStatus, usedWidth: number, rowWidth: number): LibraryDecor[] {
+  const items = SHELF_DECOR[status].map((kind) => DECOR[kind]);
+  const free = rowWidth - usedWidth - DECOR_CLEARANCE;
+  while (items.length > 0 && items.reduce((sum, d) => sum + d.width + DECOR_GAP, 0) > free) items.shift();
+  return items;
+}
+
+/** 한 줄에 꽂힌 책등들의 폭 합 (사이 간격 포함) */
+export function rowUsedWidth(widths: number[]): number {
+  return widths.reduce((sum, w) => sum + w, 0) + LIBRARY_SPINE_GAP * Math.max(0, widths.length - 1);
+}
+
 // ---- 책등 모양·글자 ----
 
 /** 제목 자리에 보여 줄 글자: 도서 정보 제목, 없으면 대체 문구 (기록과 링크는 그대로 둔다) */
