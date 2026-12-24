@@ -43,6 +43,8 @@ import {
   readingStatusOf,
   statusChangedText,
   statusActions,
+  wishAddState,
+  wishAddText,
   type LibraryBook,
 } from "../src/shelf/library.ts";
 
@@ -510,6 +512,30 @@ check("서재에서 뺄 때 함께 지워지는 것 (#128)", () => {
   assert.equal(removeBookText("READING", { logCount: 3, cycleCount: 1 }), "하루 기록 3개도 함께 지워지고 되돌릴 수 없습니다.");
   assert.equal(removeBookText("READING", { logCount: 3, cycleCount: 2 }), "하루 기록 3개와 완독 기록도 함께 지워지고 되돌릴 수 없습니다.");
   assert.equal(removeBookText("WISH", { logCount: 0, cycleCount: 0 }), "아직 남긴 기록이 없어 서재에서만 빠집니다.");
+});
+
+// ---- 읽고 싶은 책 담기 (#135) ----
+check("담기 상태: 이번에 담음 > 담는 중 > 이미 있음 > 담을 수 있음", () => {
+  const none = new Set<number>();
+  const shelf = [
+    { itemId: 1, status: "DONE" as const },
+    { itemId: null, status: "READING" as const },
+  ];
+  assert.deepEqual(wishAddState(9, shelf, none, none), { kind: "ready" });
+  assert.deepEqual(wishAddState(9, shelf, new Set([9]), none), { kind: "pending" });
+  assert.deepEqual(wishAddState(1, shelf, none, none), { kind: "in-shelf", status: "DONE" });
+  // 담은 직후 목록을 다시 받으면 WISH로 들어 있고, 다시 받는 동안은 담는 중이기도 하다
+  const after = [...shelf, { itemId: 9, status: "WISH" as const }];
+  assert.deepEqual(wishAddState(9, after, new Set([9]), new Set([9])), { kind: "added" });
+  assert.deepEqual(wishAddState(9, after, new Set([9]), none), { kind: "pending" });
+});
+
+check("담기 글자: 이미 있는 책은 상태마다 다르게 보인다", () => {
+  assert.equal(wishAddText({ kind: "ready" }), "담기");
+  assert.equal(wishAddText({ kind: "pending" }), "담는 중…");
+  assert.equal(wishAddText({ kind: "added" }), "담았습니다");
+  const texts = SHELF_ORDER.map((status) => wishAddText({ kind: "in-shelf", status }));
+  assert.deepEqual(texts, ["읽는 중", "잠시 멈춤", "완독한 책", "담아 둔 책"]);
 });
 
 console.log(`\n${passed}개 확인 통과`);

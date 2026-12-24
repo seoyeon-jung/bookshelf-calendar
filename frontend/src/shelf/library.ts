@@ -332,6 +332,50 @@ export function nextTabIndex(current: number, key: string, count: number): numbe
   }
 }
 
+// ---- 읽고 싶은 책 담기 (#135) ----
+
+/** 검색 결과 한 줄의 상태 */
+export type WishAddState =
+  | { kind: "ready" }
+  | { kind: "pending" }
+  /** 이번에 담은 책 */
+  | { kind: "added" }
+  /** 전부터 서재에 있던 책 */
+  | { kind: "in-shelf"; status: LibraryStatus };
+
+/** 우선순위: 이번에 담음 > 담는 중 > 이미 서재에 있음 > 담을 수 있음 (담은 직후 목록에 나타나도 "담았습니다"로 남는다) */
+export function wishAddState(
+  itemId: number,
+  books: readonly { itemId: number | null; status: LibraryStatus }[],
+  pendingIds: ReadonlySet<number>,
+  addedIds: ReadonlySet<number>,
+): WishAddState {
+  if (addedIds.has(itemId)) return { kind: "added" };
+  if (pendingIds.has(itemId)) return { kind: "pending" };
+  const book = books.find((b) => b.itemId === itemId);
+  return book ? { kind: "in-shelf", status: book.status } : { kind: "ready" };
+}
+
+const IN_SHELF_TEXT: Record<LibraryStatus, string> = {
+  READING: "읽는 중",
+  PAUSED: "잠시 멈춤",
+  DONE: "완독한 책",
+  WISH: "담아 둔 책",
+};
+
+export function wishAddText(state: WishAddState): string {
+  switch (state.kind) {
+    case "ready":
+      return "담기";
+    case "pending":
+      return "담는 중…";
+    case "added":
+      return "담았습니다";
+    case "in-shelf":
+      return IN_SHELF_TEXT[state.status];
+  }
+}
+
 // ---- 상태 바꾸기 (#93) ----
 
 /**

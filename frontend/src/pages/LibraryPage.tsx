@@ -7,6 +7,7 @@ import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { LibraryBookSheet } from "../components/library/LibraryBookSheet";
 import { LibraryShelf } from "../components/library/LibraryShelf";
+import { WishFinder } from "../components/library/WishFinder";
 import { fillListItem, pendingIds } from "../shelf/deferredInfo";
 import { libraryBookTitle, libraryView, nextTabIndex, parseTab, type LibraryTab } from "../shelf/library";
 import styles from "./LibraryPage.module.css";
@@ -29,6 +30,8 @@ export function LibraryPage() {
   const tab = parseTab(searchParams.get("tab"));
   // 시트에 띄운 책. 목록을 다시 불러와도 최신 값을 쓰도록 id만 들고 있는다
   const [openId, setOpenId] = useState<number | null>(null);
+  // "읽고 싶은 책 찾기" 시트 (#135)
+  const [finding, setFinding] = useState(false);
   const openBook = items?.find((b) => b.userBookId === openId) ?? null;
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -105,6 +108,13 @@ export function LibraryPage() {
                 panel={{ id: PANEL_ID, labelledBy: tabId(tab) }}
               />
 
+              {/* 읽고 싶은 책은 여기서만 담는다 (#135). 기록 화면은 읽는 중, 빠른 등록은 완독으로 담는다 */}
+              {tab === "wish" && (
+                <button type="button" className={styles.find} aria-haspopup="dialog" onClick={() => setFinding(true)}>
+                  읽고 싶은 책 찾기
+                </button>
+              )}
+
               {/* 목록 하단 출처 한 번 (YES24 약관 제6조 ③). 각 책의 상품 링크는 시트에 있다 */}
               {(items ?? []).length > 0 && <Attribution attribution={data.attribution} />}
             </div>
@@ -114,6 +124,10 @@ export function LibraryPage() {
 
       <BottomSheet open={openBook !== null} onClose={() => setOpenId(null)} title={openBook ? libraryBookTitle(openBook) : ""}>
         {openBook && <LibraryBookSheet book={openBook} onRemoved={() => setOpenId(null)} />}
+      </BottomSheet>
+
+      <BottomSheet open={finding} onClose={() => setFinding(false)} title="읽고 싶은 책 찾기">
+        <WishFinder books={items ?? []} />
       </BottomSheet>
     </main>
   );
