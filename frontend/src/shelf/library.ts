@@ -272,63 +272,97 @@ export function coverColorSeed(colorKey: string): number {
   return Number.isNaN(n) ? 0 : n - 1;
 }
 
-// ---- 화면 나누기: 읽는 중은 위에 항상, 나머지 3개는 탭 (사용자 결정 12/5) ----
+// ---- 화면 배치 (#135, 사용자 결정 12/24) ----
+// 읽는 중·잠시 멈춤은 항상 선반으로, 읽고 싶은 책·완독은 작은 책장 칸을 눌렀을 때만 펼친다 (완독은 책장·올해 책장에서도 보인다)
 
-export type LibraryTab = "paused" | "done" | "wish";
+export type FoldedShelf = "wish" | "done";
 
-/** 탭 순서와 URL 값(?tab=) */
-export const LIBRARY_TABS: { tab: LibraryTab; status: LibraryStatus }[] = [
-  { tab: "paused", status: "PAUSED" },
-  { tab: "done", status: "DONE" },
-  { tab: "wish", status: "WISH" },
+/** 작은 책장 칸 순서와 URL 값(?tab=) */
+export const FOLDED_SHELVES: { key: FoldedShelf; status: LibraryStatus }[] = [
+  { key: "wish", status: "WISH" },
+  { key: "done", status: "DONE" },
 ];
 
-/** 처음 보이는 탭 = 완독 */
-export const DEFAULT_TAB: LibraryTab = "done";
-
-/** URL의 ?tab= 값. 아는 값만 쓰고, 없거나 모르는 값이면 완독 */
-export function parseTab(value: string | null): LibraryTab {
-  return LIBRARY_TABS.find((t) => t.tab === value)?.tab ?? DEFAULT_TAB;
+/** URL의 ?tab= 값 = 펼친 칸. 없거나 모르는 값(예전 ?tab=paused 포함)이면 모두 닫힘 */
+export function parseFolded(value: string | null): FoldedShelf | null {
+  return FOLDED_SHELVES.find((f) => f.key === value)?.key ?? null;
 }
 
-export type LibraryTabItem = {
-  tab: LibraryTab;
-  label: string;
-  count: number;
-  selected: boolean;
-};
+/** 칸을 눌렀을 때 펼쳐질 칸: 펼친 칸을 다시 누르면 닫고, 다른 칸이면 그 칸만 펼친다 */
+export function toggleFolded(open: FoldedShelf | null, pressed: FoldedShelf): FoldedShelf | null {
+  return open === pressed ? null : pressed;
+}
 
-/** 서재 화면: 읽는 중 선반, 탭 3개(이름·권수·선택), 고른 탭의 선반 */
+/** 서재 화면: 항상 보이는 선반 2개, 작은 책장 칸 2개, 펼친 칸의 선반(없으면 null) */
 export function libraryView<T extends { status: LibraryStatus }>(
   items: T[],
-  tab: LibraryTab,
-): { reading: LibraryShelf<T>; tabs: LibraryTabItem[]; selected: LibraryShelf<T> } {
+  open: FoldedShelf | null,
+): { always: LibraryShelf<T>[]; folded: { key: FoldedShelf; shelf: LibraryShelf<T> }[]; opened: LibraryShelf<T> | null } {
   const shelves = groupShelves(items);
   const shelfOf = (status: LibraryStatus) => shelves.find((s) => s.status === status)!;
-  const selectedStatus = LIBRARY_TABS.find((t) => t.tab === tab)!.status;
+  const folded = FOLDED_SHELVES.map((f) => ({ key: f.key, shelf: shelfOf(f.status) }));
   return {
-    reading: shelfOf("READING"),
-    tabs: LIBRARY_TABS.map((t) => {
-      const shelf = shelfOf(t.status);
-      return { tab: t.tab, label: shelf.label, count: shelf.books.length, selected: t.tab === tab };
-    }),
-    selected: shelfOf(selectedStatus),
+    always: [shelfOf("READING"), shelfOf("PAUSED")],
+    folded,
+    opened: folded.find((f) => f.key === open)?.shelf ?? null,
   };
 }
 
-/** 탭 키보드 이동 (WAI-ARIA tabs): 오른쪽·왼쪽은 돌아가며, Home·End는 처음·끝. 다른 키는 null */
-export function nextTabIndex(current: number, key: string, count: number): number | null {
-  switch (key) {
-    case "ArrowRight":
-      return (current + 1) % count;
-    case "ArrowLeft":
-      return (current - 1 + count) % count;
-    case "Home":
-      return 0;
-    case "End":
-      return count - 1;
-    default:
-      return null;
+/** 작은 책장 칸에 그리는 최대 권수 (320px 화면의 칸 너비 기준) */
+export const MINI_SPINE_MAX = 8;
+const MINI_WIDTHS = [12, 10, 13, 11];
+const MINI_HEIGHTS = [48, 42, 46, 50, 44];
+
+/** 작은 책장 칸의 책: 앞에서부터 최대 8권. 크기는 장식이라 자리마다 정해 둔 값 */
+export function miniSpines(colors: string[]): { color: string; width: number; height: number }[] {
+  return colors.slice(0, MINI_SPINE_MAX).map((color, i) => ({
+    color,
+    width: MINI_WIDTHS[i % MINI_WIDTHS.length],
+    height: MINI_HEIGHTS[i % MINI_HEIGHTS.length],
+  }));
+}
+
+// ---- 읽고 싶은 책 담기 (#135) ----
+
+/** 검색 결과 한 줄의 상태 */
+export type WishAddState =
+  | { kind: "ready" }
+  | { kind: "pending" }
+  /** 이번에 담은 책 */
+  | { kind: "added" }
+  /** 전부터 서재에 있던 책 */
+  | { kind: "in-shelf"; status: LibraryStatus };
+
+/** 우선순위: 이번에 담음 > 담는 중 > 이미 서재에 있음 > 담을 수 있음 (담은 직후 목록에 나타나도 "담았습니다"로 남는다) */
+export function wishAddState(
+  itemId: number,
+  books: readonly { itemId: number | null; status: LibraryStatus }[],
+  pendingIds: ReadonlySet<number>,
+  addedIds: ReadonlySet<number>,
+): WishAddState {
+  if (addedIds.has(itemId)) return { kind: "added" };
+  if (pendingIds.has(itemId)) return { kind: "pending" };
+  const book = books.find((b) => b.itemId === itemId);
+  return book ? { kind: "in-shelf", status: book.status } : { kind: "ready" };
+}
+
+const IN_SHELF_TEXT: Record<LibraryStatus, string> = {
+  READING: "읽는 중",
+  PAUSED: "잠시 멈춤",
+  DONE: "완독한 책",
+  WISH: "담아 둔 책",
+};
+
+export function wishAddText(state: WishAddState): string {
+  switch (state.kind) {
+    case "ready":
+      return "담기";
+    case "pending":
+      return "담는 중…";
+    case "added":
+      return "담았습니다";
+    case "in-shelf":
+      return IN_SHELF_TEXT[state.status];
   }
 }
 
