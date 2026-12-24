@@ -55,7 +55,7 @@
 }
 
 .badge {
-  align-self: flex-start;
+  width: fit-content;
   margin: 4px 0 0;
   padding: 2px 8px;
   font-size: 12px;
@@ -64,43 +64,121 @@
   border-radius: var(--radius-pill);
 }
 
+/* 책 카드 (#109). 고른 책은 보라 테두리 */
+.card {
+  padding: 14px;
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+}
+
+.cardSelected {
+  box-shadow: 0 0 0 3px var(--color-accent);
+}
+
+.cardRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cardRow .cover {
+  width: 56px;
+  height: 82px;
+}
+
+.cardBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.bookTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.fallback {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-ink-muted);
+}
+
+.author {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--color-ink-sub);
+  overflow-wrap: anywhere;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  margin-top: 6px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  font-size: 13px;
+  color: var(--color-accent);
+}
+
+/* 고른 책 아래 한 줄: 쪽수·메모 + 완독. 글자가 길면 두 줄로 나뉜다 */
+.cardFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+}
+
 .pick,
 .more {
-  align-self: flex-start;
   min-height: var(--tap-min);
-  margin-top: 4px;
-  padding: 0 14px;
   font: inherit;
-  font-size: 14px;
-  color: var(--color-ink);
-  border-radius: var(--radius-pill);
+  font-size: 15px;
+  border: none;
   cursor: pointer;
 }
 
 .pick {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  padding: 0 16px;
+  font-weight: 800;
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
+  border-radius: var(--radius-button);
 }
 
 .pick[aria-pressed="true"] {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  font-weight: 700;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
 }
 
 .more {
-  background: transparent;
-  border: 1px dashed var(--color-border);
+  min-width: var(--tap-min);
+  padding: 0;
+  font-weight: 700;
+  color: var(--color-accent);
+  text-align: left;
+  background: none;
 }
 
 /* 기록하면서 완독 체크 (#94). 글자까지 누르는 영역, 높이 44px 이상 */
 .finish {
   display: inline-flex;
-  align-self: flex-start;
   align-items: center;
   gap: 8px;
   min-height: var(--tap-min);
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--color-ink);
   cursor: pointer;
 }
@@ -148,7 +226,7 @@
   font: inherit;
   font-size: 15px;
   text-decoration: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-button);
   cursor: pointer;
 }
 
@@ -160,9 +238,10 @@
 
 .primary {
   flex: 1;
-  color: var(--color-bg);
-  background: var(--color-ink);
-  border: 1px solid var(--color-ink);
+  font-weight: 800;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
 }
 
 .primary:disabled {
@@ -173,6 +252,7 @@
 }
 
 .pick:focus-visible,
+.link:focus-visible,
 .more:focus-visible,
 .button:focus-visible,
 .primary:focus-visible {
@@ -208,8 +288,8 @@
   font-size: 16px; /* 16px 미만이면 iOS가 확대한다 */
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border: none;
+  border-radius: var(--radius-button);
   appearance: none;
 }
 
@@ -269,7 +349,6 @@
   display: flex;
   padding: 8px 16px;
   background: var(--color-bg);
-  border-top: 1px solid var(--color-border);
 }
 
 .submitBar .primary {

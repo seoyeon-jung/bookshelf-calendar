@@ -40,7 +40,7 @@ function quickDoneRequest(itemId: number, pick: FinishedPick): QuickDoneRequest 
     : { itemId, finishedYear: Number(pick.year) };
 }
 
-/** 이번 방문에서 꽂은 책 (화면 표시용, 저장하지 않는다). 나무 시트에 쓰는 필드 + 중복 방지·출처용 필드 */
+/** 이번 방문에서 꽂은 책 (화면 표시용, 저장하지 않는다). 아래 시트에 쓰는 필드 + 중복 방지·출처용 필드 */
 type AddedBook = AddedShelfBook & {
   itemId: number;
   attribution: BookSearchAttribution;
@@ -229,11 +229,10 @@ export function YearAddPage() {
             <path d="M15 6l-6 6 6 6" />
           </svg>
         </Link>
-        <span className={styles.topTitle}>{past ? `${year}년에` : "올해"} 읽은 책 꽂기</span>
+        <h1 className={styles.heading}>{year}년에 읽은 책 꽂기</h1>
       </header>
 
-      <h1 className={styles.heading}>책을 찾고, 다 읽은 달만 고르면 끝</h1>
-      <p className={styles.lead}>날짜를 몰라도 괜찮습니다. 달만 골라도 {year} 책장에 꽂힙니다.</p>
+      {!pick && <p className={styles.lead}>날짜를 몰라도 괜찮습니다. 달만 골라도 책장에 꽂힙니다.</p>}
 
       <p className={styles.notice} aria-live="polite">
         {notice}
@@ -244,6 +243,7 @@ export function YearAddPage() {
           <QuickAddResult
             title={selected.book.title}
             author={selected.book.author}
+            coverUrl={selected.book.coverUrl}
             detailUrl={selected.book.detailUrl}
             itemId={selected.book.itemId}
             selected
@@ -284,7 +284,6 @@ export function YearAddPage() {
                 <h2 className={styles.subheading} id="month-heading">
                   언제 다 읽었나요?
                 </h2>
-                <p className={styles.hint}>달을 먼저 고르면 검색 결과에서 바로 꽂을 수 있습니다.</p>
                 {monthGrid}
             </>
           )}
@@ -347,6 +346,7 @@ export function YearAddPage() {
                     <QuickAddResult
                       title={book.title}
                       author={book.author}
+                      coverUrl={book.coverUrl}
                       detailUrl={book.detailUrl}
                       itemId={book.itemId}
                       action={
@@ -373,6 +373,21 @@ export function YearAddPage() {
                           </button>
                         ) : (
                           <button type="button" className={styles.state} data-state={state} disabled>
+                            {state === "added" && (
+                              <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.6"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d="M5 12l5 5 9-10" />
+                              </svg>
+                            )}
                             {quickAddStateText(state)}
                           </button>
                         )

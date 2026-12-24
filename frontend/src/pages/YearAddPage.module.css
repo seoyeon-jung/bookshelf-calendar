@@ -21,13 +21,8 @@
   color: var(--color-ink);
 }
 
-.topTitle {
-  font-size: 15px;
-  font-weight: 700;
-}
-
 .heading {
-  margin: 0 0 4px;
+  margin: 0;
   font-family: var(--font-title);
   font-size: var(--text-title);
   line-height: 1.35;
@@ -84,12 +79,6 @@
   font-size: 17px;
 }
 
-.hint {
-  margin: -6px 0 0;
-  font-size: 13px;
-  color: var(--color-ink-sub);
-}
-
 /* 달을 고른 뒤 접힌 한 줄: "3월에 꽂습니다 · 달 바꾸기" */
 .picked {
   display: flex;
@@ -112,8 +101,7 @@
   padding: 0 14px;
   color: var(--color-ink-sub);
   background: var(--color-surface);
-  border: 1.5px solid var(--color-ink);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-button);
 }
 
 .search:focus-within {
@@ -161,13 +149,17 @@
   margin: 0 0 12px;
 }
 
+/* 결과는 흰 상자 하나에 줄로 나눈다 (#109) */
 .list {
   margin: 0;
-  padding: 0;
+  padding: 2px 16px;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  background: var(--color-surface);
+  border-radius: var(--radius-card);
+}
+
+.list > li + li {
+  border-top: 1px solid var(--color-border);
 }
 
 .list[data-stale] {
@@ -184,11 +176,12 @@
 .month {
   min-height: var(--tap-min);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
+  font-weight: 800;
   color: var(--color-ink);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
+  border: none;
+  border-radius: var(--radius-button);
   cursor: pointer;
 }
 
@@ -198,9 +191,8 @@
 }
 
 .month[aria-pressed="true"] {
-  background: var(--color-accent-soft);
-  border-color: var(--color-accent);
-  font-weight: 700;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
 }
 
 .error {
@@ -228,7 +220,7 @@
   font: inherit;
   font-size: 15px;
   text-decoration: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-button);
   cursor: pointer;
 }
 
@@ -240,9 +232,10 @@
 
 .primary {
   flex: 1;
-  color: var(--color-bg);
-  background: var(--color-ink);
-  border: 1px solid var(--color-ink);
+  font-weight: 800;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
 }
 
 .primary:disabled {
@@ -254,30 +247,35 @@
 
 /* 결과 카드 오른쪽 상태 버튼 (#60): 글자는 작지만 터치 영역은 44px 이상 */
 .state {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-width: var(--tap-min);
   min-height: var(--tap-min);
-  padding: 0 10px;
+  padding: 0 16px;
   font: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 800;
   white-space: nowrap;
-  color: var(--color-ink-sub);
-  background: transparent;
+  color: var(--color-ink);
+  background: var(--color-accent-soft);
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-button);
   cursor: pointer;
 }
 
 /* 달을 골라 둔 상태: 탭 한 번으로 꽂는 버튼임이 보이게 강조색 알약 */
 .state[data-state="ready"] {
-  color: var(--color-ink);
-  background: var(--color-accent-soft);
-  border: 1px solid var(--color-accent);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
 }
 
 .state[data-state="added"] {
+  padding: 0;
   color: var(--color-success);
+  background: none;
 }
 
 .state:disabled {
