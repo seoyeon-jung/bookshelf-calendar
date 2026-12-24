@@ -6,7 +6,7 @@ import type { MyBookItem } from "../api/myBooks";
 import { useCreateLogs } from "../api/useCreateLogs";
 import { useMyBooks } from "../api/useMyBooks";
 import { Attribution } from "../components/Attribution";
-import { BookCard } from "../components/BookCard";
+import { BookCover } from "../components/BookCover";
 import { BottomSheet } from "../components/BottomSheet";
 import { BookFinder } from "../components/log/BookFinder";
 import { LogDateRow } from "../components/log/LogDateRow";
@@ -226,53 +226,63 @@ export function LogPage() {
     const error = bookErrors[id];
     return (
       <li key={id} ref={id === scrollTargetId ? scrollToPicked : undefined}>
-        <BookCard
-          title={book.bookInfo?.title ?? null}
-          author={book.bookInfo?.author ?? null}
-          coverUrl={book.bookInfo?.coverUrl ?? null}
-          detailUrl={book.detailUrl}
-          colorSeed={book.itemId ?? id}
-          fallbackText={BOOK_FALLBACK}
-        >
-          {book.status === "PAUSED" && <p className={styles.badge}>잠시 멈춤</p>}
-          <button
-            type="button"
-            className={styles.pick}
-            aria-pressed={isSelected}
-            onClick={() => toggleBook(id)}
-          >
-            {isSelected ? "골랐습니다" : "이 책 고르기"}
-          </button>
+        <article className={`${styles.card} ${isSelected ? styles.cardSelected : ""}`}>
+          <div className={styles.cardRow}>
+            <BookCover coverUrl={book.bookInfo?.coverUrl ?? null} color={book.color} className={styles.cover} />
+            <div className={styles.cardBody}>
+              {book.bookInfo?.title ? (
+                <h3 className={styles.bookTitle}>{book.bookInfo.title}</h3>
+              ) : (
+                <p className={styles.fallback}>{BOOK_FALLBACK}</p>
+              )}
+              {book.bookInfo?.author && <p className={styles.author}>{book.bookInfo.author}</p>}
+              {book.status === "PAUSED" && <p className={styles.badge}>잠시 멈춤</p>}
+              <div className={styles.cardActions}>
+                <button
+                  type="button"
+                  className={styles.pick}
+                  aria-pressed={isSelected}
+                  onClick={() => toggleBook(id)}
+                >
+                  {isSelected ? "골랐습니다" : "이 책 고르기"}
+                </button>
+                {book.detailUrl && (
+                  <a className={styles.link} href={book.detailUrl} target="_blank" rel="noopener noreferrer">
+                    예스24에서 보기
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
 
-          {/* 고른 책: 적은 쪽수·메모 요약(없으면 "쪽수·메모 적기"). 누르면 그 책 시트를 다시 연다 */}
           {isSelected && (
-            <button
-              type="button"
-              className={styles.more}
-              aria-haspopup="dialog"
-              onClick={() => setSheetBookId(id)}
-            >
-              {draftSummary(draft)}
-            </button>
-          )}
-
-          {/* 기록하면서 완독 (#94). 완독일은 고른 날. 기록과 완독은 서버에서 한 번에 처리된다 */}
-          {isSelected && (
-            <label className={styles.finish}>
-              <input
-                type="checkbox"
-                checked={finishing.has(id)}
-                // 보내는 중에는 바꾸지 못하게 한다 (보낸 요청과 화면이 어긋나지 않게)
-                disabled={mutation.isPending}
-                aria-describedby={error ? errorId(id) : undefined}
-                onChange={() => {
-                  setFinishing((prev) => toggleSet(prev, id));
-                  // 체크를 바꾸면 이전 서버 오류(예: "완독 체크를 빼 주세요")는 지운다 (리뷰 반영)
-                  clearBookError(id);
-                }}
-              />
-              <span>{finishLabel(date, today)}</span>
-            </label>
+            <div className={styles.cardFoot}>
+              {/* 적은 쪽수·메모 요약(없으면 "쪽수·메모 적기"). 누르면 그 책 시트를 다시 연다 */}
+              <button
+                type="button"
+                className={styles.more}
+                aria-haspopup="dialog"
+                onClick={() => setSheetBookId(id)}
+              >
+                {draftSummary(draft)}
+              </button>
+              {/* 기록하면서 완독 (#94). 완독일은 고른 날. 기록과 완독은 서버에서 한 번에 처리된다 */}
+              <label className={styles.finish}>
+                <input
+                  type="checkbox"
+                  checked={finishing.has(id)}
+                  // 보내는 중에는 바꾸지 못하게 한다 (보낸 요청과 화면이 어긋나지 않게)
+                  disabled={mutation.isPending}
+                  aria-describedby={error ? errorId(id) : undefined}
+                  onChange={() => {
+                    setFinishing((prev) => toggleSet(prev, id));
+                    // 체크를 바꾸면 이전 서버 오류(예: "완독 체크를 빼 주세요")는 지운다 (리뷰 반영)
+                    clearBookError(id);
+                  }}
+                />
+                <span>{finishLabel(date, today)}</span>
+              </label>
+            </div>
           )}
 
           {error && (
@@ -280,7 +290,7 @@ export function LogPage() {
               {error}
             </p>
           )}
-        </BookCard>
+        </article>
       </li>
     );
   };
@@ -323,7 +333,7 @@ export function LogPage() {
     <>
       <main className={styles.page}>
         <h1 className={styles.heading}>{logHeading(date, today)}</h1>
-        <p className={styles.lead}>읽은 날과 책을 고르고 꽂아 주세요. 쪽수와 메모는 적지 않아도 됩니다.</p>
+        <p className={styles.lead}>쪽수와 메모는 적지 않아도 됩니다.</p>
 
         <section className={styles.step} aria-labelledby="log-date-heading">
           <h2 className={styles.subheading} id="log-date-heading">
@@ -365,7 +375,7 @@ export function LogPage() {
         ) : (
           <section className={styles.step} aria-labelledby="log-books-heading">
             <h2 className={styles.subheading} id="log-books-heading">
-              읽은 책
+              지금 읽는 책
             </h2>
             {listError ? (
               <div className={styles.message} role="alert">

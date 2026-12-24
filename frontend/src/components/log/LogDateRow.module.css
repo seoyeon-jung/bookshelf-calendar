@@ -17,7 +17,7 @@
   flex: 1;
   min-height: var(--tap-min);
   padding: 0 14px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-button);
 }
 
 .chip {
@@ -30,14 +30,15 @@
   color: var(--color-ink);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-button);
   cursor: pointer;
 }
 
 .chip[aria-pressed="true"] {
-  background: var(--color-accent-soft);
+  color: var(--color-on-accent);
+  background: var(--color-accent);
   border-color: var(--color-accent);
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .dateInput:focus-visible,
