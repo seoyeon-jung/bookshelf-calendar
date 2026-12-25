@@ -2,10 +2,10 @@
 .case {
   padding-top: 6px;
   overflow: hidden;
-  background: var(--case-frame);
+  background: var(--case-bg);
   border-radius: 4px;
   box-shadow:
-    inset 0 0 0 1px var(--case-line),
+    inset 0 0 0 1px var(--case-cell-line),
     var(--case-shadow);
 }
 
@@ -14,6 +14,8 @@
   gap: 6px;
   height: 200px;
   padding-left: 6px;
+  /* 달 이름이 놓이는 긴 선반 (칸 없는 디자인) */
+  background: linear-gradient(transparent 182px, var(--case-plank) 182px);
 }
 
 /* 한 달 = 버튼. 폭 46px 이상 */
@@ -98,6 +100,11 @@
   flex: none;
   gap: 6px;
   height: 182px;
+}
+
+/* 위아래 두 칸 사이의 선반 (칸 없는 디자인) */
+.decorColumn > :first-child {
+  box-shadow: 0 6px 0 var(--case-plank);
 }
 
 .decorColumn {

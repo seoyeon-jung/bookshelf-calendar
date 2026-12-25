@@ -5,12 +5,14 @@
   align-items: flex-start;
   padding: 7px 0;
   overflow: hidden;
-  /* 실로 묶은 자리 네 줄 */
+  /* 실로 묶은 자리 네 줄 + 비단 책의 마름모 무늬 (무명 책은 투명) */
   background-image: linear-gradient(var(--book-stitch), var(--book-stitch)), linear-gradient(var(--book-stitch), var(--book-stitch)),
-    linear-gradient(var(--book-stitch), var(--book-stitch)), linear-gradient(var(--book-stitch), var(--book-stitch));
+    linear-gradient(var(--book-stitch), var(--book-stitch)), linear-gradient(var(--book-stitch), var(--book-stitch)),
+    repeating-linear-gradient(45deg, var(--book-weave) 0 0.8px, transparent 0.8px 6px),
+    repeating-linear-gradient(-45deg, var(--book-weave) 0 0.8px, transparent 0.8px 6px);
   background-repeat: no-repeat;
-  background-position: 0 4%, 0 34%, 0 66%, 0 96%;
-  background-size: 100% 1.4px;
+  background-position: 0 4%, 0 34%, 0 66%, 0 96%, 0 0, 0 0;
+  background-size: 100% 1.4px, 100% 1.4px, 100% 1.4px, 100% 1.4px, auto, auto;
   border-radius: 2px 2px 1px 1px;
   box-shadow: var(--book-shadow);
 }

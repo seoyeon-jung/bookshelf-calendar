@@ -36,17 +36,35 @@ public class Member extends BaseTimeEntity {
 	@Column(name = "shelf_visibility", nullable = false)
 	private ShelfVisibility shelfVisibility;
 
+	@Enumerated(EnumType.STRING)
+	@Column(name = "shelf_theme", nullable = false)
+	private ShelfTheme shelfTheme;
+
+	/** null이면 달마다 그 달의 띠 동물 */
+	@Enumerated(EnumType.STRING)
+	@Column(name = "avatar")
+	private Avatar avatar;
+
 	public static Member create(String nickname, String oauthProvider, String oauthId) {
 		Member member = new Member();
 		member.nickname = nickname;
 		member.oauthProvider = oauthProvider;
 		member.oauthId = oauthId;
 		member.shelfVisibility = ShelfVisibility.PRIVATE;
+		member.shelfTheme = ShelfTheme.CHAEKGADO;
 		return member;
 	}
 
 	public void changeNickname(String nickname) {
 		this.nickname = nickname;
+	}
+
+	public void changeShelfTheme(ShelfTheme shelfTheme) {
+		this.shelfTheme = shelfTheme;
+	}
+
+	public void changeAvatar(Avatar avatar) {
+		this.avatar = avatar;
 	}
 
 }

@@ -49,4 +49,20 @@ public class MemberService {
 		return member;
 	}
 
+	/** 서재 디자인을 바꾼다 (#146) */
+	@Transactional
+	public Optional<Member> changeShelfTheme(Long memberId, ShelfTheme shelfTheme) {
+		Optional<Member> member = memberRepository.findById(memberId);
+		member.ifPresent(m -> m.changeShelfTheme(shelfTheme));
+		return member;
+	}
+
+	/** 프로필 캐릭터를 바꾼다 (#146). null이면 달마다 그 달의 띠 동물 */
+	@Transactional
+	public Optional<Member> changeAvatar(Long memberId, Avatar avatar) {
+		Optional<Member> member = memberRepository.findById(memberId);
+		member.ifPresent(m -> m.changeAvatar(avatar));
+		return member;
+	}
+
 }

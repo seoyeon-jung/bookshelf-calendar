@@ -27,8 +27,9 @@ import {
 const FONT_TIMEOUT_MS = 3000;
 
 const TOKEN_NAMES = {
-  frame: "--case-frame",
-  line: "--case-line",
+  frame: "--case-bg",
+  plank: "--case-plank",
+  line: "--case-cell-line",
   back: "--case-back",
   wall: "--case-wall",
   ceiling: "--case-ceiling",
@@ -36,6 +37,7 @@ const TOKEN_NAMES = {
   caseLabel: "--case-label",
   spineReread: "--spine-reread",
   stitch: "--book-stitch",
+  weave: "--book-weave",
   paper: "--book-label",
   paperInk: "--book-label-ink",
   ribbon: "--book-ribbon",
@@ -188,6 +190,23 @@ function drawBook(ctx: CanvasRenderingContext2D, book: BookBox, t: ShareTokens) 
   roundRect(ctx, book, [5, 5, 3, 3], t.spines[book.colorIndex - 1]);
   ctx.restore();
 
+  // 비단 책의 마름모 무늬 (무명 책은 투명)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.strokeStyle = t.weave;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let d = -h; d < w; d += 20) {
+    ctx.moveTo(x + d, y);
+    ctx.lineTo(x + d + h, y + h);
+    ctx.moveTo(x + d, y + h);
+    ctx.lineTo(x + d + h, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
   ctx.fillStyle = t.stitch;
   for (const at of [0.04, 0.34, 0.66, 0.96]) ctx.fillRect(x, y + h * at, w, 3);
   if (book.reread) roundRect(ctx, { x, y, w, h: 11 }, [5, 5, 0, 0], t.spineReread);
@@ -247,6 +266,10 @@ export function drawSharePage(ctx: CanvasRenderingContext2D, page: SharePage, t:
   ctx.strokeStyle = t.line;
   ctx.lineWidth = 2;
   ctx.strokeRect(page.frame.x + 1, page.frame.y + 1, page.frame.w - 2, page.frame.h - 2);
+
+  // 줄 아래의 긴 선반 (칸 없는 디자인). 달 이름이 그 위에 놓인다
+  ctx.fillStyle = t.plank;
+  for (const { x, y, w, h } of page.planks) ctx.fillRect(x, y, w, h);
 
   for (const cell of page.decors) {
     drawCell(ctx, cell.body, cell.depth, t);

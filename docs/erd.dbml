@@ -21,6 +21,32 @@ Enum finished_precision {
   YEAR [note: '2026 책장 빠른 등록 달 모름(#47): finished_at = 그 해 1월 1일']
 }
 
+Enum shelf_theme {
+  CHAEKGADO [note: '가. 책가도 (기본값)']
+  OAK [note: '나. 참나무 책가도']
+  CHAEKGEORI [note: '다. 책거리']
+  SILK [note: '라. 비단 책가도']
+}
+
+Enum avatar {
+  RAT
+  OX
+  TIGER
+  RABBIT
+  DRAGON
+  SNAKE
+  HORSE
+  SHEEP
+  MONKEY
+  ROOSTER
+  DOG
+  PIG
+  MAGPIE
+  HAETAE
+  DOKKAEBI
+  TURTLE
+}
+
 Enum shelf_visibility {
   PRIVATE
   LINK
@@ -33,6 +59,8 @@ Table users {
   oauth_provider varchar(20) [not null, note: '예: KAKAO']
   oauth_id varchar(100) [not null]
   shelf_visibility shelf_visibility [not null, default: 'PRIVATE']
+  shelf_theme shelf_theme [not null, default: 'CHAEKGADO', note: '서재 디자인 (#146)']
+  avatar avatar [null, note: '프로필 캐릭터 (#146). NULL이면 달마다 그 달의 띠 동물']
   created_at datetime [not null]
 
   indexes {
