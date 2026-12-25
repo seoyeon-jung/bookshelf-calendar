@@ -19,6 +19,12 @@
   scroll-snap-type: x proximity;
 }
 
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .page {
   display: flex;
   flex: none;

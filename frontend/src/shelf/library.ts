@@ -452,3 +452,21 @@ export function removeBookText(status: LibraryStatus, preview: { logCount: numbe
   if (parts.length === 0) return "아직 남긴 기록이 없어 서재에서만 빠집니다.";
   return `${parts.join("와 ")}도 함께 지워지고 되돌릴 수 없습니다.`;
 }
+
+/**
+ * 상태를 바꾼 책 한 권을 이미 받은 서재 목록에 바로 반영한다 (#142). 다시 불러오기를 기다리는 동안 이전 상태가 남지 않게.
+ * 한 상태만 담은 목록(listStatus)이면 상태가 달라진 책을 뺀다. 새로 들어올 책은 도서 정보가 없어 다시 불러올 때 채운다
+ */
+export function applyStatusChange<S extends string, C, T extends { userBookId: number; status: S; currentCycle: C }>(
+  items: T[],
+  changed: { userBookId: number; status: S; currentCycle: C },
+  listStatus: string,
+): T[] {
+  return items
+    .map((item) =>
+      item.userBookId === changed.userBookId
+        ? { ...item, status: changed.status, currentCycle: changed.currentCycle }
+        : item,
+    )
+    .filter((item) => item.userBookId !== changed.userBookId || listStatus === "ALL" || item.status === listStatus);
+}

@@ -47,6 +47,7 @@ import {
   wishAddState,
   wishAddText,
   type LibraryBook,
+  applyStatusChange,
 } from "../src/shelf/library.ts";
 
 let passed = 0;
@@ -538,6 +539,16 @@ check("담기 글자: 이미 있는 책은 상태마다 다르게 보인다", ()
   assert.equal(wishAddText({ kind: "added" }), "담았습니다");
   const texts = SHELF_ORDER.map((status) => wishAddText({ kind: "in-shelf", status }));
   assert.deepEqual(texts, ["읽는 중", "잠시 멈춤", "완독한 책", "담아 둔 책"]);
+});
+
+check("상태 바로 반영 (#142): 그 책만 새 상태로, 한 상태 목록에서는 빠지고, 받은 목록은 고치지 않는다", () => {
+  const list = [1, 2].map((userBookId) => ({ userBookId, status: "READING", currentCycle: "읽는 중", title: `책 ${userBookId}` }));
+  const before = structuredClone(list);
+  const done = { userBookId: 1, status: "DONE", currentCycle: "완독" };
+  assert.deepEqual(applyStatusChange(list, done, "ALL"), [{ ...list[0], status: "DONE", currentCycle: "완독" }, list[1]]);
+  assert.deepEqual(applyStatusChange(list, done, "READING"), [list[1]]);
+  assert.deepEqual(applyStatusChange(list, { ...done, userBookId: 9 }, "READING"), list, "목록에 없는 책");
+  assert.deepEqual(list, before);
 });
 
 console.log(`\n${passed}개 확인 통과`);
