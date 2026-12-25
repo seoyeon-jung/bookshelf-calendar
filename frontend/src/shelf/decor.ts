@@ -59,6 +59,16 @@ export function fitDecor(kind: DecorKind, maxWidth: number, maxHeight: number, g
   return { width: width * scale, height: height * scale };
 }
 
+/**
+ * 프로필 사진(지름 size인 동그라미) 안에서 그림의 크기와 위치. 얼굴이 가운데 오고 몸은 아래로 잘린다.
+ * 귀·뿔·볏이 있는 그림은 그만큼 키가 크므로 위로 올려 얼굴 높이를 맞춘다
+ */
+export function avatarCrop(kind: DecorKind, size: number): { width: number; height: number; left: number; top: number } {
+  const { width, height } = DECOR_SIZE[kind];
+  const scale = (size * 0.94) / width;
+  return { width: width * scale, height: height * scale, left: size * 0.03, top: size * 0.13 - (height - 88) * scale * 0.8 };
+}
+
 function rotate<T>(items: T[], by: number): T[] {
   const n = ((by % items.length) + items.length) % items.length;
   return [...items.slice(n), ...items.slice(0, n)];
@@ -66,7 +76,7 @@ function rotate<T>(items: T[], by: number): T[] {
 
 /**
  * 한 달 책장에 놓을 캐릭터·소품 순서. 달로 정해서 다시 열어도 같다.
- * - 그 달의 띠 동물은 달 이름 옆에 있으므로 뺀다
+ * - 그 달의 띠 동물은 머리글의 프로필 사진에 있으므로 뺀다
  * - 호랑이와 까치는 함께 놓지 않는다 (두 캐릭터를 짝지은 유명한 작품과 겹쳐 보이지 않게)
  */
 export function monthDecorPool(month: number): { friends: DecorKind[]; objects: DecorKind[] } {

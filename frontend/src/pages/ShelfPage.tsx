@@ -15,10 +15,8 @@ import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf, type DayCell } from "../components/shelf/WeekShelf";
-import { ShelfDecor } from "../components/ShelfDecor";
 import { decorSpots } from "../shelf/bookCase";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
-import { zodiacOf } from "../shelf/decor";
 import { parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
 import { readingStatusOf } from "../shelf/library";
@@ -129,61 +127,56 @@ export function ShelfPage() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.headerText}>
-          <div className={styles.monthNav}>
-            <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M15 6l-6 6 6 6" />
-              </svg>
-            </button>
-            <h1 className={styles.monthTitle}>{formatMonthTitle(month)}</h1>
+        <div className={styles.monthNav}>
+          <h1 className={styles.monthTitle}>{formatMonthTitle(month)}</h1>
+          {/* 화살표보다 앞에 두어, 나타나도 화살표 자리가 움직이지 않는다 */}
+          {!isCurrentMonth && (
             <button
               type="button"
-              className={styles.navButton}
-              aria-label="다음 달"
-              onClick={() => moveMonth(1)}
+              className={styles.todayButton}
+              onClick={() => {
+                setMonth(currentMonth);
+                setPicked(null);
+              }}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M9 6l6 6-6 6" />
-              </svg>
+              오늘
             </button>
-            {!isCurrentMonth && (
-              <button
-                type="button"
-                className={styles.todayButton}
-                onClick={() => {
-                  setMonth(currentMonth);
-                  setPicked(null);
-                }}
-              >
-                오늘
-              </button>
-            )}
-          </div>
-          <p className={styles.summary}>
-            {isError ? (
-              isUnauthorized(error) ? (
-                <>
-                  로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
-                </>
-              ) : (
-                errorMessage(error)
-              )
-            ) : isPending ? (
-              "책장을 불러오는 중입니다."
-            ) : line.kind === "text" ? (
-              line.text
-            ) : (
+          )}
+          <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={styles.navButton}
+            aria-label="다음 달"
+            onClick={() => moveMonth(1)}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+        <p className={styles.summary}>
+          {isError ? (
+            isUnauthorized(error) ? (
               <>
-                {line.label} <b>{line.days}</b> 동안 <b>{line.books}</b>을 펼쳤습니다
+                로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
               </>
-            )}
-          </p>
-        </div>
-        {/* 그 달의 띠 동물: 1월 쥐 ~ 12월 돼지 (#141) */}
-        <div className={`${styles.zodiac} ${isCurrentMonth ? "" : styles.withToday}`}>
-          <ShelfDecor kind={zodiacOf(Number(month.slice(5)))} height={76} />
-        </div>
+            ) : (
+              errorMessage(error)
+            )
+          ) : isPending ? (
+            "책장을 불러오는 중입니다."
+          ) : line.kind === "text" ? (
+            line.text
+          ) : (
+            <>
+              {line.label} <b>{line.days}</b> 동안 <b>{line.books}</b>을 펼쳤습니다
+            </>
+          )}
+        </p>
       </header>
 
       <div className={styles.weekdays} aria-hidden="true">

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { packCase, type CaseOptions } from "../src/shelf/bookCase.ts";
 import { todayKst } from "../src/shelf/date.ts";
-import { DECOR_SIZE, zodiacOf } from "../src/shelf/decor.ts";
+import { avatarCrop, DECOR_SIZE, isCharacter, zodiacOf, type DecorKind } from "../src/shelf/decor.ts";
 import { isPastYear, parseYearParam, yearAddPath, yearPath } from "../src/shelf/year.ts";
 import {
   DEFAULT_SHELF_WIDTH,
@@ -265,6 +265,16 @@ check("띠 동물: 1월 쥐 ~ 12월 돼지, 모두 다르고 그림 크기가 �
   assert.deepEqual([animals[0], animals[2], animals[11]], ["rat", "tiger", "pig"]);
   assert.equal(new Set(animals).size, 12);
   for (const a of animals) assert.ok(DECOR_SIZE[a].width > 0);
+});
+
+check("프로필 사진: 모든 캐릭터가 동그라미를 아래까지 채우고 좌우로 넘치지 않는다", () => {
+  const characters = (Object.keys(DECOR_SIZE) as DecorKind[]).filter(isCharacter);
+  assert.equal(characters.length, 16);
+  for (const kind of characters) {
+    const { width, height, left, top } = avatarCrop(kind, 76);
+    assert.ok(left >= 0 && left + width <= 76.001, kind);
+    assert.ok(top + height >= 76, `${kind}: 아래가 빈다`);
+  }
 });
 
 check("연도 선택(#119): 2000년~올해만, 나머지는 올해", () => {

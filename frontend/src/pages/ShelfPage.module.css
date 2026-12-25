@@ -5,31 +5,12 @@
 }
 
 .header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  padding: 8px 20px 0 8px;
-}
-
-.headerText {
-  flex: 1;
-  min-width: 0;
+  padding: 8px 8px 0;
 }
 
 .monthNav {
   display: flex;
   align-items: center;
-}
-
-.zodiac {
-  flex: none;
-}
-
-/* 좁은 휴대폰에서 "오늘" 버튼까지 있으면 달 이름이 먼저다 */
-@media (max-width: 379px) {
-  .withToday {
-    display: none;
-  }
 }
 
 .navButton {
@@ -65,7 +46,8 @@
 }
 
 .monthTitle {
-  margin: 0;
+  flex: 1;
+  margin: 0 0 0 12px;
   white-space: nowrap;
   font-family: var(--font-title);
   font-size: var(--text-title);
@@ -75,7 +57,9 @@
 }
 
 .summary {
-  margin: 0 0 6px 12px;
+  margin: 0 12px 6px;
+  /* 좁은 화면에서 낱말 가운데가 끊기지 않게 */
+  word-break: keep-all;
   font-size: 16px;
   line-height: 1.5;
 }
