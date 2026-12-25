@@ -9,20 +9,24 @@ import { Avatar } from "../components/Avatar";
 import { BottomSheet } from "../components/BottomSheet";
 import { LegalLinks } from "../components/LegalLinks";
 import { LogoutButton } from "../components/LogoutButton";
+import { AvatarForm } from "../components/profile/AvatarForm";
 import { NicknameForm } from "../components/profile/NicknameForm";
+import { ShelfThemeForm } from "../components/profile/ShelfThemeForm";
 import { WithdrawForm } from "../components/profile/WithdrawForm";
 import { todayKst } from "../shelf/date";
-import { zodiacOf } from "../shelf/decor";
 import { joinedText, libraryStats, yearStats, type ProfileStat } from "../shelf/profile";
+import { avatarKind, shelfThemeName } from "../shelf/theme";
 import styles from "./ProfilePage.module.css";
 
 /**
- * 프로필 (/profile, #111): 내 정보(닉네임 변경) + 독서 요약 숫자 + 계정.
+ * 프로필 (/profile, #111): 내 정보(캐릭터·닉네임 변경) + 서재 디자인 + 독서 요약 숫자 + 계정.
  * 책 목록은 서재에 있으므로 여기서는 숫자만 보여 주고, 누르면 그 화면으로 보낸다.
  */
 export function ProfilePage() {
   const me = useQuery(meQueryOptions);
   const [editing, setEditing] = useState(false);
+  const [pickingAvatar, setPickingAvatar] = useState(false);
+  const [pickingTheme, setPickingTheme] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
 
   return (
@@ -49,16 +53,26 @@ export function ProfilePage() {
         <>
           <section className={styles.card} aria-label="내 정보">
             <div className={styles.who}>
-              <Avatar kind={zodiacOf(Number(todayKst().slice(5, 7)))} size={76} />
+              <Avatar kind={avatarKind(me.data.avatar, todayKst())} size={76} />
               <div className={styles.whoText}>
                 <p className={styles.nickname}>{me.data.nickname}</p>
                 <p className={styles.joined}>{joinedText(me.data.joinedAt)}</p>
               </div>
             </div>
-            <button type="button" className={styles.edit} aria-haspopup="dialog" onClick={() => setEditing(true)}>
-              닉네임 바꾸기
-            </button>
+            <div className={styles.edits}>
+              <button type="button" className={styles.edit} aria-haspopup="dialog" onClick={() => setPickingAvatar(true)}>
+                캐릭터 바꾸기
+              </button>
+              <button type="button" className={styles.edit} aria-haspopup="dialog" onClick={() => setEditing(true)}>
+                닉네임 바꾸기
+              </button>
+            </div>
           </section>
+
+          <button type="button" className={styles.themeRow} aria-haspopup="dialog" onClick={() => setPickingTheme(true)}>
+            <span>서재 디자인</span>
+            <span className={styles.themeName}>{shelfThemeName(me.data.shelfTheme)}</span>
+          </button>
 
           <ReadingSummary />
 
@@ -81,6 +95,12 @@ export function ProfilePage() {
 
           <BottomSheet open={editing} onClose={() => setEditing(false)} title="닉네임 바꾸기">
             <NicknameForm current={me.data.nickname} onDone={() => setEditing(false)} />
+          </BottomSheet>
+          <BottomSheet open={pickingAvatar} onClose={() => setPickingAvatar(false)} title="캐릭터 바꾸기">
+            <AvatarForm current={me.data.avatar} />
+          </BottomSheet>
+          <BottomSheet open={pickingTheme} onClose={() => setPickingTheme(false)} title="서재 디자인">
+            <ShelfThemeForm current={me.data.shelfTheme} onDone={() => setPickingTheme(false)} />
           </BottomSheet>
           <BottomSheet open={withdrawing} onClose={() => setWithdrawing(false)} title="회원 탈퇴">
             <WithdrawForm onCancel={() => setWithdrawing(false)} />

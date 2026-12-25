@@ -89,10 +89,10 @@
   gap: 6px;
   padding: 6px 3px;
   margin: 0 12px;
-  background: var(--case-frame);
+  background: var(--case-bg);
   border-radius: 4px;
   box-shadow:
-    inset 0 0 0 1px var(--case-line),
+    inset 0 0 0 1px var(--case-cell-line),
     var(--case-shadow);
 }
 

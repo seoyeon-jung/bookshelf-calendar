@@ -1,35 +1,119 @@
-:root {
-  /* 책가도 (#141). 글자 대비 4.5:1은 scripts/check-tokens.ts가 확인한다 */
-  /* ---- 서재 디자인마다 바뀌는 색. 기본값 = 가. 책가도 ---- */
-  /* 배경·표면 */
-  --color-bg: #efe5d3; /* 한지 */
-  --color-surface: #fffdf9;
-  --color-border: #dccbb0;
-  /* 글자 */
+/*
+  서재 디자인 (#141, #146). <html data-shelf="이름">으로 고른다 (hooks/useShelfTheme). 없으면 가. 책가도.
+  미리보기처럼 화면 일부에만 data-shelf를 붙일 수도 있어서, 묶음마다 같은 변수를 빠짐없이 정한다.
+  글자 대비 4.5:1은 scripts/check-tokens.ts가 디자인마다 확인한다.
+  책장의 칸은 가운데에서 본 것처럼 천장·벽·바닥이 보인다 (components/CaseCell)
+*/
+/* 가. 책가도 (기본값) */
+:root,
+[data-shelf="CHAEKGADO"] {
+  --color-bg: #efe5d3; /* 바탕 */
   --color-ink: #2e1f18;
   --color-ink-sub: #67503f;
   --color-ink-muted: #6e5645;
-  /* 강조: 단청 초록 */
   --color-accent: #1f5c4b; /* 버튼, 링크, 포커스 테두리, "잉" */
-  --color-on-accent: #ffffff; /* 강조색 위 글자 */
-  --color-accent-soft: #dfeae0;
-  --color-badge-ink: #1f5c4b; /* 회독 배지 글자 */
-  /* 책장: 칸은 가운데에서 본 것처럼 천장·벽·바닥이 보인다 (components/CaseCell) */
-  --case-frame: #4a2f25; /* 나무 틀 */
-  --case-line: #b8904f; /* 틀의 금색 선 */
+  --color-sunday: #a5301f; /* 일요일, 오류 문구 */
+  --case-bg: var(--case-frame); /* 칸 뒤의 나무 틀. 틀이 없는 디자인은 투명 */
+  --case-plank: transparent; /* 줄 아래의 긴 선반. 칸이 있는 디자인은 투명 */
+  --case-frame: #4a2f25; /* 달 이름이 놓이는 나무 */
+  --case-line: #b8904f; /* 금색 선 (프로필 사진 테두리) */
+  --case-cell-line: var(--case-line); /* 칸과 틀의 선 */
   --case-back: #2e1e1a; /* 칸 안쪽 */
   --case-wall: #433029;
   --case-ceiling: #46505e;
   --case-floor: #6a6864;
-  --case-num: #f7ead0; /* 칸 위 날짜 숫자 */
+  --case-num: #f7ead0; /* 칸 위 날짜 숫자, "+N" */
   --case-sunday: #ffb9a6;
-  --case-label: #f2d9a0; /* 틀 위 달 이름, "+N" */
+  --case-label: #f2d9a0; /* 나무 위 달 이름 */
   --case-selected: rgba(247, 234, 208, 0.2); /* 선택한 날 */
   --case-shadow: 0 7px 16px rgba(43, 23, 12, 0.25);
-  /* ---- 모든 디자인이 함께 쓰는 색 ---- */
+  --book-weave: transparent; /* 비단 책의 무늬. 무명 책은 투명 */
+}
+
+/* 나. 참나무 책가도 */
+[data-shelf="OAK"] {
+  --color-bg: #f6efe4;
+  --color-ink: #33241a;
+  --color-ink-sub: #6d5543;
+  --color-ink-muted: #6d5543;
+  --color-accent: #1f5c4b;
+  --color-sunday: #a5301f;
+  --case-bg: var(--case-frame);
+  --case-plank: transparent;
+  --case-frame: #bb8a57;
+  --case-line: #8a5f38;
+  --case-cell-line: var(--case-line);
+  --case-back: #ead8bb;
+  --case-wall: #cfb186;
+  --case-ceiling: #b9c0bd;
+  --case-floor: #d9bf97;
+  --case-num: #33241a;
+  --case-sunday: #7a1c10;
+  --case-label: #2b1a0e;
+  --case-selected: rgba(31, 92, 75, 0.2);
+  --case-shadow: 0 7px 16px rgba(91, 58, 26, 0.25);
+  --book-weave: transparent;
+}
+
+/* 다. 책거리: 칸 없이 긴 선반 */
+[data-shelf="CHAEKGEORI"] {
+  --color-bg: #d9b488;
+  --color-ink: #2e1c11;
+  --color-ink-sub: #573b26;
+  --color-ink-muted: #573b26;
+  --color-accent: #174a3c;
+  --color-sunday: #7a1c10;
+  --case-bg: transparent;
+  --case-plank: var(--case-frame);
+  --case-frame: #5b3a26;
+  --case-line: #8a5f38;
+  --case-cell-line: transparent;
+  --case-back: transparent;
+  --case-wall: transparent;
+  --case-ceiling: transparent;
+  --case-floor: transparent;
+  --case-num: #2e1c11;
+  --case-sunday: #7a1c10;
+  --case-label: #f8e6c0;
+  --case-selected: rgba(23, 74, 60, 0.2);
+  --case-shadow: 0 0 0 transparent;
+  --book-weave: rgba(255, 255, 255, 0.45);
+}
+
+/* 라. 비단 책가도 */
+[data-shelf="SILK"] {
+  --color-bg: #ecd9b8;
+  --color-ink: #2e1c11;
+  --color-ink-sub: #604530;
+  --color-ink-muted: #604530;
+  --color-accent: #1f5c4b;
+  --color-sunday: #8f2415;
+  --case-bg: var(--case-frame);
+  --case-plank: transparent;
+  --case-frame: #7a4b2e;
+  --case-line: #d8ab62;
+  --case-cell-line: var(--case-line);
+  --case-back: #d9b488;
+  --case-wall: #c39a6b;
+  --case-ceiling: #a9bcbd;
+  --case-floor: #c49a68;
+  --case-num: #2e1c11;
+  --case-sunday: #6d160c;
+  --case-label: #fbeac6;
+  --case-selected: rgba(31, 92, 75, 0.2);
+  --case-shadow: 0 7px 16px rgba(43, 23, 12, 0.25);
+  --book-weave: rgba(255, 255, 255, 0.45);
+}
+
+:root {
+  /* ---- 모든 디자인이 함께 쓰는 값 ---- */
+  --color-surface: #fffdf9; /* 카드, 시트, 하단 탭 */
+  --color-border: #dccbb0;
+  --color-on-accent: #ffffff; /* 강조색 위 글자 */
+  --color-accent-soft: #dfeae0;
+  --color-badge-ink: #1f5c4b; /* 회독 배지 글자 */
   --color-wood: #8a5f42; /* 서재·시트의 선반 받침 */
   --color-shelf-inner: #f8f1e4; /* 입력 칸 바탕 */
-  --color-sunday: #a5301f;
   --color-danger: #a5301f; /* 되돌릴 수 없는 동작의 버튼 (탈퇴) */
   --color-success: #2f6b50; /* "꽂음" */
   --color-kakao: #fee500; /* 카카오 로그인 버튼 (카카오가 정한 색) */

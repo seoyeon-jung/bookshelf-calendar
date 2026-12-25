@@ -100,6 +100,8 @@ export type SharePage = {
   frame: Rect;
   shelves: ShelfBox[];
   decors: DecorCell[];
+  /** 칸 없는 디자인에서 줄·소품 칸 아래에 그리는 긴 선반 */
+  planks: Rect[];
   footer: TextBox;
   attribution: TextBox;
 };
@@ -454,13 +456,19 @@ export function layoutShareImage(data: ShareInput, measure: Measure, nickname?: 
       const top = index === 0 ? FRAME_TOP_FIRST : FRAME_TOP_REST;
       const shelves: ShelfBox[] = [];
       const decors: DecorCell[] = [];
+      const planks: Rect[] = [];
       rows.forEach((row, r) => {
         let x = PAD_X + FRAME;
+        const floor = top + FRAME + r * (rowHeight + LABEL_H) + rowHeight;
+        planks.push({ x: PAD_X, y: floor, w: CONTENT_W, h: LABEL_H });
         for (const cell of row) {
           const body = { x, y: top + FRAME + r * (rowHeight + LABEL_H), w: cell.width, h: rowHeight };
           const depth = scaled(cellDepth((x + cell.width / 2 - PAD_X) / CONTENT_W, (r + 0.5) / rows.length));
-          if (cell.kind === "decor") decors.push(...layoutDecor(body, depth, nextKind));
-          else shelves.push(layoutShelf(cell, body, depth, size, measure));
+          if (cell.kind === "decor") {
+            const cells = layoutDecor(body, depth, nextKind);
+            decors.push(...cells);
+            for (const { body: b } of cells) if (b.y + b.h < floor - 1) planks.push({ x: b.x, y: b.y + b.h, w: b.w, h: FRAME });
+          } else shelves.push(layoutShelf(cell, body, depth, size, measure));
           x += cell.width + FRAME;
         }
       });
@@ -474,6 +482,7 @@ export function layoutShareImage(data: ShareInput, measure: Measure, nickname?: 
         frame: { x: PAD_X, y: top, w: CONTENT_W, h: bottom - top },
         shelves,
         decors,
+        planks,
         footer: text(`독서잉에서 나만의 ${data.year} 책장`, PAD_X, footerY, 26, "body"),
         attribution: text(SHARE_ATTRIBUTION, CONTENT_RIGHT, footerY, 26, "body", "right"),
       };

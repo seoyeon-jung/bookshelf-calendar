@@ -4,7 +4,7 @@
   align-items: flex-end;
   justify-content: center;
   min-width: 0;
-  outline: 1px solid var(--case-line);
+  outline: 1px solid var(--case-cell-line);
 }
 
 .inside {

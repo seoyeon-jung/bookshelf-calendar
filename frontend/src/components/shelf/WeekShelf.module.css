@@ -3,6 +3,8 @@
   display: grid;
   grid-template-rows: 130px;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* 줄 아래의 긴 선반 (칸 없는 디자인) */
+  box-shadow: 0 6px 0 var(--case-plank);
 }
 
 .box {
@@ -86,7 +88,7 @@
   font-size: 12px;
   font-weight: 800;
   line-height: 19px;
-  color: var(--case-label);
+  color: var(--case-num);
 }
 
 /* 아래쪽에 맞춰 세우고 가운데로 모은다. gap은 dayBooks.ts의 GAP과 같아야 한다 */
