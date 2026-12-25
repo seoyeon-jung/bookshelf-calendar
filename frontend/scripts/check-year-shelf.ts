@@ -4,24 +4,24 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
+import { packCase, type CaseOptions } from "../src/shelf/bookCase.ts";
 import { todayKst } from "../src/shelf/date.ts";
+import { DECOR_SIZE, zodiacOf } from "../src/shelf/decor.ts";
 import { isPastYear, parseYearParam, yearAddPath, yearPath } from "../src/shelf/year.ts";
 import {
-  PILE_HEIGHT,
   DEFAULT_SHELF_WIDTH,
   SHELF_SPINE_AREA,
   YEAR_SPINE_MIN_WIDTH,
   YEAR_SPINE_WIDTH,
   fitSpines,
   oncePerBook,
-  pileBook,
-  yearDecor,
   yearLine,
   lyingStackWidth,
   lyingThickness,
   propKind,
   spinesWidth,
   yearFinishedLabel,
+  yearSpine,
   yearStats,
   yearSummary,
 } from "../src/shelf/yearShelf.ts";
@@ -219,22 +219,52 @@ check("제목 아래 한 줄: 가장 많이 읽은 달 하나·여럿·없음, �
   assert.deepEqual(line(4, [1, 2, 3, 4]), { total: "4권", rest: "을 읽었습니다" });
 });
 
-check("권수 카드: 가장 많은 달이 몇 권이어도 더미가 카드 높이를 넘지 않고, 한 권도 보인다", () => {
-  for (const most of [0, 1, 7, 9, 10, 15, 40, 150]) {
-    const { height, gap } = pileBook(most);
-    assert.ok((height + gap) * most <= PILE_HEIGHT + 0.001, `${most}권`);
-    assert.ok(height > 0 && height + gap <= 8);
+// ---- 한 달 = 한 칸 책장 (#141) ----
+const CASE: CaseOptions = { width: 366, gap: 6, pad: 20, itemGap: 1, minCell: 46, emptyCell: 64, minDecor: 54 };
+
+check("칸 채우기: 어떤 권수·두께·화면 폭이든 책 누락 없음, 줄 폭이 딱 맞음, 1권만 떨어지지 않음", () => {
+  for (const width of [296, 336, 366, 406]) {
+    for (let n = 0; n <= 150; n += 3) {
+      let id = 0;
+      const groups = Array.from({ length: 12 }, (_, m) => ({
+        key: m + 1,
+        items: Array.from({ length: (n * ((m * 5) % 7)) >> 5 }, () => ({ id: ++id, w: 10 + ((id * 7) % 45) })),
+      }));
+      const rows = packCase(groups, (b) => b.w, { ...CASE, width });
+      const cells = rows.flat().flatMap((c) => (c.kind === "books" ? [c] : []));
+      assert.deepEqual(cells.flatMap((c) => c.items.map((b) => b.id)), Array.from({ length: id }, (_, i) => i + 1));
+      assert.deepEqual([...new Set(cells.map((c) => c.key))], groups.map((g) => g.key), "책이 없는 달도 칸이 있다");
+      for (const row of rows) {
+        const total = CASE.gap + row.reduce((sum, c) => sum + c.width + CASE.gap, 0);
+        assert.ok(Math.abs(total - width) < 0.001, `${width}px ${n}: ${total}`);
+      }
+      cells.forEach((c, i) => {
+        assert.ok(c.width >= CASE.minCell);
+        assert.equal(c.continued, i > 0 && cells[i - 1].key === c.key);
+        if (c.continued) assert.ok(c.items.length >= 2 && cells[i - 1].items.length >= 2);
+      });
+    }
   }
 });
 
-check("소품: 책이 없는 달에만, 한 해 네 개까지, 서로 다른 소품", () => {
-  const months = (empty: number[]) =>
-    Array.from({ length: 12 }, (_, i) => ({ month: i + 1, hasBooks: !empty.includes(i + 1) }));
-  assert.deepEqual([...yearDecor(months([])).keys()], []);
-  assert.deepEqual([...yearDecor(months([4, 9])).keys()], [4, 9]);
-  const all = yearDecor(months([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]));
-  assert.deepEqual([...all.keys()], [1, 4, 7, 10]);
-  assert.equal(new Set(all.values()).size, 4);
+check("책등 크기: 이미지가 있으면 실제 비율, 불러오기 전·실패·이미지 없음도 칸 높이 안", () => {
+  const book = { spineUrl: "x", lengthMm: 200, thicknessMm: 20 };
+  assert.deepEqual(yearSpine(book, { kind: "loaded", naturalWidth: 40, naturalHeight: 400 }), { kind: "image", width: 14, height: 144, loading: false });
+  assert.deepEqual(yearSpine(book, undefined), { kind: "image", width: 14, height: 144, loading: true });
+  assert.equal(yearSpine(book, { kind: "failed" }).kind, "color");
+  assert.equal(yearSpine(book, { kind: "loaded", naturalWidth: 400, naturalHeight: 400 }).kind, "color", "이미지 준비중 그림");
+  assert.deepEqual(yearSpine({ spineUrl: null, lengthMm: null, thicknessMm: null }, undefined), { kind: "color", width: 20, height: 144, loading: false });
+  for (const lengthMm of [null, 0, 90, 188, 257, 400]) {
+    const { height, width } = yearSpine({ ...book, lengthMm, thicknessMm: 90 }, undefined);
+    assert.ok(height >= 118 && height <= 156 && width <= height * 0.35);
+  }
+});
+
+check("띠 동물: 1월 쥐 ~ 12월 돼지, 모두 다르고 그림 크기가 있다", () => {
+  const animals = Array.from({ length: 12 }, (_, i) => zodiacOf(i + 1));
+  assert.deepEqual([animals[0], animals[2], animals[11]], ["rat", "tiger", "pig"]);
+  assert.equal(new Set(animals).size, 12);
+  for (const a of animals) assert.ok(DECOR_SIZE[a].width > 0);
 });
 
 check("연도 선택(#119): 2000년~올해만, 나머지는 올해", () => {

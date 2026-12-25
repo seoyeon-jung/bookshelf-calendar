@@ -4,10 +4,32 @@
   padding-bottom: 24px;
 }
 
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 8px 20px 0 8px;
+}
+
+.headerText {
+  flex: 1;
+  min-width: 0;
+}
+
 .monthNav {
   display: flex;
   align-items: center;
-  padding: 8px 8px 0 20px;
+}
+
+.zodiac {
+  flex: none;
+}
+
+/* 좁은 휴대폰에서 "오늘" 버튼까지 있으면 달 이름이 먼저다 */
+@media (max-width: 379px) {
+  .withToday {
+    display: none;
+  }
 }
 
 .navButton {
@@ -43,9 +65,8 @@
 }
 
 .monthTitle {
-  flex: 1;
-  min-width: 0;
   margin: 0;
+  white-space: nowrap;
   font-family: var(--font-title);
   font-size: var(--text-title);
   font-weight: 900;
@@ -54,7 +75,7 @@
 }
 
 .summary {
-  margin: 2px 20px 0;
+  margin: 0 0 6px 12px;
   font-size: 16px;
   line-height: 1.5;
 }
@@ -66,27 +87,29 @@
 .weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin: 14px 12px 4px;
+  margin: 4px 15px 4px;
   font-family: var(--font-title);
   font-size: 13px;
   text-align: center;
   color: var(--color-ink-muted);
 }
 
-/* 날짜 숫자(칸 왼쪽)와 세로줄을 맞춘다 */
-.weekdays span {
-  width: 28px;
-}
-
 .sunday {
   color: var(--color-sunday);
 }
 
+/* 책가도 책장의 나무 틀 (#141). 칸 사이 틀 6px (좌우는 칸마다 3px씩 + 여기 3px) */
 .weeks {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  padding: 6px 3px;
   margin: 0 12px;
+  background: var(--case-frame);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 1px var(--case-line),
+    var(--case-shadow);
 }
 
 /* 그날 기록 시트의 "이 날 읽은 책 기록하기" */

@@ -1,21 +1,25 @@
 /**
- * 공유 이미지 그리기 (#54, #104). shareImageLayout의 배치 결과를 Canvas 2D로 칠한다.
+ * 공유 이미지 그리기 (#54, #104, #141). shareImageLayout의 배치 결과를 Canvas 2D로 칠한다.
  * - 색·폰트는 tokens.css 변수를 실행 시점에 getComputedStyle로 읽는다 (하드코딩하지 않는다)
  * - 웹폰트는 document.fonts.ready + 실제로 그릴 글자로 load한 뒤 그린다. 실패하거나 늦으면 대체 글꼴로 그린다
  * - 캔버스 크기는 devicePixelRatio와 상관없이 1080 기준 고정
  * 이미지는 브라우저 메모리에서만 만들고 서버로 보내지 않는다. 도서 제목·닉네임은 로그에 남기지 않는다.
  */
+import logoMark from "../assets/logo-mark.svg";
+import { decorUrl } from "../components/decorImages";
+import type { Depth } from "./bookCase";
+import type { DecorKind } from "./decor";
 import {
   CANVAS_SIZE,
   SHARE_ATTRIBUTION,
   layoutShareImage,
   shareFileName,
   type BookBox,
+  type DecorBox,
   type FontRole,
   type Rect,
   type ShareInput,
   type SharePage,
-  type ShelfBox,
   type TextBox,
 } from "./shareImageLayout";
 
@@ -23,17 +27,20 @@ import {
 const FONT_TIMEOUT_MS = 3000;
 
 const TOKEN_NAMES = {
-  ink: "--color-ink",
-  wood: "--color-wood",
-  woodLight: "--color-wood-light",
-  woodDark: "--color-wood-dark",
-  woodFrameEdge: "--color-wood-frame-edge",
-  shelfInner: "--color-shelf-inner",
-  accent: "--color-accent",
-  accentSoft: "--color-accent-soft",
+  frame: "--case-frame",
+  line: "--case-line",
+  back: "--case-back",
+  wall: "--case-wall",
+  ceiling: "--case-ceiling",
+  floor: "--case-floor",
+  caseLabel: "--case-label",
   spineReread: "--spine-reread",
-  leaf: "--prop-leaf",
-  bookmark: "--prop-pink-deep",
+  stitch: "--book-stitch",
+  paper: "--book-label",
+  paperInk: "--book-label-ink",
+  ribbon: "--book-ribbon",
+  shade: "--book-shade",
+  shine: "--book-shine",
   shareBg: "--color-share-bg",
   shareInk: "--color-share-ink",
   shareHighlight: "--color-share-highlight",
@@ -47,8 +54,6 @@ const TOKEN_NAMES = {
 export type ShareTokens = Record<keyof typeof TOKEN_NAMES, string> & {
   /** --spine-1 ~ --spine-6 (index 0 = spine-1) */
   spines: string[];
-  /** --spine-1-ink ~ --spine-6-ink: 그 책 색 위 제목 글자색 (#105) */
-  spineInks: string[];
 };
 
 /** tokens.css 변수를 읽는다. 하나라도 비어 있으면 오류 (색을 지어내지 않는다) */
@@ -63,7 +68,6 @@ export function readTokens(el: Element = document.documentElement): ShareTokens 
   return {
     ...(Object.fromEntries(entries) as Record<keyof typeof TOKEN_NAMES, string>),
     spines: [1, 2, 3, 4, 5, 6].map((n) => read(`--spine-${n}`)),
-    spineInks: [1, 2, 3, 4, 5, 6].map((n) => read(`--spine-${n}-ink`)),
   };
 }
 
@@ -91,7 +95,7 @@ async function loadFonts(data: ShareInput, nickname: string | null, tokens: Shar
     await document.fonts.ready;
     await Promise.allSettled([
       document.fonts.load(`400 64px ${tokens.fontTitle}`, titleText),
-      document.fonts.load(`700 24px ${tokens.fontBody}`, bodyText),
+      document.fonts.load(`800 26px ${tokens.fontBody}`, bodyText),
       document.fonts.load(`500 24px ${tokens.fontBody}`, bodyText),
       document.fonts.load(`40px ${tokens.fontLogo}`, "독서잉"),
     ]);
@@ -114,24 +118,26 @@ function roundRect(ctx: CanvasRenderingContext2D, r: Rect, radii: number[], colo
   ctx.fill();
 }
 
-/** 로고 아이콘: logo-mark.svg(32×32 viewBox)의 사각형 5개를 같은 비율·토큰 색으로 그린다 */
-function drawLogoIcon(ctx: CanvasRenderingContext2D, icon: Rect, t: ShareTokens) {
-  const u = icon.w / 32;
-  ctx.save();
-  ctx.translate(icon.x, icon.y);
-  ctx.scale(u, u);
-  roundRect(ctx, { x: 3, y: 9, w: 6, h: 19 }, [1.2], t.spines[1]);
-  roundRect(ctx, { x: 10.5, y: 5, w: 7, h: 23 }, [1.2], t.accent);
-  ctx.fillStyle = t.accentSoft;
-  ctx.fillRect(10.5, 8, 7, 1.3);
-  // 오른쪽 책: (25, 28)을 축으로 16도 기울임
-  ctx.save();
-  ctx.translate(25, 28);
-  ctx.rotate((16 * Math.PI) / 180);
-  roundRect(ctx, { x: -6, y: -19, w: 6, h: 19 }, [1.2], t.spines[4]);
-  ctx.restore();
-  roundRect(ctx, { x: 1, y: 28, w: 30, h: 2.5 }, [1], t.ink);
-  ctx.restore();
+/** 그림 파일을 불러온다. 실패하면 null (그 그림만 빼고 그린다) */
+async function loadImage(url: string): Promise<HTMLImageElement | null> {
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+    return image;
+  } catch {
+    return null;
+  }
+}
+
+type Images = { logo: HTMLImageElement | null; decor: Map<DecorKind, HTMLImageElement | null> };
+
+async function loadImages(pages: SharePage[]): Promise<Images> {
+  const kinds = new Set(
+    pages.flatMap((p) => [...p.decors.map((d) => d.decor.kind), ...p.shelves.flatMap((s) => (s.keeper ? [s.keeper.kind] : []))]),
+  );
+  const [logo, ...loaded] = await Promise.all([loadImage(logoMark), ...[...kinds].map((k) => loadImage(decorUrl(k)))]);
+  return { logo, decor: new Map([...kinds].map((k, i) => [k, loaded[i]])) };
 }
 
 /** "독서" + 강조색 "잉" */
@@ -143,66 +149,88 @@ function drawLogoText(ctx: CanvasRenderingContext2D, box: TextBox, t: ShareToken
   drawText(ctx, { ...box, text: tail, x: box.x + w }, t, t.shareHighlight);
 }
 
-/** 빈 달의 새싹: 줄기 + 잎 두 장. 받침 위에 선다 */
-function drawSprout(ctx: CanvasRenderingContext2D, r: Rect, t: ShareTokens) {
-  const cx = r.x + r.w / 2;
-  ctx.strokeStyle = t.leaf;
-  ctx.lineWidth = 4;
+function polygon(ctx: CanvasRenderingContext2D, points: [number, number][], color: string) {
+  ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.moveTo(cx, r.y + r.h);
-  ctx.lineTo(cx, r.y + 14);
-  ctx.stroke();
-  ctx.fillStyle = t.leaf;
-  for (const side of [-1, 1]) {
-    ctx.beginPath();
-    ctx.ellipse(cx + side * 9, r.y + 10, 10, 5.5, side * -0.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  ctx.closePath();
+  ctx.fill();
 }
 
+/** 책장 한 칸: 안쪽 + 천장·벽·바닥 + 금색 선 (화면의 CaseCell과 같은 모양) */
+function drawCell(ctx: CanvasRenderingContext2D, { x, y, w, h }: Rect, d: Depth, t: ShareTokens) {
+  const right = x + w;
+  const bottom = y + h;
+  const [l, r, c, f] = [x + d.left, right - d.right, y + d.top, bottom - d.bottom];
+  ctx.fillStyle = t.back;
+  ctx.fillRect(x, y, w, h);
+  polygon(ctx, [[x, y], [right, y], [r, c], [l, c]], t.ceiling);
+  polygon(ctx, [[x, y], [l, c], [l, f], [x, bottom]], t.wall);
+  polygon(ctx, [[right, y], [r, c], [r, f], [right, bottom]], t.wall);
+  polygon(ctx, [[x, bottom], [l, f], [r, f], [right, bottom]], t.floor);
+  ctx.strokeStyle = t.line;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+}
+
+function drawDecor(ctx: CanvasRenderingContext2D, { kind, rect }: DecorBox, images: Images) {
+  const image = images.decor.get(kind);
+  if (image) ctx.drawImage(image, rect.x, rect.y, rect.w, rect.h);
+}
+
+/** 세워 꽂은 옛 책 (화면의 OldBook과 같은 모양): 천 표지 + 실 네 줄 + 제목 종이 + 둥근 책등의 빛 */
 function drawBook(ctx: CanvasRenderingContext2D, book: BookBox, t: ShareTokens) {
-  roundRect(ctx, book, [6], t.spines[book.colorIndex - 1]);
-  // 왼쪽 띠: 다시 읽은 책은 금색, 나머지는 책등처럼 살짝 어둡게
-  ctx.globalAlpha = book.reread ? 1 : 0.14;
-  roundRect(ctx, { x: book.x, y: book.y, w: 10, h: book.h }, [6, 0, 0, 6], book.reread ? t.spineReread : t.ink);
-  // 흰 책도 밝은 뒤판과 구분되게 얇은 테두리
-  ctx.globalAlpha = 0.2;
-  ctx.strokeStyle = t.ink;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(book.x + 0.75, book.y + 0.75, book.w - 1.5, book.h - 1.5, [5]);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  if (book.bookmark) {
-    ctx.fillStyle = t.bookmark;
-    ctx.fillRect(book.bookmark.x, book.bookmark.y, book.bookmark.w, book.bookmark.h);
+  const { x, y, w, h } = book;
+  ctx.save();
+  ctx.shadowColor = t.shade;
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 5;
+  roundRect(ctx, book, [5, 5, 3, 3], t.spines[book.colorIndex - 1]);
+  ctx.restore();
+
+  ctx.fillStyle = t.stitch;
+  for (const at of [0.04, 0.34, 0.66, 0.96]) ctx.fillRect(x, y + h * at, w, 3);
+  if (book.reread) roundRect(ctx, { x, y, w, h: 11 }, [5, 5, 0, 0], t.spineReread);
+
+  if (book.title) {
+    const { paper, fontPx, chars } = book.title;
+    ctx.fillStyle = t.paper;
+    ctx.fillRect(paper.x, paper.y, paper.w, paper.h);
+    ctx.fillStyle = t.paperInk;
+    ctx.font = fontCss(fontPx, t, "body", 800);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    for (const { char, x: cx, y: cy, rotate } of chars) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (rotate) ctx.rotate(Math.PI / 2);
+      ctx.fillText(char, 0, fontPx * 0.36);
+      ctx.restore();
+    }
   }
-  if (book.title) drawText(ctx, book.title, t, t.spineInks[book.colorIndex - 1]);
-}
 
-function drawShelf(ctx: CanvasRenderingContext2D, shelf: ShelfBox, t: ShareTokens) {
-  roundRect(ctx, shelf.body, [6, 6, 0, 0], t.shelfInner);
-  for (const book of shelf.books) drawBook(ctx, book, t);
-  if (shelf.sprout) drawSprout(ctx, shelf.sprout, t);
+  const light = ctx.createLinearGradient(x, 0, x + w, 0);
+  light.addColorStop(0, t.shade);
+  light.addColorStop(0.22, t.shine);
+  light.addColorStop(0.45, "transparent");
+  light.addColorStop(0.7, "transparent");
+  light.addColorStop(1, t.shade);
+  ctx.fillStyle = light;
+  ctx.fillRect(x, y, w, h);
 
-  // 받침: 밝은 선반색 → 선반색 세로 그라데이션
-  const { board } = shelf;
-  const gradient = ctx.createLinearGradient(0, board.y, 0, board.y + board.h);
-  gradient.addColorStop(0, t.woodLight);
-  gradient.addColorStop(1, t.wood);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(board.x, board.y, board.w, board.h);
-
-  drawText(ctx, shelf.label, t, t.accent);
-  if (shelf.count) drawText(ctx, shelf.count, t, t.shareInkSub);
+  if (book.bookmark) {
+    const b = book.bookmark;
+    polygon(ctx, [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x + b.w / 2, b.y + b.h - 10], [b.x, b.y + b.h]], t.ribbon);
+  }
 }
 
 /** 한 장을 캔버스에 그린다 */
-export function drawSharePage(ctx: CanvasRenderingContext2D, page: SharePage, t: ShareTokens) {
+export function drawSharePage(ctx: CanvasRenderingContext2D, page: SharePage, t: ShareTokens, images: Images) {
   ctx.fillStyle = t.shareBg;
   ctx.fillRect(0, 0, CANVAS_SIZE.width, CANVAS_SIZE.height);
 
-  drawLogoIcon(ctx, page.logo.icon, t);
+  const { icon } = page.logo;
+  if (images.logo) ctx.drawImage(images.logo, icon.x, icon.y, icon.w, icon.h);
   drawLogoText(ctx, page.logo.text, t);
   if (page.pageLabel) drawText(ctx, page.pageLabel, t, t.shareInk);
   if (page.head) {
@@ -214,16 +242,22 @@ export function drawSharePage(ctx: CanvasRenderingContext2D, page: SharePage, t:
     }
   }
 
-  // 책장 틀 + 안쪽 테두리선
-  const { frame } = page;
-  roundRect(ctx, frame, [24], t.woodDark);
-  ctx.strokeStyle = t.woodFrameEdge;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.roundRect(frame.x + 3, frame.y + 3, frame.w - 6, frame.h - 6, [21]);
-  ctx.stroke();
+  // 책장 나무 틀 + 금색 선
+  roundRect(ctx, page.frame, [10], t.frame);
+  ctx.strokeStyle = t.line;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(page.frame.x + 1, page.frame.y + 1, page.frame.w - 2, page.frame.h - 2);
 
-  for (const shelf of page.shelves) drawShelf(ctx, shelf, t);
+  for (const cell of page.decors) {
+    drawCell(ctx, cell.body, cell.depth, t);
+    drawDecor(ctx, cell.decor, images);
+  }
+  for (const shelf of page.shelves) {
+    drawCell(ctx, shelf.body, shelf.depth, t);
+    if (shelf.keeper) drawDecor(ctx, shelf.keeper, images);
+    for (const book of shelf.books) drawBook(ctx, book, t);
+    drawText(ctx, shelf.label, t, t.caseLabel);
+  }
 
   drawText(ctx, page.footer, t, t.shareInkMuted);
   drawText(ctx, page.attribution, t, t.shareInkMuted);
@@ -252,9 +286,10 @@ export async function renderShareImages(data: ShareInput, nickname: string | nul
     },
     nickname,
   );
+  const images = await loadImages(pages);
   const files: File[] = [];
   for (const [i, page] of pages.entries()) {
-    drawSharePage(ctx, page, tokens);
+    drawSharePage(ctx, page, tokens, images);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) throw new Error("이미지를 PNG로 바꾸지 못했습니다");
     files.push(new File([blob], shareFileName(data.year, i + 1, pages.length), { type: "image/png" }));

@@ -12,6 +12,7 @@ import { NicknameForm } from "../components/profile/NicknameForm";
 import { WithdrawForm } from "../components/profile/WithdrawForm";
 import { ShelfDecor } from "../components/ShelfDecor";
 import { todayKst } from "../shelf/date";
+import { zodiacOf } from "../shelf/decor";
 import { joinedText, libraryStats, yearStats, type ProfileStat } from "../shelf/profile";
 import styles from "./ProfilePage.module.css";
 
@@ -48,7 +49,7 @@ export function ProfilePage() {
         <>
           <section className={styles.card} aria-label="내 정보">
             <div className={styles.decor}>
-              <ShelfDecor kind="cat" height={40} />
+              <ShelfDecor kind={zodiacOf(Number(todayKst().slice(5, 7)))} height={72} />
             </div>
             <p className={styles.nickname}>{me.data.nickname}</p>
             <p className={styles.joined}>{joinedText(me.data.joinedAt)}</p>

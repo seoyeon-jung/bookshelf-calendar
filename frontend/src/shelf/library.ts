@@ -2,6 +2,7 @@
  * 서재 책장 계산 (#77): 상태별 선반, 책등 크기(실제 판형 → 서비스 비율), 줄 나누기, 책등 모양·글자.
  * (Node 확인 스크립트에서도 import하므로 확장자를 붙인 shelf/* 파일만 import한다)
  */
+import { DECOR_SIZE, type DecorKind } from "./decor.ts";
 import { finishedLabel } from "./quickDone.ts";
 import { imageStatus, ratioWidth, widthCapFor, type SpineImageState } from "./spineImage.ts";
 
@@ -147,22 +148,14 @@ export function splitRows<T>(items: T[], widthOf: (item: T) => number, rowWidth:
 
 // ---- 빈자리 소품 (#108) ----
 
-export type LibraryDecor = { kind: "cat" | "plant" | "mug" | "lamp"; width: number; height: number };
+export type LibraryDecor = { kind: DecorKind; width: number; height: number };
 
-/** 소품 크기(px). 폭은 ShelfDecor의 원래 비율을 올림한 값. 책(120~180px)보다 작게 둔다 */
-const DECOR: Record<LibraryDecor["kind"], LibraryDecor> = {
-  cat: { kind: "cat", width: 104, height: 60 },
-  plant: { kind: "plant", width: 61, height: 88 },
-  mug: { kind: "mug", width: 48, height: 42 },
-  lamp: { kind: "lamp", width: 65, height: 92 },
-};
-
-/** 선반마다 놓을 소품. 상태로 정해서 다시 열어도 같다 */
-const SHELF_DECOR: Record<LibraryStatus, LibraryDecor["kind"][]> = {
-  READING: ["cat"],
-  PAUSED: ["mug", "lamp"],
-  DONE: ["mug", "plant"],
-  WISH: ["plant", "lamp"],
+/** 선반마다 놓을 캐릭터·문방구. 상태로 정해서 다시 열어도 같다. 책(120~180px)보다 작다 */
+const SHELF_DECOR: Record<LibraryStatus, DecorKind[]> = {
+  READING: ["turtle"],
+  PAUSED: ["tea", "brush"],
+  DONE: ["bowl", "haetae"],
+  WISH: ["coral", "rabbit"],
 };
 
 /** 소품 사이 간격과 오른쪽 끝 여백(px). CSS .decor의 gap·padding-right와 같다 */
@@ -174,7 +167,7 @@ export const EMPTY_TEXT_WIDTH = 160;
 
 /** 선반 마지막 줄의 남는 자리에 놓을 소품. 다 못 놓으면 앞의 것부터 빼고, 자리가 없으면 빈 배열 (책이 늘면 저절로 사라진다) */
 export function libraryDecor(status: LibraryStatus, usedWidth: number, rowWidth: number): LibraryDecor[] {
-  const items = SHELF_DECOR[status].map((kind) => DECOR[kind]);
+  const items = SHELF_DECOR[status].map((kind) => ({ kind, ...DECOR_SIZE[kind] }));
   const free = rowWidth - usedWidth - DECOR_CLEARANCE;
   while (items.length > 0 && items.reduce((sum, d) => sum + d.width + DECOR_GAP, 0) > free) items.shift();
   return items;

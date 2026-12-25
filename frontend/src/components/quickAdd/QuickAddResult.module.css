@@ -3,7 +3,7 @@
   padding: 10px 0 2px;
 }
 
-/* 고른 책 한 권: 흰 카드 + 보라 테두리 */
+/* 고른 책 한 권: 흰 카드 + 강조색 테두리 */
 .selected {
   padding: 14px 14px 6px;
   background: var(--color-surface);
