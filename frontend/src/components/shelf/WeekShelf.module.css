@@ -1,150 +1,99 @@
+/* 칸(뒤)과 날짜 버튼(앞)을 같은 격자 줄에 겹쳐 놓는다. 틀 두께 6px = 칸마다 좌우 3px씩 */
 .week {
-  position: relative;
-}
-
-.days {
   display: grid;
+  grid-template-rows: 130px;
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 
-/* 날짜 칸 = 버튼. 390px에서 약 52 × 120px (터치 44px 이상) */
-.cell {
+.box {
+  grid-row: 1;
+  margin: 0 3px;
+}
+
+.decor {
+  position: relative;
+  margin-bottom: 4px;
+}
+
+/* 날짜 자리 = 버튼. 390px에서 약 51 × 130px (터치 44px 이상) */
+.day {
+  position: relative;
+  z-index: 1;
   display: flex;
+  grid-row: 1;
   flex-direction: column;
+  justify-content: flex-end;
   min-width: 0;
-  padding: 2px 1px 0;
+  padding: 0 0 4px;
+  margin: 0;
   font: inherit;
-  color: inherit;
-  background: transparent;
+  color: var(--case-num);
+  background: none;
   border: none;
-  border-radius: 8px 8px 0 0;
   cursor: pointer;
 }
 
-.head {
-  display: flex;
-  gap: 1px; /* "+N"이 다음 날 숫자가 아니라 이 날 숫자에 붙어 보이게 */
-  height: 20px;
-  padding-left: 2px;
-}
-
-.cell:disabled {
+.day:disabled {
   cursor: default;
 }
 
-.cell:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
+.day:focus-visible {
+  outline: 2px solid var(--case-num);
+  outline-offset: -4px;
 }
 
-.selected {
-  background: var(--color-selected);
+.selected::before {
+  position: absolute;
+  inset: 1px 3px;
+  content: "";
+  background: var(--case-selected);
 }
 
-.outside {
-  opacity: 0.3;
+.head {
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  z-index: 1;
+  display: flex;
+  gap: 1px; /* "+N"이 다음 날 숫자가 아니라 이 날 숫자에 붙어 보이게 */
 }
 
-.future {
-  opacity: 0.45;
+.faded {
+  opacity: 0.65;
 }
 
 .num {
+  min-width: 21px;
   font-family: var(--font-title);
-  min-width: 22px;
   font-size: 13px;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 19px;
   text-align: center;
-  color: var(--color-ink-day);
   border-radius: 10px;
 }
 
-.hasBooks {
-  font-weight: 800;
-  color: var(--color-ink);
-}
-
 .sunday {
-  color: var(--color-sunday);
+  color: var(--case-sunday);
 }
 
 .today {
-  font-weight: 800;
   color: var(--color-on-accent);
   background: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--case-label);
 }
 
 .more {
   font-size: 12px;
   font-weight: 800;
-  line-height: 20px;
-  color: var(--color-accent);
+  line-height: 19px;
+  color: var(--case-label);
 }
 
 /* 아래쪽에 맞춰 세우고 가운데로 모은다. gap은 dayBooks.ts의 GAP과 같아야 한다 */
 .books {
+  position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
   gap: 1px;
-  height: 98px;
-}
-
-.book {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 1px 5px 0;
-  overflow: hidden;
-  border-radius: 3px 3px 1px 1px;
-  box-shadow: var(--shadow-spine);
-}
-
-/* 책등 띠 */
-.book::before {
-  content: "";
-  position: absolute;
-  top: 4px;
-  right: 0;
-  left: 0;
-  height: 2px;
-  background: currentColor;
-  opacity: 0.25;
-}
-
-/* 2회독 이상: 책 위쪽 띠를 굵게 */
-.reread::before {
-  top: 0;
-  height: 4px;
-  background: var(--spine-reread);
-  opacity: 1;
-}
-
-/* 세로 제목. line-height는 dayBooks.ts의 TITLE_COLUMN과 같아야 줄이 반만 보이지 않는다 */
-.bookTitle {
-  max-height: 100%;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 13px;
-  letter-spacing: -0.6px;
-  text-align: left;
-  word-break: break-all;
-  writing-mode: vertical-rl;
-}
-
-.decor {
-  position: absolute;
-  bottom: 7px;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-
-.board {
-  height: 7px;
-  background: var(--color-wood);
-  border-radius: 4px;
 }

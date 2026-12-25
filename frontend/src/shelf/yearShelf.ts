@@ -1,8 +1,9 @@
 /**
  * 연간 책장 계산 (#50, 기획서 4.8): 요약 문구, 완독 시점 문구, 선반 한 칸에 책등 맞추기, 빈 선반 소품.
- * 올해 책장 화면은 눕힌 책(아래 #107)을 쓰고, 세운 책등 계산(fitSpines 등)은 공유 이미지·빠른 등록이 쓴다.
+ * 올해 책장 화면과 공유 이미지의 칸 채우기는 bookCase.ts가 한다 (#141).
  * (Node 확인 스크립트에서도 import하므로 확장자를 붙인 shelf/* 파일만 import한다)
  */
+import { imageStatus, ratioWidth, widthCapFor, type SpineImageState } from "./spineImage.ts";
 
 /** 연간 책장 책등 기본 두께(px). 연간 책장에는 쪽수가 없어서 한 가지 두께로 꽂는다 */
 export const YEAR_SPINE_WIDTH = 14;
@@ -224,17 +225,7 @@ export function yearLine(summary: Pick<SummaryInput, "totalFinished" | "mostRead
   };
 }
 
-// ---- 권수 카드의 작은 책 더미 (#107) ----
-
-/** 더미 영역 높이(px). 가장 많이 읽은 달의 더미가 이 높이를 넘지 않는다 */
-export const PILE_HEIGHT = 72;
-
-/** 더미에 쌓는 책 한 권의 두께와 틈(px). 많이 읽은 달이 있으면 모든 달을 같은 비율로 얇게 해서 달끼리 비교되게 한다 */
-export function pileBook(most: number): { height: number; gap: number } {
-  const step = Math.min(8, PILE_HEIGHT / Math.max(1, most));
-  const gap = step >= 3 ? 1 : 0;
-  return { height: step - gap, gap };
-}
+// ---- 눕힌 책 (빠른 등록 뒤 확인 시트) ----
 
 /** 눕힌 책의 길이(칸 너비의 %). 분량이 큰 책일수록 길다 */
 const LENGTH_BY_LEVEL: Record<number, number> = { 1: 85, 2: 90, 3: 95, 4: 100 };
@@ -243,13 +234,35 @@ export function lyingLength(heightLevel: number): number {
   return LENGTH_BY_LEVEL[heightLevel] ?? LENGTH_BY_LEVEL[2];
 }
 
-export type YearDecorKind = "cat" | "plant" | "mug" | "lamp";
+// ---- 올해 책장의 책등 (#141) ----
 
-const DECOR_KINDS: YearDecorKind[] = ["cat", "plant", "mug", "lamp"];
+/** 실제 판형 1mm = 0.72px. 182px 칸에 맞춰 118~156px */
+const YEAR_PX_PER_MM = 0.72;
+const YEAR_HEIGHT = { min: 118, max: 156, unknown: 144 };
+/** 예스24 책등 이미지의 최소 폭(px). 실제 비율대로면 아주 얇은 책도 보이게 */
+const YEAR_IMAGE_MIN = 10;
+/** 이미지가 없는 책의 최소 폭(px). 세로 제목 한 줄(13px)과 가장자리가 들어간다 */
+const YEAR_COLOR_MIN = 20;
 
-/** 책이 없는 달에 놓을 소품. 연초에 빈 달이 많아도 어수선하지 않게 고르게 네 개까지만 */
-export function yearDecor(months: { month: number; hasBooks: boolean }[]): Map<number, YearDecorKind> {
-  const empty = months.filter((m) => !m.hasBooks).map((m) => m.month);
-  const count = Math.min(DECOR_KINDS.length, empty.length);
-  return new Map(DECOR_KINDS.slice(0, count).map((kind, i) => [empty[Math.floor((i * empty.length) / count)], kind]));
+export type YearSpine = { kind: "image" | "color"; width: number; height: number; loading: boolean };
+
+/**
+ * 책 한 권의 모양과 크기. 예스24 책등 이미지가 있으면 실제 비율로, 없거나 못 불러오면 색 책등으로 그린다.
+ * 이미지를 불러오기 전에는 판형 두께로 자리만 잡는다.
+ */
+export function yearSpine(
+  book: { spineUrl: string | null; lengthMm: number | null; thicknessMm: number | null },
+  image: SpineImageState | undefined,
+): YearSpine {
+  const mm = (value: number | null) => (value !== null && value > 0 ? value * YEAR_PX_PER_MM : null);
+  const length = mm(book.lengthMm);
+  const height = length === null ? YEAR_HEIGHT.unknown : Math.round(Math.min(YEAR_HEIGHT.max, Math.max(YEAR_HEIGHT.min, length)));
+  const clamp = (width: number, min: number) => Math.round(Math.min(widthCapFor(height), Math.max(min, width)));
+  const status = book.spineUrl === null ? "fallback" : imageStatus(image);
+  if (status === "ok" && image?.kind === "loaded") {
+    return { kind: "image", width: clamp(ratioWidth(image.naturalWidth, image.naturalHeight, height), YEAR_IMAGE_MIN), height, loading: false };
+  }
+  const thickness = mm(book.thicknessMm) ?? 0;
+  if (status === "loading") return { kind: "image", width: clamp(thickness, 14), height, loading: true };
+  return { kind: "color", width: clamp(thickness, YEAR_COLOR_MIN), height, loading: false };
 }

@@ -12,7 +12,7 @@ type QuickAddResultProps = {
   detailUrl: string;
   /** 표지가 없을 때 책 색을 고르는 값 (BookCard와 같은 규칙: itemId) */
   itemId: number;
-  /** 고른 책 한 권만 보일 때: 흰 카드 + 보라 테두리 */
+  /** 고른 책 한 권만 보일 때: 흰 카드 + 강조색 테두리 */
   selected?: boolean;
   /** 오른쪽 상태 버튼 ("선택" / "꽂기" / "꽂았습니다"). 없으면 비워 둔다 */
   action?: ReactNode;

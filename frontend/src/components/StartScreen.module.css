@@ -24,51 +24,31 @@
   color: var(--color-ink-sub);
 }
 
-.shelves {
+/* 책가도 책장 두 줄 (#141) */
+.case {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-}
-
-.shelf {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 12px;
-  border-bottom: 9px solid var(--color-wood);
-}
-
-.books,
-.withCat {
-  flex: 1;
-  min-width: 0;
-  max-width: 240px;
-}
-
-.withCat > svg {
-  margin-left: 36%;
-}
-
-.books {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.book {
-  height: 30px;
-  padding: 0 12px 0 16px;
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 30px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 6px;
+  padding: 6px;
+  background: var(--case-frame);
   border-radius: 4px;
   box-shadow:
-    inset 5px 0 0 var(--color-selected),
-    var(--shadow-spine);
+    inset 0 0 0 1px var(--case-line),
+    var(--case-shadow);
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  height: 128px;
+}
+
+.inside {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  margin-bottom: 4px;
 }
 
 .error {
@@ -122,7 +102,7 @@
     font-size: 16px;
   }
 
-  .shelves {
-    gap: 12px;
+  .row:last-child {
+    display: none;
   }
 }

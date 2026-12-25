@@ -1,0 +1,16 @@
+.cell {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  outline: 1px solid var(--case-line);
+}
+
+.inside {
+  position: absolute;
+  inset: 0;
+  background: var(--case-back);
+  border-color: var(--case-ceiling) var(--case-wall) var(--case-floor);
+  border-style: solid;
+}

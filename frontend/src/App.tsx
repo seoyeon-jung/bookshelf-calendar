@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Routes, Route, Link, NavLink, Navigate, matchPath, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { isUnauthorized } from "./api/errorMessage";
 import { meQueryOptions } from "./api/useMe";
+import { Avatar } from "./components/Avatar";
 import { Logo } from "./components/Logo";
 import { RecordSheet } from "./components/log/RecordSheet";
 import { StartScreen } from "./components/StartScreen";
@@ -16,6 +17,7 @@ import { TermsPage } from "./pages/TermsPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
+import { zodiacOf } from "./shelf/decor";
 import { parseReadDateParam } from "./shelf/logForm";
 import styles from "./App.module.css";
 
@@ -119,7 +121,9 @@ function Shell() {
           <HomeLogo />
           {me.data && (
             <Link to="/profile" className={styles.nickname} aria-label={`${me.data.nickname}, 프로필로 가기`}>
-              <span>{me.data.nickname}</span>
+              <span className={styles.nicknameText}>{me.data.nickname}</span>
+              {/* 프로필 사진: 이번 달의 띠 동물 (#141) */}
+              <Avatar kind={zodiacOf(Number(todayKst().slice(5, 7)))} size={34} />
             </Link>
           )}
         </header>

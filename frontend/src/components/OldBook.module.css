@@ -1,0 +1,59 @@
+.book {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  padding: 7px 0;
+  overflow: hidden;
+  /* 실로 묶은 자리 네 줄 */
+  background-image: linear-gradient(var(--book-stitch), var(--book-stitch)), linear-gradient(var(--book-stitch), var(--book-stitch)),
+    linear-gradient(var(--book-stitch), var(--book-stitch)), linear-gradient(var(--book-stitch), var(--book-stitch));
+  background-repeat: no-repeat;
+  background-position: 0 4%, 0 34%, 0 66%, 0 96%;
+  background-size: 100% 1.4px;
+  border-radius: 2px 2px 1px 1px;
+  box-shadow: var(--book-shadow);
+}
+
+/* 둥근 책등의 빛 */
+.book::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--book-light);
+}
+
+.reread {
+  border-top: 4px solid var(--spine-reread);
+}
+
+/* 제목을 쓴 종이. 짧은 제목이면 종이도 짧다 */
+.label {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  max-height: 100%;
+  padding: 3px 0;
+  overflow: hidden;
+  color: var(--book-label-ink);
+  background: var(--book-label);
+}
+
+/* line-height는 dayBooks.ts의 TITLE_COLUMN과 같아야 줄이 반만 보이지 않는다 */
+.title {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 13px;
+  letter-spacing: -0.5px;
+  text-align: left;
+  word-break: break-all;
+  writing-mode: vertical-rl;
+}
+
+.single {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

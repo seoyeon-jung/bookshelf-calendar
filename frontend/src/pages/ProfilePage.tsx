@@ -5,13 +5,14 @@ import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { meQueryOptions } from "../api/useMe";
 import { useMyBooks } from "../api/useMyBooks";
 import { useYearShelf } from "../api/useYearShelf";
+import { Avatar } from "../components/Avatar";
 import { BottomSheet } from "../components/BottomSheet";
 import { LegalLinks } from "../components/LegalLinks";
 import { LogoutButton } from "../components/LogoutButton";
 import { NicknameForm } from "../components/profile/NicknameForm";
 import { WithdrawForm } from "../components/profile/WithdrawForm";
-import { ShelfDecor } from "../components/ShelfDecor";
 import { todayKst } from "../shelf/date";
+import { zodiacOf } from "../shelf/decor";
 import { joinedText, libraryStats, yearStats, type ProfileStat } from "../shelf/profile";
 import styles from "./ProfilePage.module.css";
 
@@ -47,11 +48,13 @@ export function ProfilePage() {
       ) : (
         <>
           <section className={styles.card} aria-label="내 정보">
-            <div className={styles.decor}>
-              <ShelfDecor kind="cat" height={40} />
+            <div className={styles.who}>
+              <Avatar kind={zodiacOf(Number(todayKst().slice(5, 7)))} size={76} />
+              <div className={styles.whoText}>
+                <p className={styles.nickname}>{me.data.nickname}</p>
+                <p className={styles.joined}>{joinedText(me.data.joinedAt)}</p>
+              </div>
             </div>
-            <p className={styles.nickname}>{me.data.nickname}</p>
-            <p className={styles.joined}>{joinedText(me.data.joinedAt)}</p>
             <button type="button" className={styles.edit} aria-haspopup="dialog" onClick={() => setEditing(true)}>
               닉네임 바꾸기
             </button>

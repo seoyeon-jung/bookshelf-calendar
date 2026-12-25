@@ -1,60 +1,12 @@
-/* 책장 소품 (#105). 바닥에 서도록 부모가 아래 정렬한다. 장식이라 누르기를 막지 않는다 */
+/* 책장 소품 (#105, #141). 바닥에 서도록 부모가 아래 정렬한다. 장식이라 누르기를 막지 않는다 */
 .decor {
   display: block;
   flex: none;
   pointer-events: none;
+  filter: drop-shadow(2px 1px 2px var(--decor-shadow));
 }
 
-.cat {
-  fill: var(--prop-cat);
-}
-
-.catTail {
-  fill: none;
-  stroke: var(--prop-cat);
-  stroke-width: 5;
-  stroke-linecap: round;
-}
-
-.catFace {
-  fill: none;
-  stroke: var(--prop-cat-face);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-
-.leaf {
-  fill: var(--prop-leaf);
-}
-
-.pot {
-  fill: var(--prop-pot);
-}
-
-.pink {
-  fill: var(--prop-pink);
-}
-
-.pinkDeep {
-  fill: var(--prop-pink-deep);
-}
-
-.mugHandle {
-  fill: none;
-  stroke: var(--prop-pink-deep);
-  stroke-width: 3;
-}
-
-.shade {
-  fill: var(--prop-shade);
-}
-
-.shadeDeep {
-  fill: var(--prop-shade-deep);
-}
-
-.lampPole {
-  fill: none;
-  stroke: var(--prop-cat);
-  stroke-width: 3;
+/* 어두운 칸에서도 갈색 윤곽선이 보이게 얇은 빛을 두른다 */
+.character {
+  filter: drop-shadow(0 0 0.7px var(--decor-halo)) drop-shadow(0 0 0.7px var(--decor-halo)) drop-shadow(2px 1px 2px var(--decor-shadow));
 }

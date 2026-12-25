@@ -3,7 +3,8 @@
  * 실행: cd frontend && node scripts/check-tokens.ts
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { DECOR_SIZE } from "../src/shelf/decor.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const css = read("../src/styles/tokens.css");
@@ -68,8 +69,35 @@ check("강조 버튼·배지·완료 글자가 읽힌다", () => {
   assertReadable("--color-on-accent", "--color-accent");
   assertReadable("--color-on-accent", "--color-danger");
   assertReadable("--color-badge-ink", "--color-accent-soft");
-  assertReadable("--color-ink", "--color-wood-dark");
   assertReadable("--color-success", "--color-surface");
+});
+
+check("책장 위 글자: 날짜는 칸 안쪽·천장에서, 달 이름은 나무 틀에서, 제목은 종이에서 읽힌다 (#141)", () => {
+  for (const bg of ["--case-back", "--case-ceiling", "--case-wall"]) {
+    assertReadable("--case-num", bg);
+    assertReadable("--case-sunday", bg);
+  }
+  assertReadable("--case-label", "--case-frame");
+  assertReadable("--case-label", "--case-back");
+  assertReadable("--book-label-ink", "--book-label");
+});
+
+check("보라색을 쓰지 않는다: 토큰·아이콘·캐릭터 그림의 모든 색 (#141)", () => {
+  const dir = new URL("../src/assets/decor/", import.meta.url);
+  const files = readdirSync(dir);
+  const images = files.map((f) => readFileSync(new URL(f, dir), "utf8"));
+  const all = [css, html, read("../src/assets/logo-mark.svg"), ...images].join("\n");
+  for (const hex of new Set(all.match(/#[0-9a-f]{6}\b/gi))) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+    if (max - min < 30) continue; // 무채색에 가까운 색
+    const hue = max === r ? ((g - b) / (max - min) + 6) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4;
+    assert.ok(hue * 60 < 245 || hue * 60 > 325, `${hex}는 보라 계열입니다`);
+  }
+  assert.deepEqual(files.sort(), Object.keys(DECOR_SIZE).map((k) => `${k}.svg`).sort(), "그림 파일과 DECOR_SIZE가 같다");
+  for (const [kind, { width, height }] of Object.entries(DECOR_SIZE)) {
+    assert.match(images[files.indexOf(`${kind}.svg`)], new RegExp(`width="${width}" height="${height}"`), kind);
+  }
 });
 
 check("공유 이미지 글자가 배경에서 읽힌다", () => {

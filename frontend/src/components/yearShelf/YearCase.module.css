@@ -1,0 +1,107 @@
+/* 책가도 책장의 나무 틀 (#141). 틀 두께 6px, 칸 182px, 달 이름 18px은 YearCase.tsx·yearShelf.ts와 같다 */
+.case {
+  padding-top: 6px;
+  overflow: hidden;
+  background: var(--case-frame);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 1px var(--case-line),
+    var(--case-shadow);
+}
+
+.row {
+  display: flex;
+  gap: 6px;
+  height: 200px;
+  padding-left: 6px;
+}
+
+/* 한 달 = 버튼. 폭 46px 이상 */
+.month {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding: 0;
+  font: inherit;
+  color: var(--case-label);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.month:disabled {
+  color: var(--case-label);
+  cursor: default;
+}
+
+.month:focus-visible {
+  outline: 2px solid var(--case-num);
+  outline-offset: -2px;
+}
+
+.cell {
+  height: 182px;
+}
+
+.selected::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--case-selected);
+}
+
+.books {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  margin-bottom: 4px;
+}
+
+.label {
+  font-family: var(--font-title);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.book {
+  position: relative;
+  display: flex;
+}
+
+.photo {
+  display: block;
+  overflow: hidden;
+  border-radius: 1px;
+  box-shadow: var(--book-shadow);
+}
+
+.reread {
+  border-top: 4px solid var(--spine-reread);
+}
+
+/* 지금 읽는 책의 책갈피: 책 위로 조금 나온다 */
+.ribbon {
+  position: absolute;
+  top: -8px;
+  right: 3px;
+  width: 6px;
+  height: 26px;
+  background: var(--book-ribbon);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+
+.decor {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  height: 182px;
+}
+
+.decorColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

@@ -215,15 +215,15 @@ const kinds = (status: LibraryBook["status"], used: number, row = DEFAULT_ROW_WI
   libraryDecor(status, used, row).map((d) => d.kind);
 
 check("소품: 책이 적으면 상태마다 정해진 소품, 꽉 찬 줄에는 없다", () => {
-  assert.deepEqual(kinds("READING", 28), ["cat"]);
-  assert.deepEqual(kinds("DONE", 98), ["mug", "plant"]);
-  assert.deepEqual(kinds("PAUSED", 28), ["mug", "lamp"]);
-  assert.deepEqual(kinds("WISH", 28), ["plant", "lamp"]);
+  assert.deepEqual(kinds("READING", 28), ["turtle"]);
+  assert.deepEqual(kinds("DONE", 98), ["bowl", "haetae"]);
+  assert.deepEqual(kinds("PAUSED", 28), ["tea", "brush"]);
+  assert.deepEqual(kinds("WISH", 28), ["coral", "rabbit"]);
   for (const status of SHELF_ORDER) assert.deepEqual(kinds(status, DEFAULT_ROW_WIDTH), []);
 });
 
 check("소품: 자리가 줄면 하나씩 빠지고, 어떤 폭에서도 책과 겹치지 않는다", () => {
-  assert.deepEqual(kinds("DONE", 220), ["plant"]);
+  assert.deepEqual(kinds("DONE", 220), ["haetae"]);
   for (const status of SHELF_ORDER) {
     for (const row of [272, 312, DEFAULT_ROW_WIDTH, 390]) {
       let before = Infinity;

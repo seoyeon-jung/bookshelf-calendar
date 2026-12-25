@@ -5,23 +5,22 @@ import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useYearShelf } from "../api/useYearShelf";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
-import { MonthPile } from "../components/yearShelf/MonthPile";
-import { MonthStack } from "../components/yearShelf/MonthStack";
 import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
+import { YearCase } from "../components/yearShelf/YearCase";
 import { todayKst } from "../shelf/date";
 import { fillYearShelf, yearShelfPendingIds } from "../shelf/deferredInfo";
 import { MIN_YEAR, isPastYear, parseYearParam, yearAddPath } from "../shelf/year";
 import { yearSheetTitle, type YearShelfKey } from "../shelf/sheet";
-import { yearDecor, yearLine } from "../shelf/yearShelf";
+import { yearLine } from "../shelf/yearShelf";
 import styles from "./YearShelfPage.module.css";
 
 /** 열린 바텀 시트 (#61): 공유 이미지 또는 선반 하나의 책 목록 */
 type Sheet = { kind: "share" } | { kind: "shelf"; key: YearShelfKey };
 
 /**
- * 연간 책장 (/year, #50, #107). 위는 달마다 몇 권인지, 아래는 두 달씩 한 선반에 눕혀 쌓은 책과 모든 제목.
- * 지금 읽는 책은 12월 더미 위에 책갈피를 꽂아 두고, 책이 없는 달에는 소품을 둔다. 연도는 주소의 ?year=, 없으면 올해 (KST, #119).
+ * 연간 책장 (/year, #50, #141). 한 달이 한 칸인 책가도 책장에 책을 세워 꽂는다 (YearCase).
+ * 연도는 주소의 ?year=, 없으면 올해 (KST, #119).
  */
 export function YearShelfPage() {
   // 올해는 화면을 연 시점 기준 (KST)
@@ -42,10 +41,6 @@ export function YearShelfPage() {
   // 공유 이미지에 책 제목이 들어가므로 도서 정보를 다 채운 뒤에 저장할 수 있다
   const infoReady = settled;
   const line = data && yearLine(data.summary);
-  const readingIn = (month: number) => (month === 12 && data ? data.reading : []);
-  const decor = yearDecor(
-    (data?.months ?? []).map(({ month, books }) => ({ month, hasBooks: books.length + readingIn(month).length > 0 })),
-  );
   const selected = sheet?.kind === "shelf" ? sheet.key : null;
 
   const sheetTitle = sheet === null ? "" : sheet.kind === "share" ? "이미지로 저장" : yearSheetTitle(sheet.key, year);
@@ -99,8 +94,6 @@ export function YearShelfPage() {
         <p className={styles.summary}>기억나는 책 3권만 꽂아도 책장이 완성됩니다.</p>
       )}
 
-      {data && canShare && <MonthPile months={data.months} mostReadMonths={data.summary.mostReadMonths} />}
-
       <div className={styles.actions}>
         {/* 공유 이미지 (#54). 완독 0권이면 버튼 없이 위의 안내만 둔다 */}
         {canShare && (
@@ -124,37 +117,7 @@ export function YearShelfPage() {
 
       {data && (
         <section className={styles.shelves} aria-label={`${year}년 월별 책장`}>
-          {[0, 2, 4, 6, 8, 10].map((start) => (
-            <div key={start} className={styles.shelf}>
-              {data.months.slice(start, start + 2).map(({ month, books }) => (
-                <MonthStack
-                  key={month}
-                  label={`${month}월`}
-                  name={`${month}월`}
-                  books={books}
-                  reading={readingIn(month)}
-                  decor={decor.get(month)}
-                  highlighted={data.summary.mostReadMonths.includes(month)}
-                  selected={selected === month}
-                  onOpen={() => setSheet({ kind: "shelf", key: month })}
-                />
-              ))}
-            </div>
-          ))}
-
-          {/* 달을 모르는 완독: 맨 아래 선반 하나를 통째로 쓴다. 책이 없으면 숨긴다 */}
-          {data.someday.length > 0 && (
-            <div className={styles.shelf}>
-              <MonthStack
-                wide
-                label="언젠가"
-                name="달을 모르는 완독"
-                books={data.someday}
-                selected={selected === "someday"}
-                onOpen={() => setSheet({ kind: "shelf", key: "someday" })}
-              />
-            </div>
-          )}
+          <YearCase data={data} selected={selected} onOpen={(key) => setSheet({ kind: "shelf", key })} />
         </section>
       )}
 
