@@ -47,6 +47,24 @@ public class MeController {
 			.orElseGet(() -> ErrorResponse.toResponseEntity(ErrorCode.UNAUTHORIZED));
 	}
 
+	/** 서재 디자인 변경 (#146). 바꿀 대상은 세션의 사용자뿐이다. Member가 없으면 GET과 같이 401 */
+	@PatchMapping("/api/me/shelf-theme")
+	public ResponseEntity<?> updateShelfTheme(@AuthenticationPrincipal LoginMember loginMember,
+			@Valid @RequestBody UpdateShelfThemeRequest request) {
+		return memberService.changeShelfTheme(loginMember.memberId(), request.shelfTheme())
+			.<ResponseEntity<?>>map(member -> ResponseEntity.ok(MeResponse.from(member)))
+			.orElseGet(() -> ErrorResponse.toResponseEntity(ErrorCode.UNAUTHORIZED));
+	}
+
+	/** 프로필 캐릭터 변경 (#146). 바꿀 대상은 세션의 사용자뿐이다. Member가 없으면 GET과 같이 401 */
+	@PatchMapping("/api/me/avatar")
+	public ResponseEntity<?> updateAvatar(@AuthenticationPrincipal LoginMember loginMember,
+			@Valid @RequestBody UpdateAvatarRequest request) {
+		return memberService.changeAvatar(loginMember.memberId(), request.avatar())
+			.<ResponseEntity<?>>map(member -> ResponseEntity.ok(MeResponse.from(member)))
+			.orElseGet(() -> ErrorResponse.toResponseEntity(ErrorCode.UNAUTHORIZED));
+	}
+
 	/**
 	 * 회원 탈퇴 (#124). 지울 대상은 세션의 사용자뿐이다. 성공하면 로그아웃과 같이 세션을 끝내고 세션 쿠키를 지운다.
 	 * 실패하면(예외) 세션은 그대로라 다시 시도할 수 있다. 다른 기기의 세션은 회원 행이 없어 GET /api/me와 쓰기 요청이 401이 된다.
