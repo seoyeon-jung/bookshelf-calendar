@@ -1,0 +1,130 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-ink-sub);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 6px 10px;
+  text-align: center;
+  border: 3px solid var(--color-border);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.theme:has(input:checked) {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.theme:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.name {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.about {
+  font-size: 13px;
+  color: var(--color-ink-sub);
+}
+
+/* data-shelf가 이 안의 색 변수를 그 디자인 값으로 바꾼다 */
+.preview {
+  display: block;
+  width: 100%;
+  padding: 10px 8px;
+  background: var(--color-bg);
+  border-radius: 14px;
+}
+
+.case {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  background: var(--case-bg);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--case-cell-line);
+}
+
+.row {
+  display: flex;
+  gap: 4px;
+  height: 82px;
+  box-shadow: 0 4px 0 var(--case-plank);
+}
+
+.cell {
+  flex: 1;
+}
+
+.items {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  margin-bottom: 4px;
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-sunday);
+}
+
+.submit {
+  min-height: var(--tap-primary);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-on-accent);
+  background: var(--color-accent);
+  border: 0;
+  border-radius: var(--radius-button);
+  cursor: pointer;
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.submit:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

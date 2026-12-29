@@ -36,3 +36,14 @@ export function downloadImage(file: File) {
   // 다운로드가 시작된 뒤에 해제한다
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+/** 내려받기 사이 간격(ms). 한꺼번에 시작하면 브라우저가 뒤의 것을 버리기도 한다 */
+const DOWNLOAD_GAP = 400;
+
+/** 여러 장을 차례로 모두 내려받는다 (#142) */
+export async function downloadImages(files: File[]): Promise<void> {
+  for (const [i, file] of files.entries()) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, DOWNLOAD_GAP));
+    downloadImage(file);
+  }
+}

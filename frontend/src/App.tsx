@@ -3,9 +3,11 @@ import { useState } from "react";
 import { Routes, Route, Link, NavLink, Navigate, matchPath, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { isUnauthorized } from "./api/errorMessage";
 import { meQueryOptions } from "./api/useMe";
+import { Avatar } from "./components/Avatar";
 import { Logo } from "./components/Logo";
 import { RecordSheet } from "./components/log/RecordSheet";
 import { StartScreen } from "./components/StartScreen";
+import { useShelfTheme } from "./hooks/useShelfTheme";
 import { DeleteAccountPage } from "./pages/DeleteAccountPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
@@ -17,6 +19,7 @@ import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
 import { todayKst } from "./shelf/date";
 import { parseReadDateParam } from "./shelf/logForm";
+import { avatarKind, DEFAULT_SHELF_THEME } from "./shelf/theme";
 import styles from "./App.module.css";
 
 // 하단 탭 아이콘 (#62). 시안과 같은 24 viewBox 선 아이콘, 색은 currentColor로 탭 글자색을 따른다
@@ -69,6 +72,7 @@ export default function App() {
   const me = useQuery(meQueryOptions);
   const { pathname } = useLocation();
   const signedOut = isUnauthorized(me.error);
+  useShelfTheme((!signedOut && me.data?.shelfTheme) || DEFAULT_SHELF_THEME);
 
   // 문서 화면은 로그인하지 않아도, 확인하는 중이거나 서버가 멈춰도 읽을 수 있어야 한다. 하단 탭은 로그인한 사람에게만 뜻이 있다
   if (LEGAL_PATHS.some((path) => matchPath(path, pathname)) && (signedOut || !me.data)) {
@@ -119,7 +123,9 @@ function Shell() {
           <HomeLogo />
           {me.data && (
             <Link to="/profile" className={styles.nickname} aria-label={`${me.data.nickname}, 프로필로 가기`}>
-              <span>{me.data.nickname}</span>
+              <span className={styles.nicknameText}>{me.data.nickname}</span>
+              {/* 프로필 사진: 고른 캐릭터, 없으면 이번 달의 띠 동물 (#146) */}
+              <Avatar kind={avatarKind(me.data.avatar, todayKst())} size={34} />
             </Link>
           )}
         </header>

@@ -47,6 +47,7 @@ import {
   wishAddState,
   wishAddText,
   type LibraryBook,
+  applyStatusChange,
 } from "../src/shelf/library.ts";
 
 let passed = 0;
@@ -215,15 +216,15 @@ const kinds = (status: LibraryBook["status"], used: number, row = DEFAULT_ROW_WI
   libraryDecor(status, used, row).map((d) => d.kind);
 
 check("소품: 책이 적으면 상태마다 정해진 소품, 꽉 찬 줄에는 없다", () => {
-  assert.deepEqual(kinds("READING", 28), ["cat"]);
-  assert.deepEqual(kinds("DONE", 98), ["mug", "plant"]);
-  assert.deepEqual(kinds("PAUSED", 28), ["mug", "lamp"]);
-  assert.deepEqual(kinds("WISH", 28), ["plant", "lamp"]);
+  assert.deepEqual(kinds("READING", 28), ["turtle"]);
+  assert.deepEqual(kinds("DONE", 98), ["bowl", "haetae"]);
+  assert.deepEqual(kinds("PAUSED", 28), ["tea", "brush"]);
+  assert.deepEqual(kinds("WISH", 28), ["coral", "rabbit"]);
   for (const status of SHELF_ORDER) assert.deepEqual(kinds(status, DEFAULT_ROW_WIDTH), []);
 });
 
 check("소품: 자리가 줄면 하나씩 빠지고, 어떤 폭에서도 책과 겹치지 않는다", () => {
-  assert.deepEqual(kinds("DONE", 220), ["plant"]);
+  assert.deepEqual(kinds("DONE", 220), ["haetae"]);
   for (const status of SHELF_ORDER) {
     for (const row of [272, 312, DEFAULT_ROW_WIDTH, 390]) {
       let before = Infinity;
@@ -538,6 +539,16 @@ check("담기 글자: 이미 있는 책은 상태마다 다르게 보인다", ()
   assert.equal(wishAddText({ kind: "added" }), "담았습니다");
   const texts = SHELF_ORDER.map((status) => wishAddText({ kind: "in-shelf", status }));
   assert.deepEqual(texts, ["읽는 중", "잠시 멈춤", "완독한 책", "담아 둔 책"]);
+});
+
+check("상태 바로 반영 (#142): 그 책만 새 상태로, 한 상태 목록에서는 빠지고, 받은 목록은 고치지 않는다", () => {
+  const list = [1, 2].map((userBookId) => ({ userBookId, status: "READING", currentCycle: "읽는 중", title: `책 ${userBookId}` }));
+  const before = structuredClone(list);
+  const done = { userBookId: 1, status: "DONE", currentCycle: "완독" };
+  assert.deepEqual(applyStatusChange(list, done, "ALL"), [{ ...list[0], status: "DONE", currentCycle: "완독" }, list[1]]);
+  assert.deepEqual(applyStatusChange(list, done, "READING"), [list[1]]);
+  assert.deepEqual(applyStatusChange(list, { ...done, userBookId: 9 }, "READING"), list, "목록에 없는 책");
+  assert.deepEqual(list, before);
 });
 
 console.log(`\n${passed}개 확인 통과`);

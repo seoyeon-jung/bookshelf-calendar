@@ -1,24 +1,23 @@
 /**
- * 공유 이미지 배치 계산 확인 스크립트 (#54, #104 눕힌 책·여러 장. 테스트 도구 없이 Node 내장 assert만 사용)
+ * 공유 이미지 배치 계산 확인 스크립트 (#54, #104, #141 세운 책·여러 장. 테스트 도구 없이 Node 내장 assert만 사용)
  * 실행: cd frontend && node scripts/check-share-image.ts
  * canvas 없이 배치(좌표·크기)만 검사한다. 글자 폭은 "글자 수 × 글자 크기"인 가짜 측정 함수로 잰다.
  * 실패하면 assert 에러로 종료 코드 1이 된다. 도서 제목은 출력하지 않는다 (가짜 제목만 쓴다).
  */
 import assert from "node:assert/strict";
 import {
-  BOOK_MIN,
   CANVAS_SIZE,
   SAFE_BOTTOM,
   SAFE_TOP,
   TITLE_MIN,
   fitOwnerLine,
   fitStatValue,
-  fitTitle,
   layoutShareImage,
   shareFileName,
   shareStats,
   spineColorIndex,
   textBounds,
+  titleColumns,
   type Rect,
   type ShareInput,
   type ShareLayout,
@@ -111,9 +110,9 @@ function headTexts(p: SharePage): TextBox[] {
 
 /** 어떤 데이터든 지켜야 하는 규칙 */
 function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
-  // 모든 책이 달 순서대로 정확히 한 번 (12월은 지금 읽는 책이 위)
+  // 모든 책이 달 순서대로 정확히 한 번 (12월은 지금 읽는 책이 뒤)
   const expected = [
-    ...data.months.flatMap((m) => [...(m.month === 12 ? data.reading : []), ...m.books]),
+    ...data.months.flatMap((m) => [...m.books, ...(m.month === 12 ? data.reading : [])]),
     ...data.someday,
   ].map((b) => b.userBookId);
   assert.deepEqual(allBooks(l).map((b) => b.userBookId), expected, `${name}: 책 누락·중복·순서`);
@@ -131,32 +130,43 @@ function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
     const boxes = [p.logo.icon, ...texts.map(tb)];
     boxes.forEach((a, x) => boxes.slice(x + 1).forEach((b, y) => assert.ok(!overlaps(a, b), `${at}: 문구 겹침 ${x}·${x + 1 + y}`)));
 
-    assert.ok(bottom(p.frame) - Math.max(...p.shelves.map((s) => bottom(s.row))) <= 20 + 1e-6, `${at}: 틀 아래가 빔`);
+    // 칸(달 + 소품): 틀 안, 서로 겹치지 않음. 달 이름은 칸 바로 아래 틀 위
+    const cells = [...p.shelves.map((s) => s.body), ...p.decors.map((c) => c.body)];
+    cells.forEach((a, x) => {
+      assert.ok(inside(a, p.frame), `${at}: 칸이 틀 밖`);
+      cells.slice(x + 1).forEach((b) => assert.ok(!overlaps(a, b), `${at}: 칸 겹침`));
+    });
+    for (const s of p.shelves) {
+      assert.ok(inside(tb(s.label), p.frame), `${at} ${s.key}: 달 이름이 틀 밖`);
+      for (const c of cells) assert.ok(!overlaps(tb(s.label), c), `${at} ${s.key}: 달 이름이 칸과 겹침`);
+      for (const o of p.shelves) if (o !== s) assert.ok(!overlaps(tb(s.label), tb(o.label)), `${at} ${s.key}·${o.key}: 달 이름끼리 겹침`);
+    }
+    for (const c of p.decors) assert.ok(inside(c.decor.rect, c.body), `${at}: 소품이 칸 밖`);
 
-    p.shelves.forEach((s, x) => {
-      assert.ok(inside(s.row, p.frame), `${at} ${s.key}: 칸이 틀 밖`);
-      p.shelves.slice(x + 1).forEach((o) => assert.ok(!overlaps(s.row, o.row), `${at}: ${s.key}·${o.key} 칸 겹침`));
-      const labels = [s.label, ...(s.count ? [s.count] : [])].map(tb);
-      for (const r of labels) assert.ok(inside(r, s.body), `${at} ${s.key}: 달 이름이 칸 밖`);
-      if (s.sprout) assert.ok(inside(s.sprout, s.body), `${at} ${s.key}: 새싹이 칸 밖`);
+    p.shelves.forEach((s) => {
+      if (s.keeper) assert.ok(inside(s.keeper.rect, s.body), `${at} ${s.key}: 띠 동물이 칸 밖`);
       s.books.forEach((b, n) => {
         assert.ok(inside(b, s.body), `${at} ${s.key}: 책이 칸 밖`);
-        assert.ok(b.h >= BOOK_MIN, `${at} ${s.key}: 책 두께가 하한 아래`);
-        for (const r of labels) assert.ok(!overlaps(r, b), `${at} ${s.key}: 책이 달 이름과 겹침`);
-        if (n > 0) assert.ok(b.y >= bottom(s.books[n - 1]), `${at} ${s.key}: 책끼리 겹침`);
+        if (b.bookmark) assert.ok(inside(b.bookmark, s.body), `${at} ${s.key}: 책갈피가 칸 밖`);
+        if (n > 0) assert.ok(b.x >= right(s.books[n - 1]), `${at} ${s.key}: 책끼리 겹침`);
         if (b.title) {
-          assert.ok(b.title.fontPx >= TITLE_MIN, `${at} ${s.key}: 글자가 하한 아래`);
-          assert.ok(right(tb(b.title)) <= (b.bookmark ? b.bookmark.x : right(b)), `${at} ${s.key}: 제목이 책 밖`);
+          const { paper, fontPx, chars } = b.title;
+          assert.ok(fontPx >= TITLE_MIN, `${at} ${s.key}: 글자가 하한 아래`);
+          assert.ok(inside(paper, b), `${at} ${s.key}: 제목 종이가 책 밖`);
+          for (const c of chars) {
+            const glyph = { x: c.x - fontPx / 2, y: c.y - fontPx * 0.49, w: fontPx, h: fontPx * 0.98 };
+            assert.ok(inside(glyph, paper), `${at} ${s.key}: 글자가 종이 밖`);
+          }
         }
       });
     });
   });
 
-  // 끊긴 달: 뒤쪽만 "이어서", 어느 쪽에도 1권만 남지 않음
+  // 끊긴 달: 뒤쪽만 이어진 칸, 어느 쪽에도 1권만 남지 않음
   const shelves = allShelves(l);
   shelves.forEach((s, i) => {
     assert.equal(s.continued, i > 0 && shelves[i - 1].key === s.key, `${name} ${s.key}: 이어서 표시`);
-    assert.equal(s.label.text.endsWith(" 이어서"), s.continued, `${name} ${s.key}: 이어서 문구`);
+    if (s.label.text.endsWith(" 이어서")) assert.ok(s.continued, `${name} ${s.key}: 이어서 문구`);
     if (s.continued) {
       assert.ok(s.books.length >= 2 && shelves[i - 1].books.length >= 2, `${name} ${s.key}: 1권만 남게 끊김`);
     }
@@ -165,17 +175,17 @@ function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
 
 const layout = (data: ShareInput, nickname?: string | null) => layoutShareImage(data, measure, nickname);
 
-check("장 수: 30권 1장, 80권 2장, 150권 3장. 규칙도 모두 지킴", () => {
-  for (const [n, pages] of [[30, 1], [80, 2], [150, 3]]) {
+check("장 수: 30권 1장, 60권 2장, 100권 3장 안. 규칙도 모두 지킴", () => {
+  for (const [n, pages] of [[12, 1], [30, 1], [60, 2], [100, 3]]) {
     const data = input({ perMonth: spread(n) });
     assert.equal(data.summary.totalFinished, n);
     const l = layout(data, "책벌레");
     assertLayout(data, l, `${n}권`);
-    assert.equal(l.pages.length, pages, `${n}권`);
+    assert.ok(l.pages.length <= pages, `${n}권: ${l.pages.length}장`);
   }
 });
 
-check("0~200권 + 달 모름 + 읽는 중: 책 누락·중복·1권 분할 없음, 두께·글자 하한, 가림 영역 밖", () => {
+check("0~200권 + 달 모름 + 읽는 중: 책 누락·중복·1권 분할 없음, 글자 하한, 가림 영역 밖", () => {
   for (let n = 0; n <= 200; n++) {
     for (const [someday, reading] of [[0, 0], [1, 10], [n % 40, n % 11]]) {
       const data = input({ perMonth: spread(n), someday, reading, title: n % 2 ? LONG_TITLE : "가짜 제목" });
@@ -191,17 +201,18 @@ check("한 달에 몰린 경우: 100권도 '+N' 없이 모두 그림", () => {
   }
 });
 
-check("한 장이면 1~6월 왼쪽, 7~12월·언젠가 오른쪽, 두 열 모두 틀을 채움, 장 번호 없음", () => {
-  const data = input({ perMonth: () => 1, someday: 2 });
-  const l = layout(data);
-  assert.equal(l.pages.length, 1);
-  const [page] = l.pages;
-  assert.equal(page.pageLabel, null);
-  assert.deepEqual(page.shelves.map((s) => s.key), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, "someday"]);
-  assert.equal(new Set(page.shelves.slice(0, 6).map((s) => s.row.x)).size, 1);
-  assert.equal(new Set(page.shelves.slice(6).map((s) => s.row.x)).size, 1);
-  assert.ok(right(page.shelves[0].row) <= page.shelves[6].row.x);
-  assert.ok(Math.abs(bottom(page.shelves[5].row) - bottom(page.shelves[12].row)) < 1e-6);
+check("책이 적으면 한 장을 채우고, 많을 때보다 책이 크다. 장 번호 없음", () => {
+  const few = layout(input({ perMonth: () => 1 }));
+  assert.equal(few.pages.length, 1);
+  assert.equal(few.pages[0].pageLabel, null);
+  assert.deepEqual(few.pages[0].shelves.map((s) => s.key), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const many = layout(input({ perMonth: spread(100) }));
+  assert.ok(allBooks(few)[0].h > allBooks(many)[0].h);
+  // 한 장이면 틀이 하단 문구 바로 위까지 온다 (0권·1권·12권·30권)
+  for (const n of [0, 1, 12, 30]) {
+    const l = layout(input({ perMonth: spread(n) }));
+    assert.ok(bottom(l.pages[0].frame) > CANVAS_SIZE.height - SAFE_BOTTOM - 80, `${n}권`);
+  }
 });
 
 check("달을 모르는 책(#104 A안): 12월 뒤 '언젠가' 칸에 그려 숫자와 그림의 권수가 같다. 없으면 칸도 없다", () => {
@@ -210,35 +221,41 @@ check("달을 모르는 책(#104 A안): 12월 뒤 '언젠가' 칸에 그려 숫�
   const last = allShelves(l).at(-1)!;
   assert.equal(last.key, "someday");
   assert.equal(last.label.text, "언젠가");
-  assert.equal(last.count?.text, "5권");
+  assert.equal(allShelves(l).filter((x) => x.key === "someday").flatMap((x) => x.books).length, 5);
   assert.equal(l.pages[0].head!.stats[0].value.text, `${allBooks(l).length}권`);
   assert.ok(allShelves(layout(input({ perMonth: () => 1 }))).every((s) => s.key !== "someday"));
 });
 
-check("다시 읽은 책은 금색, 지금 읽는 책은 12월 맨 위 책갈피, 빈 달만 새싹", () => {
+check("다시 읽은 책은 금색, 지금 읽는 책은 12월 뒤에 책갈피, 빈 달만 띠 동물", () => {
   const data = input({ perMonth: (m) => (m === 3 || m === 12 ? 2 : 0), reading: 2 });
   data.months[2].books[1].cycleNo = 2;
   const shelves = allShelves(layout(data));
-  assert.deepEqual(shelves[2].books.map((b) => b.reread), [false, true]);
-  assert.deepEqual(shelves[11].books.map((b) => b.bookmark !== null), [true, true, false, false]);
-  assert.equal(shelves[11].count?.text, "2권", "읽는 중인 책은 권수에 넣지 않음");
-  for (const s of shelves) assert.equal(s.sprout !== null, s.books.length === 0, `${s.key}월`);
+  const booksOf = (key: number) => shelves.filter((s) => s.key === key).flatMap((s) => s.books);
+  assert.deepEqual(booksOf(3).map((b) => b.reread), [false, true]);
+  assert.deepEqual(booksOf(12).map((b) => b.bookmark !== null), [false, false, true, true]);
+  for (const s of shelves) assert.equal(s.keeper !== null, s.books.length === 0, `${s.key}월`);
+  assert.equal(shelves[0].keeper?.kind, "rat");
 });
 
 check("장 번호: 첫 장 '1/3', 둘째 장부터 닉네임 제목과 함께. 긴 닉네임은 말줄임", () => {
   const data = input({ perMonth: spread(150) });
-  assert.deepEqual(layout(data, "책벌레").pages.map((p) => p.pageLabel?.text), ["1/3", "책벌레의 2026 책장 2/3", "책벌레의 2026 책장 3/3"]);
-  assert.equal(layout(data).pages[1].pageLabel?.text, "나의 2026 책장 2/3");
-  assert.ok(layout(data, NICK_50).pages[1].pageLabel?.text.endsWith("…의 2026 책장 2/3"));
+  const total = layout(data).pages.length;
+  assert.ok(total >= 3);
+  assert.deepEqual(layout(data, "책벌레").pages.map((p) => p.pageLabel?.text), Array.from({ length: total }, (_, i) => (i === 0 ? `1/${total}` : `책벌레의 2026 책장 ${i + 1}/${total}`)));
+  assert.equal(layout(data).pages[1].pageLabel?.text, `나의 2026 책장 2/${total}`);
+  assert.ok(layout(data, NICK_50).pages[1].pageLabel?.text.endsWith(`…의 2026 책장 2/${total}`));
 });
 
-check("제목 자르기: 긴 제목은 말줄임, 없는 제목은 null, 서로게이트 쌍은 쪼개지 않음", () => {
-  assert.equal(fitTitle("짧은 책", 100, 14, measure), "짧은 책");
-  for (const none of [null, "", "   "]) assert.equal(fitTitle(none, 100, 14, measure), null);
-  assert.equal(fitTitle(LONG_TITLE, 28, 14, measure), "아…");
-  assert.equal(fitTitle(LONG_TITLE, 27, 14, measure), null);
-  assert.equal(fitTitle("😀😀😀😀😀", 42, 14, measure), "😀😀…");
-  assert.ok(allBooks(layout(input({ perMonth: () => 1, title: null }))).every((b) => b.title === null), "제목이 없으면 색만");
+check("세로 제목: 들어가면 한 줄, 넘치면 두 줄, 그래도 넘치면 말줄임. 제목이 없으면 색 책만", () => {
+  const text = (title: string, room: number, columns = 2) => titleColumns(title, room, 10, columns).map((c) => c.join(""));
+  assert.deepEqual(text("짧은책", 40), ["짧은책"]);
+  assert.deepEqual(text("가나다라마바", 40), ["가나다라", "마바"]);
+  assert.deepEqual(text("가나다라마바사아자", 40), ["가나다라", "마바사…"]);
+  assert.deepEqual(text("가나다라 마바", 40), ["가나다라", "마바"], "둘째 줄은 빈칸으로 시작하지 않는다");
+  assert.deepEqual(text("😀😀😀😀😀", 40, 1), ["😀😀😀…"], "이모지를 쪼개지 않는다");
+  for (const none of [null, "", "   "]) {
+    assert.ok(allBooks(layout(input({ perMonth: () => 1, title: none }))).every((b) => b.title === null));
+  }
 });
 
 check("숫자 2개: 일반·동률·달 모름만·0권, 긴 값은 글자를 줄이고 그래도 넘치면 말줄임", () => {

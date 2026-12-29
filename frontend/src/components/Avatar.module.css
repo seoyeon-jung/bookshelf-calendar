@@ -1,0 +1,14 @@
+.avatar {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  background: var(--color-surface);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--case-line);
+}
+
+.avatar img {
+  position: absolute;
+  max-width: none;
+}

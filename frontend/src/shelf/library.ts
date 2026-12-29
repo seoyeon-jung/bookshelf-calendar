@@ -2,6 +2,7 @@
  * 서재 책장 계산 (#77): 상태별 선반, 책등 크기(실제 판형 → 서비스 비율), 줄 나누기, 책등 모양·글자.
  * (Node 확인 스크립트에서도 import하므로 확장자를 붙인 shelf/* 파일만 import한다)
  */
+import { DECOR_SIZE, type DecorKind } from "./decor.ts";
 import { finishedLabel } from "./quickDone.ts";
 import { imageStatus, ratioWidth, widthCapFor, type SpineImageState } from "./spineImage.ts";
 
@@ -147,22 +148,14 @@ export function splitRows<T>(items: T[], widthOf: (item: T) => number, rowWidth:
 
 // ---- 빈자리 소품 (#108) ----
 
-export type LibraryDecor = { kind: "cat" | "plant" | "mug" | "lamp"; width: number; height: number };
+export type LibraryDecor = { kind: DecorKind; width: number; height: number };
 
-/** 소품 크기(px). 폭은 ShelfDecor의 원래 비율을 올림한 값. 책(120~180px)보다 작게 둔다 */
-const DECOR: Record<LibraryDecor["kind"], LibraryDecor> = {
-  cat: { kind: "cat", width: 104, height: 60 },
-  plant: { kind: "plant", width: 61, height: 88 },
-  mug: { kind: "mug", width: 48, height: 42 },
-  lamp: { kind: "lamp", width: 65, height: 92 },
-};
-
-/** 선반마다 놓을 소품. 상태로 정해서 다시 열어도 같다 */
-const SHELF_DECOR: Record<LibraryStatus, LibraryDecor["kind"][]> = {
-  READING: ["cat"],
-  PAUSED: ["mug", "lamp"],
-  DONE: ["mug", "plant"],
-  WISH: ["plant", "lamp"],
+/** 선반마다 놓을 캐릭터·문방구. 상태로 정해서 다시 열어도 같다. 책(120~180px)보다 작다 */
+const SHELF_DECOR: Record<LibraryStatus, DecorKind[]> = {
+  READING: ["turtle"],
+  PAUSED: ["tea", "brush"],
+  DONE: ["bowl", "haetae"],
+  WISH: ["coral", "rabbit"],
 };
 
 /** 소품 사이 간격과 오른쪽 끝 여백(px). CSS .decor의 gap·padding-right와 같다 */
@@ -174,7 +167,7 @@ export const EMPTY_TEXT_WIDTH = 160;
 
 /** 선반 마지막 줄의 남는 자리에 놓을 소품. 다 못 놓으면 앞의 것부터 빼고, 자리가 없으면 빈 배열 (책이 늘면 저절로 사라진다) */
 export function libraryDecor(status: LibraryStatus, usedWidth: number, rowWidth: number): LibraryDecor[] {
-  const items = SHELF_DECOR[status].map((kind) => DECOR[kind]);
+  const items = SHELF_DECOR[status].map((kind) => ({ kind, ...DECOR_SIZE[kind] }));
   const free = rowWidth - usedWidth - DECOR_CLEARANCE;
   while (items.length > 0 && items.reduce((sum, d) => sum + d.width + DECOR_GAP, 0) > free) items.shift();
   return items;
@@ -451,4 +444,22 @@ export function removeBookText(status: LibraryStatus, preview: { logCount: numbe
   ].filter((part) => part !== null);
   if (parts.length === 0) return "아직 남긴 기록이 없어 서재에서만 빠집니다.";
   return `${parts.join("와 ")}도 함께 지워지고 되돌릴 수 없습니다.`;
+}
+
+/**
+ * 상태를 바꾼 책 한 권을 이미 받은 서재 목록에 바로 반영한다 (#142). 다시 불러오기를 기다리는 동안 이전 상태가 남지 않게.
+ * 한 상태만 담은 목록(listStatus)이면 상태가 달라진 책을 뺀다. 새로 들어올 책은 도서 정보가 없어 다시 불러올 때 채운다
+ */
+export function applyStatusChange<S extends string, C, T extends { userBookId: number; status: S; currentCycle: C }>(
+  items: T[],
+  changed: { userBookId: number; status: S; currentCycle: C },
+  listStatus: string,
+): T[] {
+  return items
+    .map((item) =>
+      item.userBookId === changed.userBookId
+        ? { ...item, status: changed.status, currentCycle: changed.currentCycle }
+        : item,
+    )
+    .filter((item) => item.userBookId !== changed.userBookId || listStatus === "ALL" || item.status === listStatus);
 }

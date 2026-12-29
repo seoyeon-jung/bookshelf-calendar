@@ -51,49 +51,32 @@ export function dayBooks<S extends { pagesRead: number | null }>(spines: S[], av
   return { shown: picked.map((spine, i) => ({ spine, width: widths[i] })), hidden: spines.length - picked.length };
 }
 
-/** 세로 제목을 몇 줄로 쓸지. 줄이 반만 보이지 않게 두께에 온전히 들어가는 만큼만 */
-export function titleColumns(width: number): number {
-  return Math.min(3, Math.max(1, Math.floor((width - 1) / TITLE_COLUMN)));
+/** 제목 종이(제첨)와 책 가장자리 사이(px). 얇은 책은 글자 자리를 지키려고 붙인다 */
+export function labelInset(width: number): number {
+  return width >= TITLE_COLUMN + 4 ? 2 : 0;
 }
 
-/** 책 높이(px). 분량이 큰 책일수록 높다 */
-const HEIGHT_BY_LEVEL: Record<number, number> = { 1: 80, 2: 86, 3: 91, 4: 96 };
+/** 세로 제목을 몇 줄로 쓸지. 줄이 반만 보이지 않게 종이에 온전히 들어가는 만큼만 */
+export function titleColumns(width: number): number {
+  return Math.min(3, Math.max(1, Math.floor((width - 2 * labelInset(width)) / TITLE_COLUMN)));
+}
+
+/** 세로 글자 한 자의 높이(px): 12px 글자 - 자간 0.5px */
+const CHAR = 11.5;
+
+/**
+ * 제목 종이의 글자 영역: 한 줄에 다 들어가면 한 줄, 넘치면 책 폭이 허락하는 만큼 줄을 늘린다.
+ * @param height 책 높이(px). 위아래 천 7px씩과 종이 여백 3px씩을 뺀다
+ */
+export function titleBox(title: string, width: number, height: number): { columns: number; height: number } {
+  const room = height - 20;
+  const needed = Math.ceil((Array.from(title).length * CHAR) / room);
+  return { columns: Math.min(titleColumns(width), Math.max(1, needed)), height: room };
+}
+
+/** 책 높이(px). 분량이 큰 책일수록 높다. 130px 칸에서 날짜 숫자 아래까지 온다 */
+const HEIGHT_BY_LEVEL: Record<number, number> = { 1: 90, 2: 95, 3: 100, 4: 105 };
 
 export function standingHeight(heightLevel: number): number {
   return HEIGHT_BY_LEVEL[heightLevel] ?? HEIGHT_BY_LEVEL[2];
-}
-
-// ---- 소품 ----
-
-const DECOR_KINDS = ["cat", "plant", "mug", "lamp"] as const;
-const DECOR_PER_MONTH = 2;
-const DECOR_MIN_SPAN = 2;
-
-export type DecorSpot = {
-  /** 몇째 주 (0부터) */
-  week: number;
-  /** 빈 자리의 시작 칸과 길이. 소품은 그 가운데에 놓는다 */
-  startCol: number;
-  span: number;
-  kind: (typeof DECOR_KINDS)[number];
-};
-
-/** 소품 자리: 책 없는 칸이 두 칸 이상 이어진 주 가운데 넓은 곳부터 한 달에 두 개. 종류는 달로 정해 다시 열어도 같다 */
-export function decorSpots(weeks: { spines: unknown[] }[][], month: string): DecorSpot[] {
-  const widest = weeks.map((cells, week) => {
-    let best = { week, startCol: 0, span: 0 };
-    let start = 0;
-    cells.forEach((cell, col) => {
-      if (cell.spines.length > 0) start = col + 1;
-      else if (col + 1 - start > best.span) best = { week, startCol: start, span: col + 1 - start };
-    });
-    return best;
-  });
-  const first = Number(month.slice(5, 7));
-  return widest
-    .filter((spot) => spot.span >= DECOR_MIN_SPAN)
-    .sort((a, b) => b.span - a.span || a.week - b.week)
-    .slice(0, DECOR_PER_MONTH)
-    .sort((a, b) => a.week - b.week)
-    .map((spot, i) => ({ ...spot, kind: DECOR_KINDS[(first + i) % DECOR_KINDS.length] }));
 }

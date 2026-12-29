@@ -2,23 +2,45 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { LOGIN_URL } from "../api/errorMessage";
 import { todayKst } from "../shelf/date";
-import { spineColorVar, spineInkVar } from "../shelf/spineSize";
+import { cellDepth } from "../shelf/bookCase";
+import { fitDecor, type DecorKind } from "../shelf/decor";
+import { CaseCell } from "./CaseCell";
 import { LegalLinks } from "./LegalLinks";
 import { Logo } from "./Logo";
+import { OldBook } from "./OldBook";
 import { ShelfDecor } from "./ShelfDecor";
 import styles from "./StartScreen.module.css";
 
 /** 장식용 책. 제목은 모두 지어낸 것이다 (예스24 도서 정보가 아니라 출처 표기가 필요 없다) */
-type StartBook = { title: string; color: string; width: number; left?: number };
+type StartBook = { title: string; color: string; width: number; height: number };
 
-const TOP_BOOKS: StartBook[] = [
-  { title: "작은 방의 우주", color: "spine-4", width: 78, left: 9 },
-  { title: "오후 네 시의 서점", color: "spine-5", width: 96 },
-  { title: "느린 산책자", color: "spine-2", width: 86, left: 5 },
-];
-const BOTTOM_BOOKS: StartBook[] = [
-  { title: "여름의 문장들", color: "spine-1", width: 88, left: 3 },
-  { title: "바다를 건너는 법", color: "spine-3", width: 98 },
+/** 시작 화면 책장: 두 줄, 줄마다 세 칸. flex = 칸 폭의 비율 */
+type StartCell = { flex: number; decor?: DecorKind; books?: StartBook[] };
+
+const ROWS: StartCell[][] = [
+  [
+    { flex: 3, decor: "tiger" },
+    {
+      flex: 4,
+      books: [
+        { title: "작은 방의 우주", color: "spine-4", width: 26, height: 104 },
+        { title: "네 시의 서점", color: "spine-3", width: 24, height: 98 },
+        { title: "느린 산책자", color: "spine-2", width: 28, height: 106 },
+      ],
+    },
+    { flex: 2, decor: "bottle" },
+  ],
+  [
+    { flex: 2, decor: "bowl" },
+    {
+      flex: 3,
+      books: [
+        { title: "여름의 문장들", color: "spine-1", width: 28, height: 104 },
+        { title: "바다로 가는 길", color: "spine-6", width: 24, height: 100 },
+      ],
+    },
+    { flex: 3, decor: "rabbit" },
+  ],
 ];
 
 /** 로그인 전 시작 화면 (#109). 로그인하지 않은 것이 확인됐을 때만 App이 보여 준다. 선반 그림은 장식이라 읽지 않는다 */
@@ -44,18 +66,21 @@ export function StartScreen() {
         </p>
       </div>
 
-      <div className={styles.shelves} aria-hidden="true">
-        <div className={styles.shelf}>
-          <ShelfDecor kind="plant" height={78} />
-          <Books books={TOP_BOOKS} />
-        </div>
-        <div className={styles.shelf}>
-          <div className={styles.withCat}>
-            <ShelfDecor kind="cat" height={44} />
-            <Books books={BOTTOM_BOOKS} />
+      <div className={styles.case} aria-hidden="true">
+        {ROWS.map((row, r) => (
+          <div key={r} className={styles.row}>
+            {row.map((cell, i) => (
+              <CaseCell key={i} depth={cellDepth((i + 0.5) / row.length, (r + 0.5) / ROWS.length)} style={{ flex: cell.flex }}>
+                <span className={styles.inside}>
+                  {cell.decor && <ShelfDecor kind={cell.decor} height={fitDecor(cell.decor, 90, 100).height} />}
+                  {cell.books?.map((b) => (
+                    <OldBook key={b.title} title={b.title} color={b.color} width={b.width} height={b.height} />
+                  ))}
+                </span>
+              </CaseCell>
+            ))}
           </div>
-          <ShelfDecor kind="lamp" height={92} />
-        </div>
+        ))}
       </div>
 
       <div className={styles.action}>
@@ -74,26 +99,5 @@ export function StartScreen() {
         <LegalLinks />
       </div>
     </main>
-  );
-}
-
-function Books({ books }: { books: StartBook[] }) {
-  return (
-    <div className={styles.books}>
-      {books.map((b) => (
-        <span
-          key={b.title}
-          className={styles.book}
-          style={{
-            width: `${b.width}%`,
-            marginLeft: b.left === undefined ? undefined : `${b.left}%`,
-            color: spineInkVar(b.color),
-            backgroundColor: spineColorVar(b.color),
-          }}
-        >
-          {b.title}
-        </span>
-      ))}
-    </div>
   );
 }

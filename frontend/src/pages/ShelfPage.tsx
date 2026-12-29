@@ -15,7 +15,7 @@ import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf, type DayCell } from "../components/shelf/WeekShelf";
-import { decorSpots } from "../shelf/dayBooks";
+import { decorSpots } from "../shelf/bookCase";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import { parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
@@ -26,8 +26,8 @@ import styles from "./ShelfPage.module.css";
 /** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
 const READING_LIMIT = 10;
 
-/** 너비를 재기 전 책장 너비(px): 390px 화면 기준 */
-const DEFAULT_SHELF_WIDTH = 366;
+/** 너비를 재기 전 책장 안쪽 너비(px): 390px 화면 기준 */
+const DEFAULT_SHELF_WIDTH = 360;
 
 /** 처음 선택된 날: 이번 달이면 오늘, 지난 달이면 마지막 기록일, 기록이 없으면 1일 */
 function defaultSelected(month: string, today: string, data: CalendarMonth | undefined): string {
@@ -87,9 +87,9 @@ export function ShelfPage() {
   // 소품은 기록을 불러온 뒤에 놓는다 (불러오는 동안 빈 책장에 나왔다가 사라지지 않게)
   const decor = useMemo(() => (data ? decorSpots(weeks, month) : []), [data, weeks, month]);
 
-  // 책 두께를 날짜 칸에 맞추려고 책장 너비를 잰다 (칸 좌우 여백 1px씩 뺀다)
+  // 책 두께를 날짜 칸에 맞추려고 책장 안쪽 너비를 잰다 (칸 사이 틀 6px을 뺀다)
   const [weeksRef, measured] = useElementWidth<HTMLDivElement>();
-  const cellWidth = (measured || DEFAULT_SHELF_WIDTH) / 7 - 2;
+  const cellWidth = (measured || DEFAULT_SHELF_WIDTH) / 7 - 6;
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
   // 하단 + 버튼(App)이 고른 날로 기록을 시작하도록 지난 날이면 주소의 ?date=에 남긴다 (#105). 오늘·미래면 지운다.
@@ -126,56 +126,58 @@ export function ShelfPage() {
 
   return (
     <main className={styles.page}>
-      <section className={styles.monthNav}>
-        <h1 className={styles.monthTitle}>{formatMonthTitle(month)}</h1>
-        {!isCurrentMonth && (
+      <header className={styles.header}>
+        <div className={styles.monthNav}>
+          <h1 className={styles.monthTitle}>{formatMonthTitle(month)}</h1>
+          {/* 화살표보다 앞에 두어, 나타나도 화살표 자리가 움직이지 않는다 */}
+          {!isCurrentMonth && (
+            <button
+              type="button"
+              className={styles.todayButton}
+              onClick={() => {
+                setMonth(currentMonth);
+                setPicked(null);
+              }}
+            >
+              오늘
+            </button>
+          )}
+          <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
           <button
             type="button"
-            className={styles.todayButton}
-            onClick={() => {
-              setMonth(currentMonth);
-              setPicked(null);
-            }}
+            className={styles.navButton}
+            aria-label="다음 달"
+            onClick={() => moveMonth(1)}
           >
-            오늘
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
           </button>
-        )}
-        <button type="button" className={styles.navButton} aria-label="이전 달" onClick={() => moveMonth(-1)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className={styles.navButton}
-          aria-label="다음 달"
-          onClick={() => moveMonth(1)}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-            <path d="M9 6l6 6-6 6" />
-          </svg>
-        </button>
-      </section>
-
-      <p className={styles.summary}>
-        {isError ? (
-          isUnauthorized(error) ? (
-            <>
-              로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
-            </>
+        </div>
+        <p className={styles.summary}>
+          {isError ? (
+            isUnauthorized(error) ? (
+              <>
+                로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
+              </>
+            ) : (
+              errorMessage(error)
+            )
+          ) : isPending ? (
+            "책장을 불러오는 중입니다."
+          ) : line.kind === "text" ? (
+            line.text
           ) : (
-            errorMessage(error)
-          )
-        ) : isPending ? (
-          "책장을 불러오는 중입니다."
-        ) : line.kind === "text" ? (
-          line.text
-        ) : (
-          <>
-            {line.label} <b>{line.days}</b> 동안 <b>{line.books}</b>을 펼쳤습니다
-          </>
-        )}
-      </p>
+            <>
+              {line.label} <b>{line.days}</b> 동안 <b>{line.books}</b>을 펼쳤습니다
+            </>
+          )}
+        </p>
+      </header>
 
       <div className={styles.weekdays} aria-hidden="true">
         {DAY_NAMES.map((name, i) => (
@@ -191,7 +193,8 @@ export function ShelfPage() {
             key={cells[0].date}
             cells={cells}
             cellWidth={cellWidth}
-            decor={decor.find((d) => d.week === w)}
+            position={(w + 0.5) / weeks.length}
+            decor={decor.filter((d) => d.week === w)}
             today={today}
             selected={selected}
             onSelect={(date) => {

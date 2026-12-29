@@ -4,7 +4,7 @@
  * navigator·document·URL·setTimeout은 가짜로 바꿔 끼운다. 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
-import { canShareImages, downloadImage, shareImages } from "../src/shelf/saveImage.ts";
+import { canShareImages, downloadImage, downloadImages, shareImages } from "../src/shelf/saveImage.ts";
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -97,6 +97,14 @@ await check("공유하기: 그 밖의 오류(NotAllowedError 포함)는 던져�
     await assert.rejects(shareImages(files), (e: unknown) => e === error);
     assert.equal(clicked.length, 0);
   }
+});
+
+await check("모두 저장 (#142): 모든 장을 순서대로 한 번씩 내려받고 공유 시트는 열지 않는다", async () => {
+  const shared = fakeNavigator({ canShare: true });
+  const clicked = fakeDocument();
+  await downloadImages(files);
+  assert.deepEqual(clicked.map((c) => c.download), files.map((f) => f.name));
+  assert.equal(shared.length, 0);
 });
 
 console.log(`\n${passed}개 통과`);

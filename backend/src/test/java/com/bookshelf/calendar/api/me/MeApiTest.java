@@ -84,7 +84,7 @@ class MeApiTest {
 		Map<String, Object> body = jsonMapper.readValue(
 			result.getResponse().getContentAsString(StandardCharsets.UTF_8), new TypeReference<>() {
 			});
-		assertThat(body).containsOnlyKeys("id", "nickname", "shelfVisibility", "joinedAt");
+		assertThat(body).containsOnlyKeys("id", "nickname", "shelfVisibility", "joinedAt", "shelfTheme", "avatar");
 	}
 
 	@Test
