@@ -6,7 +6,7 @@
 
 **서비스**: https://doksoing.duckdns.org (카카오 로그인, 모바일 웹)
 
-![독서잉](frontend/public/og.png)
+![독서잉](frontend/public/og-v2.png)
 
 ## 주요 기능
 
