@@ -53,7 +53,7 @@ export function RecordForm({ book, date, today, onBack, onSaved }: RecordFormPro
           setDraft((d) => ({ ...d, ...patch }));
           setError(null);
         }}
-        hint="안 적어도 됩니다. 시작 쪽과 끝 쪽을 모두 적으면 읽은 만큼 책이 두꺼워집니다."
+        hint="안 적어도 됩니다."
       />
       <label className={styles.finish}>
         <input
