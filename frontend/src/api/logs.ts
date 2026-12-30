@@ -31,14 +31,16 @@ export function createLog(body: CreateLogRequest): Promise<LogResponse> {
   });
 }
 
-/** 하루 기록 수정 요청. 세 값 전체 교체 (null이면 지운다). 날짜와 책은 바꾸지 않는다 */
+/** 하루 기록 수정 요청. 쪽수·메모는 전체 교체 (null이면 지운다). 책은 바꾸지 않는다 */
 export type UpdateLogRequest = {
   startPage: number | null;
   endPage: number | null;
   memo: string | null;
+  /** 옮길 날짜 (#159). 보내지 않으면 그대로. 완독한 날의 기록이면 완독일도 함께 옮겨진다 */
+  readDate?: string;
 };
 
-/** PATCH /api/me/logs/{logId}: 내 기록의 쪽수·메모 고치기. 남의 기록·없는 기록은 404 */
+/** PATCH /api/me/logs/{logId}: 내 기록의 쪽수·메모·읽은 날짜 고치기. 남의 기록·없는 기록은 404 */
 export function updateLog(logId: number, body: UpdateLogRequest): Promise<LogResponse> {
   return api<LogResponse>(`/me/logs/${logId}`, {
     method: "PATCH",
@@ -49,4 +51,12 @@ export function updateLog(logId: number, body: UpdateLogRequest): Promise<LogRes
 /** DELETE /api/me/logs/{logId}: 내 기록 지우기 (204). 남의 기록·없는 기록은 404 */
 export function deleteLog(logId: number): Promise<void> {
   return api<void>(`/me/logs/${logId}`, { method: "DELETE" });
+}
+
+/** POST /api/me/books/{userBookId}/finished-logs: 완독한 책에 읽은 날 추가 (#159). 상태와 완독 시점은 그대로다 */
+export function addFinishedLog(userBookId: number, body: { cycleNo: number; readDate: string }): Promise<LogResponse> {
+  return api<LogResponse>(`/me/books/${userBookId}/finished-logs`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }

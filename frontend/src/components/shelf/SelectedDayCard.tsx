@@ -15,11 +15,11 @@ type SelectedDayCardProps = {
   /** 오늘 이후 날짜 (미래 달로 넘겼을 때) */
   future?: boolean;
   spines: CalendarSpine[];
-  /** 하루 기록 없이 완독해 이 날짜 칸에 꽂은 책 (#157). 하루 기록이 아니라서 고치기 버튼이 없다 */
+  /** 하루 기록 없이 완독해 이 날짜 칸에 꽂은 책 (#157). 하루 기록이 아니라서 완독한 날 고치기·읽은 날 추가만 있다 (#159) */
   finished?: ShelfBook[];
   /** 출처 표기 (캘린더 응답). 책이 있는 날에만 카드 하단에 보여 준다 */
   attribution?: BookSearchAttribution;
-  /** 기록 하나를 누르면 쪽수·메모 고치기·지우기 (#73) */
+  /** 기록 하나를 누르면 날짜·쪽수·메모 고치기·지우기 (#73, #159) */
   onEdit: (spine: CalendarSpine) => void;
   /**
    * 기록의 책이 지금 어떤 상태인지 (#93 A안). 값이 있으면 그 줄 아래에 상태 버튼을 붙이고, null이면 붙이지 않는다.
@@ -40,7 +40,7 @@ export function SelectedDayCard({ loading = false, future = false, spines, finis
     <div>
       <StatusNotice notice={notice} />
       {spines.length > 0 && (
-        <p className={styles.count}>{spines.length}권을 펼쳤습니다. 누르면 쪽수·메모를 고칠 수 있습니다.</p>
+        <p className={styles.count}>{spines.length}권을 펼쳤습니다. 누르면 날짜·쪽수·메모를 고칠 수 있습니다.</p>
       )}
       {spines.length === 0 && finished.length === 0 && (
         <p className={styles.empty}>{future ? "아직 오지 않은 날입니다." : "이날은 기록이 없습니다."}</p>
@@ -87,7 +87,7 @@ export function SelectedDayCard({ loading = false, future = false, spines, finis
           {finished.some((b) => b.finishedPrecision !== "DAY") && (
             <p className={styles.finishedNote}>읽은 날짜를 몰라 이달 책장의 한 자리에 꽂아 두었습니다.</p>
           )}
-          <YearBookCard books={finished} />
+          <YearBookCard books={finished} onChanged={setNotice} />
         </section>
       )}
       {(spines.length > 0 || finished.length > 0) && attribution && <Attribution attribution={attribution} />}

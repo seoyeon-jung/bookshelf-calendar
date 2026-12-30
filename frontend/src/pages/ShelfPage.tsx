@@ -58,7 +58,7 @@ export function ShelfPage() {
   // 열린 바텀 시트 (#61): 날짜를 누르면 그날 기록, "펼쳐둔 책" 줄을 누르면 목록.
   // ?date=로 돌아올 때는 날짜 선택만 하고 시트는 열지 않는다
   const [sheet, setSheet] = useState<"day" | "reading" | null>(null);
-  // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 쪽수·메모 고치기
+  // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 날짜·쪽수·메모 고치기
   const [editingLogId, setEditingLogId] = useState<number | null>(null);
   // 날짜 시트에서 새로 꽂을 책 (#109). 값이 있으면 같은 시트가 쪽수·메모 입력으로 바뀐다
   const [recordBook, setRecordBook] = useState<MyBookItem | null>(null);
@@ -249,6 +249,14 @@ export function ShelfPage() {
           <LogEditForm
             key={editingSpine.logId}
             spine={editingSpine}
+            date={selected}
+            today={today}
+            onMoved={(date) => {
+              // 옮긴 날을 골라 그날 목록을 보여 준다
+              setMonth(monthOf(date));
+              setPicked({ month: monthOf(date), date });
+              setEditingLogId(null);
+            }}
             onDone={() => setEditingLogId(null)}
             onBack={() => setEditingLogId(null)}
           />

@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { MyBookItem } from "../../api/myBooks";
 import { BookCard } from "../BookCard";
-import { BookStatusActions } from "../BookStatusActions";
+import { BookStatusActions, StatusNotice, type StatusNoticeValue } from "../BookStatusActions";
+import { FinishedDateActions } from "../FinishedDateActions";
 import { STATUS_LABEL, coverColorSeed, cycleText, libraryBookTitle } from "../../shelf/library";
 import { isLoggableStatus, logLinkLabel } from "../../shelf/logForm";
 import { RemoveBookAction } from "./RemoveBookAction";
@@ -13,6 +15,8 @@ import styles from "./LibraryBookSheet.module.css";
  */
 export function LibraryBookSheet({ book, onRemoved }: { book: MyBookItem; onRemoved: () => void }) {
   const cycle = cycleText(book);
+  const [notice, setNotice] = useState<StatusNoticeValue | null>(null);
+  const current = book.currentCycle;
   const title = book.bookInfo?.title ?? null;
 
   return (
@@ -35,6 +39,20 @@ export function LibraryBookSheet({ book, onRemoved }: { book: MyBookItem; onRemo
         <Link className={styles.logButton} to={`/add?book=${book.userBookId}`} aria-label={logLinkLabel(title)}>
           오늘 기록하기
         </Link>
+      )}
+      {/* 완독한 날 고치기·읽은 날 추가 (#159). 다시 읽는 중인 책의 지난 회독은 올해 책장에서 고친다 */}
+      {book.status === "DONE" && current?.finishedAt && current.finishedPrecision && (
+        <>
+          <StatusNotice notice={notice} />
+          <FinishedDateActions
+            userBookId={book.userBookId}
+            cycleNo={current.cycleNo}
+            finishedAt={current.finishedAt}
+            finishedPrecision={current.finishedPrecision}
+            title={title}
+            onChanged={setNotice}
+          />
+        </>
       )}
       {/* 상태 바꾸기 (#93). 바꾸면 목록을 다시 불러와 이 시트도 새 상태로 바뀐다 */}
       <BookStatusActions userBookId={book.userBookId} status={book.status} title={title} />
