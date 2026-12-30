@@ -15,6 +15,7 @@ import { heightLevelOf, spineColorVar, spineHeight, spineInkVar } from "../src/s
 import { cellDepth, decorSpots, weekCells } from "../src/shelf/bookCase.ts";
 import { isCharacter } from "../src/shelf/decor.ts";
 import { DAY_SPINE_HEIGHT, dayBooks, daySpine, titleBox, titleColumns } from "../src/shelf/dayBooks.ts";
+import { LINE_HEIGHT, spineTitle, titleRoom } from "../src/shelf/colorSpine.ts";
 import { buildMockMonth } from "../src/mocks/calendar.ts";
 import { miniSpineColor, monthSummary, readingPreview, summaryLine } from "../src/shelf/monthShelf.ts";
 
@@ -121,6 +122,21 @@ check("어떤 책등 폭·칸 너비든: 칸을 넘지 않음, 폭을 줄이지 
       }
     }
   }
+});
+
+check("책등 이미지가 없는 책(#155): 어떤 제목·크기든 줄이 책 폭을 넘지 않고, 들어가는 제목은 다 보인다", () => {
+  for (let width = 14; width <= 54; width++) {
+    for (const height of [100, 118, 144, 156]) {
+      for (let length = 1; length <= 40; length++) {
+        const { fontSize, lines } = spineTitle("가".repeat(length), width, height);
+        assert.ok(fontSize >= 9 && fontSize <= 13);
+        assert.ok(lines * fontSize * LINE_HEIGHT <= width, `폭 ${width}: ${fontSize}px ${lines}줄`);
+        if (length * 9 <= titleRoom(height)) assert.ok(length * fontSize <= titleRoom(height) && lines === 1);
+      }
+    }
+  }
+  assert.deepEqual(spineTitle("여름의 끝", 14, 100), { fontSize: 9, lines: 1 });
+  assert.equal(spineTitle("바다가 들리는 방에서 보낸 아주 긴 여름", 30, 144).lines, 2);
 });
 
 check("제목 줄 수: 글자가 잘리지 않게 두께에 들어가는 만큼만 (1~3줄)", () => {

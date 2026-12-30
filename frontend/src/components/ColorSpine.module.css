@@ -1,0 +1,59 @@
+.spine {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 6px;
+  overflow: hidden;
+  border-radius: 1px;
+  box-shadow: var(--shadow-spine), var(--book-shadow);
+}
+
+.reread {
+  padding-top: 3px;
+  border-top: 4px solid var(--spine-reread);
+}
+
+/* 세로 제목. line-height는 colorSpine.ts의 LINE_HEIGHT와 같아야 줄이 반만 보이지 않는다 */
+.title {
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  word-break: break-all;
+  writing-mode: vertical-rl;
+}
+
+.single {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 아래쪽 출판사 자리: 조금 다른 색 띠와 작은 표시 */
+.publisher {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.publisher::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: currentColor;
+  opacity: 0.18;
+}
+
+.publisher::after {
+  width: 5px;
+  height: 5px;
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  opacity: 0.85;
+}

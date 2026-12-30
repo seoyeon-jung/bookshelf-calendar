@@ -7,7 +7,7 @@ import type { YearShelfKey } from "../../shelf/sheet";
 import { spineColorVar } from "../../shelf/spineSize";
 import { yearSpine, type YearSpine } from "../../shelf/yearShelf";
 import { CaseCell } from "../CaseCell";
-import { OldBook } from "../OldBook";
+import { ColorSpine } from "../ColorSpine";
 import { ShelfDecor } from "../ShelfDecor";
 import { SpineImage } from "../SpineImage";
 import styles from "./YearCase.module.css";
@@ -149,7 +149,7 @@ function Book({ item, images }: { item: Item; images: ReturnType<typeof useSpine
           />
         </span>
       ) : (
-        <OldBook title={book.title} color={book.color} width={spine.width} height={spine.height} reread={reread} />
+        <ColorSpine title={book.title} color={book.color} width={spine.width} height={spine.height} reread={reread} />
       )}
       {reading && <span className={styles.ribbon} />}
     </span>
