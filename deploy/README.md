@@ -90,10 +90,10 @@ main에 병합되면 GitHub Actions가 CI와 같은 검사를 한 뒤 SSH로 접
 
 ```bash
 ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f ~/.ssh/bookshelf_deploy
-cat ~/.ssh/bookshelf_deploy.pub    # .pub(공개키)만 복사한다
+cat ~/.ssh/bookshelf_deploy.pub
 ```
 
-`.pub`이 없는 파일이 개인키다. 화면에 띄우거나 채팅, 노션, 커밋에 넣지 않는다.
+화면에 나온 공개키(`.pub`) 한 줄을 복사한다. `.pub`이 없는 파일이 개인키다. 화면에 띄우거나 채팅, 노션, 커밋에 넣지 않는다.
 
 ### 7-2. 서버에 공개키 등록 — [서버]
 
@@ -122,19 +122,24 @@ cat ~/.ssh/authorized_keys2        # restrict,command="/home/.../deploy.sh" ssh-
 
 1. [GitHub 웹] Settings > Environments > New environment > `production`
 2. [GitHub 웹] Deployment branches and tags > **Selected branches and tags** > `main`만 추가
-3. [서버] 넣을 값을 확인한다
+3. [서버] 넣을 값을 확인한다. GCP 콘솔의 SSH 창에서 실행한다 (내 컴퓨터에서 하면 다른 값이 나온다)
    ```bash
-   whoami                                                          # DEPLOY_USER
-   awk '{print "서버고정IP", $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub   # DEPLOY_KNOWN_HOSTS. 서버고정IP를 실제 IP로 바꾼다
+   whoami
+   IP=$(curl -s -H "Metadata-Flavor: Google" "http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip")
+   echo "$IP"
+   awk -v ip="$IP" '{print ip, $1, $2}' /etc/ssh/ssh_host_ed25519_key.pub
    ```
-4. [내 컴퓨터] 저장소 폴더에서 Secrets를 넣는다. 값을 물으면 붙여 넣는다
+   차례대로 `DEPLOY_USER`, `DEPLOY_HOST`(서버 고정 IP), `DEPLOY_KNOWN_HOSTS`(한 줄 전체)에 넣을 값이다
+4. [내 컴퓨터] 저장소 폴더에서 Secrets를 넣는다. 값을 물으면 붙여 넣는다. 개인키는 파일에서 바로 넣어 묻지 않는다
    ```bash
-   gh secret set DEPLOY_HOST --env production           # 서버 고정 IP (known_hosts에 쓴 것과 같게)
+   gh secret set DEPLOY_HOST --env production
    gh secret set DEPLOY_USER --env production
-   gh secret set DEPLOY_KNOWN_HOSTS --env production    # 위에서 만든 한 줄
+   gh secret set DEPLOY_KNOWN_HOSTS --env production
    gh secret set DEPLOY_SSH_KEY --env production < ~/.ssh/bookshelf_deploy
-   gh variable set DEPLOY_ENABLED --body false          # 저장소 변수. 아직 끈 상태
+   gh variable set DEPLOY_ENABLED --body false
    ```
+   `DEPLOY_ENABLED`는 Secret이 아니라 저장소 변수다. 아직 끈 상태로 둔다
+5. [내 컴퓨터] 확인: `gh secret list --env production`에 4개, `gh variable list`에 `DEPLOY_ENABLED false`
 
 ### 7-4. 끈 채로 병합하고 직접 한 번 실행
 
