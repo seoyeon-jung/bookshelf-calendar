@@ -42,7 +42,7 @@ export function SelectedDayCard({ loading = false, future = false, spines, finis
     <div>
       <StatusNotice notice={notice} />
       {spines.length > 0 && (
-        <p className={styles.count}>{spines.length}권을 펼쳤습니다. 누르면 날짜·쪽수·메모를 고칠 수 있습니다.</p>
+        <p className={styles.count}>{spines.length}권을 펼쳤습니다.</p>
       )}
       {spines.length === 0 && finished.length === 0 && (
         <p className={styles.empty}>{future ? "아직 오지 않은 날입니다." : "이날은 기록이 없습니다."}</p>
@@ -65,6 +65,8 @@ export function SelectedDayCard({ loading = false, future = false, spines, finis
                             .join(" · ")}
                         </span>
                       )}
+                      {/* 줄 전체가 버튼이지만 누를 수 있다는 것이 보이게 글자를 둔다 (#159) */}
+                      <span className={styles.editLabel}>기록 고치기</span>
                     </span>
                     {s.cycleNo >= 2 && <span className={styles.badge}>{s.cycleNo}회독</span>}
                   </button>
