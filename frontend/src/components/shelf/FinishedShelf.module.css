@@ -1,0 +1,53 @@
+/* '이달에 완독한 책' 카드. 아래 "지금 펼쳐둔 책" 카드(ReadingNowStrip)와 같은 모양 */
+.card {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 16px 12px 0;
+  padding: 16px 18px;
+  font: inherit;
+  text-align: left;
+  color: var(--color-ink);
+  background: var(--color-surface);
+  border: none;
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.title {
+  font-family: var(--font-title);
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.count,
+.note {
+  font-size: 14px;
+  color: var(--color-ink-muted);
+}
+
+.note {
+  display: block;
+  margin-top: 4px;
+}
+
+/* 책 높이 100px(DAY_SPINE_HEIGHT) + 선반 6px + 다음 줄까지 14px = 120px마다 선반 한 줄 */
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 2px;
+  align-items: flex-end;
+  padding: 0 8px 6px;
+  margin-top: 14px;
+  background: repeating-linear-gradient(transparent 0 100px, var(--color-wood) 100px 106px, transparent 106px 120px);
+}

@@ -11,17 +11,19 @@ import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { RecordForm } from "../components/log/RecordForm";
 import { RecordPicker } from "../components/log/RecordPicker";
+import { FinishedShelf } from "../components/shelf/FinishedShelf";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf, type DayCell } from "../components/shelf/WeekShelf";
+import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { decorSpots } from "../shelf/bookCase";
 import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } from "../shelf/date";
 import { parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
 import { readingStatusOf } from "../shelf/library";
-import { dayTitle } from "../shelf/sheet";
+import { dayTitle, finishedSheetTitle } from "../shelf/sheet";
 import styles from "./ShelfPage.module.css";
 
 /** 같은 시점에 READING으로 둘 수 있는 최대 권수 (도메인 규칙) */
@@ -56,7 +58,7 @@ export function ShelfPage() {
   const readingNow = useMyBooks("READING");
   // 열린 바텀 시트 (#61): 날짜를 누르면 그날 기록, "펼쳐둔 책" 줄을 누르면 목록.
   // ?date=로 돌아올 때는 날짜 선택만 하고 시트는 열지 않는다
-  const [sheet, setSheet] = useState<"day" | "reading" | null>(null);
+  const [sheet, setSheet] = useState<"day" | "reading" | "finished" | null>(null);
   // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 쪽수·메모 고치기
   const [editingLogId, setEditingLogId] = useState<number | null>(null);
   // 날짜 시트에서 새로 꽂을 책 (#109). 값이 있으면 같은 시트가 쪽수·메모 입력으로 바뀐다
@@ -113,7 +115,8 @@ export function ShelfPage() {
 
   // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반, "아직 오지 않은 달입니다."). 기록은 미래 날짜가 금지라 없다
   // 요약 권수는 서로 다른 책(userBookId) 수. 같은 책의 1·2회독도 1권 (#75)
-  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []));
+  const finishedBooks = data?.finishedBooks ?? [];
+  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []), finishedBooks.length);
   // 작은 책등 색: 서재 응답의 서버 색(달력과 같은 규칙, #77). 응답에 없을 때만 이번 달 선반 색·기존 규칙 (#75)
   const colorOf = (userBookId: number) =>
     readingNow.data?.items.find((b) => b.userBookId === userBookId)?.color ??
@@ -121,7 +124,7 @@ export function ShelfPage() {
 
   // 이 화면에 책이 하나라도 보이면 출처를 표시한다
   const attribution =
-    (data?.days.length ? data.attribution : undefined) ??
+    (data && (data.days.length > 0 || finishedBooks.length > 0) ? data.attribution : undefined) ??
     (readingNow.data?.items.length ? readingNow.data.attribution : undefined);
 
   const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
@@ -213,6 +216,8 @@ export function ShelfPage() {
         ))}
       </div>
 
+      <FinishedShelf books={finishedBooks} images={images} onOpen={() => setSheet("finished")} />
+
       {/* 책장이 첫 화면의 주인공이라 펼쳐둔 책은 책장 아래에 둔다 (사용자 피드백) */}
       {readingNow.data && (
         <ReadingNowStrip
@@ -231,6 +236,8 @@ export function ShelfPage() {
         title={
           sheet === "reading"
             ? "지금 펼쳐둔 책"
+            : sheet === "finished"
+            ? finishedSheetTitle(month)
             : recordBook
               ? (recordBook.bookInfo?.title ?? "읽은 책 꽂기")
               : dayTitle(selected)
@@ -274,6 +281,12 @@ export function ShelfPage() {
         )}
         {sheet === "day" && recordBook && (
           <RecordForm book={recordBook} date={selected} today={today} onBack={() => setRecordBook(null)} onSaved={closeSheet} />
+        )}
+        {sheet === "finished" && data && (
+          <>
+            <YearBookCard books={finishedBooks} />
+            <Attribution attribution={data.attribution} />
+          </>
         )}
         {sheet === "reading" && readingNow.data && (
           <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />

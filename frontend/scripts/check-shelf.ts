@@ -291,6 +291,14 @@ check("요약 문구: 이번 달·지난 달·기록 없음·다음 달 (합니�
   });
 });
 
+check("요약 문구(#157): 하루 기록 없이 완독만 있는 달은 완독 권수, 하루 기록이 있으면 그대로", () => {
+  const none = { recordDays: 0, bookCount: 0 };
+  assert.deepEqual(summaryLine("2026-03", "2026-12", none, 2), { kind: "text", text: "3월에는 2권을 완독했습니다." });
+  assert.deepEqual(summaryLine("2026-12", "2026-12", none, 1), { kind: "text", text: "이번 달에는 1권을 완독했습니다." });
+  assert.equal(summaryLine("2026-03", "2026-12", { recordDays: 3, bookCount: 1 }, 2).kind, "count");
+  assert.deepEqual(summaryLine("2027-01", "2026-12", none, 0), { kind: "text", text: "아직 오지 않은 달입니다." });
+});
+
 check("펼쳐둔 책 카드: 4권까지 보이고 나머지는 +N권", () => {
   const ten = Array.from({ length: 10 }, (_, i) => i + 1);
   assert.deepEqual(readingPreview(ten), { shown: [1, 2, 3, 4], more: 6 });

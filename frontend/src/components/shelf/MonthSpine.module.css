@@ -1,0 +1,10 @@
+.photo {
+  display: block;
+  overflow: hidden;
+  border-radius: 1px;
+  box-shadow: var(--book-shadow);
+}
+
+.reread {
+  border-top: 4px solid var(--spine-reread);
+}

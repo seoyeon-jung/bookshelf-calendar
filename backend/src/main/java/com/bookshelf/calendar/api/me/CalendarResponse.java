@@ -12,9 +12,11 @@ import java.util.List;
  * 출처(attribution)와 책등별 상품 상세 링크·정보 없음 사유를 더했다. 도서 정보는 응답에만 담고 저장하지 않는다.
  * @param month yyyy-MM
  * @param days 기록이 있는 날만, 날짜 오름차순
+ * @param finishedBooks 그 달에 완독했지만 그 달 하루 기록이 없는 책 (#157). 읽은 날짜를 몰라 days에 넣지 않는다. 필드는 연간 책장과 같다. 없으면 빈 배열
  * @param attribution 화면 하단 출처 표기 ("도서 정보 제공: 예스24"). 서재 목록 응답과 같은 값
  */
-public record CalendarResponse(String month, List<Day> days, Attribution attribution) {
+public record CalendarResponse(String month, List<Day> days, List<YearShelfResponse.ShelfBook> finishedBooks,
+		Attribution attribution) {
 
 	private static final String YES24_DETAIL_URL = "https://www.yes24.com/product/goods/";
 
@@ -83,8 +85,9 @@ public record CalendarResponse(String month, List<Day> days, Attribution attribu
 
 	}
 
-	static CalendarResponse from(YearMonth month, List<CalendarQueryService.Day> days) {
-		return new CalendarResponse(month.toString(), days.stream().map(Day::from).toList(),
+	static CalendarResponse from(YearMonth month, CalendarQueryService.MonthShelf shelf) {
+		return new CalendarResponse(month.toString(), shelf.days().stream().map(Day::from).toList(),
+				shelf.finishedBooks().stream().map(YearShelfResponse.ShelfBook::from).toList(),
 				MyBookListResponse.YES24_ATTRIBUTION);
 	}
 

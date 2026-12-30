@@ -27,11 +27,17 @@ export type SummaryLine =
   | { kind: "text"; text: string }
   | { kind: "count"; label: string; days: string; books: string };
 
-/** month·currentMonth는 yyyy-MM (문자열 비교로 앞뒤를 가린다) */
-export function summaryLine(month: string, currentMonth: string, summary: MonthSummary): SummaryLine {
+/**
+ * month·currentMonth는 yyyy-MM (문자열 비교로 앞뒤를 가린다)
+ * @param finished 하루 기록 없이 그 달에 완독한 권수 (#157). 하루 기록이 하나도 없을 때만 문구에 쓴다
+ */
+export function summaryLine(month: string, currentMonth: string, summary: MonthSummary, finished = 0): SummaryLine {
   const isCurrent = month === currentMonth;
   const monthName = `${Number(month.slice(5))}월에는`;
   if (month > currentMonth) return { kind: "text", text: "아직 오지 않은 달입니다." };
+  if (summary.recordDays === 0 && finished > 0) {
+    return { kind: "text", text: `${isCurrent ? "이번 달에는" : monthName} ${finished}권을 완독했습니다.` };
+  }
   if (summary.recordDays === 0) {
     return { kind: "text", text: `${isCurrent ? "이번 달에는 아직" : monthName} 기록이 없습니다.` };
   }
