@@ -10,15 +10,16 @@
 
 ## 주요 기능
 
-| 하루 기록 → 책등 | 2026 책장 | 빠른 등록 |
+| 2026 책장 | 빠른 등록 | 서재 디자인 |
 |---|---|---|
-| ![하루 기록](docs/images/01-daily-log.gif) | ![2026 책장](docs/images/02-year-shelf.gif) | ![빠른 등록](docs/images/03-quick-add.gif) |
-| 책을 고르고 쪽수·메모를 남기면 그날 칸에 책등이 꽂힙니다. 읽은 쪽수만큼 책등이 두꺼워집니다 | 올해 읽은 책이 월별 선반에 꽂힌 연간 책장 | 다 읽은 달만 고르고 검색해서 꽂기. 날짜를 몰라도 됩니다 |
+| ![1월부터 4월까지 읽은 책이 달마다 한 칸씩 꽂힌 2026 책장 공유 이미지](docs/images/07-year-shelf.png) | ![고른 책 아래에서 다 읽은 달을 1월부터 12월, 기억 안 나요 중에 고르는 화면](docs/images/08-quick-add.png) | ![책가도, 참나무 책가도, 책거리, 비단 책가도 네 가지 서재 디자인을 고르는 화면](docs/images/09-shelf-themes.png) |
+| 한 해 동안 읽은 책을 달마다 한 칸씩 꽂고, 스토리(9:16) 이미지로 저장하거나 공유합니다 | 책을 찾고 다 읽은 달만 고르면 꽂힙니다. 달이 기억나지 않아도 됩니다 | 책장 모양을 네 가지 중에서 고릅니다. 기록은 그대로입니다 |
 
-| 공유 이미지 | 서재 | 로그아웃 |
-|---|---|---|
-| ![공유 이미지](docs/images/04-share-image.gif) | ![서재](docs/images/05-library.gif) | ![로그아웃](docs/images/06-logout.gif) |
-| 2026 책장을 스토리(9:16)·피드(1:1) 이미지로 저장하거나 공유합니다. 이미지는 브라우저에서 그리고 서버로 보내지 않습니다 | 읽는 중·잠시 멈춤·완독·읽고 싶은 책을 실제 책등 이미지 책장으로 | 책장·서재 머리글에서 로그아웃 |
+공유 이미지는 브라우저에서 그리고 서버로 보내지 않습니다. 책이 많으면 여러 장으로 나눕니다.
+
+- **하루 기록**: 책을 고르면 그날 칸에 책등이 꽂힙니다. 읽은 쪽수와 메모는 적고 싶을 때만 적습니다
+- **서재**: 읽는 중·잠시 멈춤·완독·읽고 싶은 책을 상태별로 모아 봅니다
+- **완독한 날 고치기**: 날짜, 달만, 기억 안 나요 중 하나로 언제든 고칩니다. 하루 기록의 읽은 날짜도 옮길 수 있습니다
 
 ## 기술 스택
 
@@ -46,7 +47,7 @@ Spring Boot ──── MySQL 8
    └── YES24 도서 API (+ Caffeine 메모리 캐시)
 ```
 
-GCP VM 한 대에서 `docker compose`로 세 컨테이너(caddy, backend, mysql)를 실행합니다. 외부에는 Caddy의 80/443만 열려 있습니다.
+GCP VM 한 대에서 `docker compose`로 세 컨테이너(caddy, backend, mysql)를 실행합니다. 서비스 포트는 Caddy의 80/443만 외부에 열고, backend와 MySQL은 컨테이너끼리만 통신합니다.
 
 ## 고민한 것
 
@@ -76,9 +77,11 @@ cd ../frontend && npm ci && npm run dev
 
 ## 배포
 
-[`deploy/README.md`](deploy/README.md): GCP VM 준비 → DuckDNS → Docker → `deploy/.env` → 카카오 Redirect URI 등록 → `docker compose -f deploy/docker-compose.yml up -d --build`
+[`deploy/README.md`](deploy/README.md): GCP VM 준비 → DuckDNS → Docker → `deploy/.env` → 카카오 Redirect URI 등록 → 첫 실행
 
-배포 브랜치는 `main`입니다. `develop`에서 검증한 뒤 PR로 올리고 서버에서 `git pull` 후 다시 빌드합니다.
+배포 브랜치는 `main`입니다. `develop`에서 검증한 뒤 PR로 올리고, 서버에서 [`deploy/deploy.sh`](deploy/deploy.sh)를 실행합니다. DB 백업 → 코드 받기 → 이미지 빌드 → 교체 → 응답 확인을 차례로 하고, 하나라도 실패하면 멈춥니다.
+
+`main`에 병합하면 GitHub Actions가 같은 스크립트를 실행하는 자동 배포도 준비해 두었지만, 아직 켜지 않았습니다.
 
 ## 문서
 
