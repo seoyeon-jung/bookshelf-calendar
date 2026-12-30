@@ -161,6 +161,64 @@ public class ReadingLogService {
 		return Saved.from(saved);
 	}
 
+	/**
+	 * 이미 완독한 회독에 읽은 날을 추가한다 (#159). 상태와 완독 시점은 바꾸지 않는다.
+	 * 기록하기({@link #create})와 나눈 이유: 기록하기는 DONE 책을 409로 막아, 완독한 줄 모르는 오래된 화면이 끝난 회독에 기록하지 않게 한다.
+	 * <p>
+	 * 기록을 새로 넣는 경로는 모두 users 행 락 아래라 여기서 본 중복 여부가 커밋까지 유지된다.
+	 * @throws BusinessException FUTURE_READ_DATE, NOT_FOUND(없는 책·남의 책·없는 회독), CYCLE_NOT_FINISHED,
+	 * READ_DATE_BEFORE_PREVIOUS_CYCLE, READ_DATE_AFTER_FINISH, CYCLE_ORDER_CONFLICT, LOG_ALREADY_EXISTS
+	 */
+	@Transactional
+	public Saved addToFinished(Long memberId, Long userBookId, int cycleNo, LocalDate readDate, Content content) {
+		checkNotFuture(readDate);
+		Content normalized = content.normalized();
+		lockMember(memberId);
+		UserBook userBook = userBookRepository.findOwnedForUpdate(userBookId, memberId)
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		ReadingCycle cycle = readingCycleRepository.findByUserBookIdAndCycleNo(userBook.getId(), cycleNo)
+			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (cycle.getFinishedAt() == null) {
+			throw new BusinessException(ErrorCode.CYCLE_NOT_FINISHED);
+		}
+		checkAfterPreviousCycle(userBook.getId(), cycle, readDate);
+		checkNotAfterFinish(cycle, readDate);
+		checkBeforeNextCycle(cycle, readDate);
+		if (readingLogRepository.existsByCycleIdAndReadDate(cycle.getId(), readDate)) {
+			throw new BusinessException(ErrorCode.LOG_ALREADY_EXISTS);
+		}
+		// 회독 UPDATE를 기록 INSERT보다 먼저 (클래스 주석의 순서)
+		readingCycleRepository.pullStartedAt(cycle.getId(), readDate);
+		if (normalized.endPage() != null) {
+			readingCycleRepository.raiseCurrentPage(cycle.getId(), normalized.endPage());
+		}
+		return Saved.from(readingLogRepository.saveAndFlush(ReadingLog.create(cycle, readDate,
+				normalized.startPage(), normalized.endPage(), normalized.memo())));
+	}
+
+	private void checkNotFuture(LocalDate readDate) {
+		if (readDate.isAfter(LocalDate.now(clock))) {
+			throw new BusinessException(ErrorCode.FUTURE_READ_DATE);
+		}
+	}
+
+	/** 끝난 회독의 기록은 완독 시점보다 늦을 수 없다. 달만·해만 아는 완독은 그 달·그 해의 마지막 날까지 */
+	private static void checkNotAfterFinish(ReadingCycle cycle, LocalDate readDate) {
+		if (cycle.getFinishedAt() != null && readDate.isAfter(cycle.getFinishedOn().latest())) {
+			throw new BusinessException(ErrorCode.READ_DATE_AFTER_FINISH);
+		}
+	}
+
+	/** 다시 읽기 시작한 날보다 늦은 날짜는 앞 회독에 넣을 수 없다 (시작한 그날은 허용) */
+	private void checkBeforeNextCycle(ReadingCycle cycle, LocalDate readDate) {
+		readingCycleRepository.findByUserBookIdAndCycleNo(cycle.getUserBook().getId(), cycle.getCycleNo() + 1)
+			.map(ReadingCycle::getStartedAt)
+			.filter(readDate::isAfter)
+			.ifPresent(nextStartedAt -> {
+				throw new BusinessException(ErrorCode.CYCLE_ORDER_CONFLICT);
+			});
+	}
+
 	/** users 행을 쓰기 잠금한다 (트랜잭션의 첫 쿼리로 부른다) */
 	private void lockMember(Long memberId) {
 		// 행이 없으면 다른 기기에서 탈퇴한 뒤의 요청이다 (#124)
@@ -199,22 +257,64 @@ public class ReadingLogService {
 		}
 	}
 
-	/**
-	 * 쪽수·메모 전체 교체 (보내지 않았거나 null이면 지움). 날짜와 책은 바꾸지 않는다. 상태와 관계없이 허용한다.
-	 * @throws BusinessException NOT_FOUND(없는 id·남의 id)
-	 */
+	/** 쪽수·메모만 고친다 (날짜는 그대로) */
 	@Transactional
 	public Saved update(Long memberId, Long logId, Content content) {
+		return update(memberId, logId, null, content);
+	}
+
+	/**
+	 * 쪽수·메모 전체 교체 (보내지 않았거나 null이면 지움) + 읽은 날짜 옮기기 (#159). 책은 바꾸지 않는다. 상태와 관계없이 허용한다.
+	 * @param readDate 옮길 날짜. null이면 날짜를 바꾸지 않는다
+	 * @throws BusinessException NOT_FOUND(없는 id·남의 id), 날짜를 옮길 때 {@link #move}의 예외
+	 */
+	@Transactional
+	public Saved update(Long memberId, Long logId, LocalDate readDate, Content content) {
+		if (readDate != null) {
+			checkNotFuture(readDate);
+		}
 		Content normalized = content.normalized();
 		// users 행 락 (첫 쿼리, #28). 서재 삭제와 한 줄로 서고, 아래 기록 조회의 스냅샷이 락 뒤에 만들어진다
 		lockMember(memberId);
 		ReadingLog readingLog = readingLogRepository.findWithCycleByIdAndUserId(logId, memberId)
 			.orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+		if (readDate != null && !readDate.equals(readingLog.getReadDate())) {
+			move(readingLog, readDate);
+		}
 		readingLog.update(normalized.startPage(), normalized.endPage(), normalized.memo());
 		if (normalized.endPage() != null) {
 			readingCycleRepository.raiseCurrentPage(readingLog.getCycle().getId(), normalized.endPage());
 		}
 		return Saved.from(readingLog);
+	}
+
+	/**
+	 * 기록을 다른 날로 옮긴다 (#159). 완독한 날(DAY)의 기록이면 완독일도 함께 옮긴다 (두 책장의 날짜가 어긋나지 않게).
+	 * 이른 날로 옮기면 시작일도 앞당긴다. 회독과 기록을 바꾸는 경로는 모두 users 행 락 아래라 여기서 확인한 값이 커밋까지 유지된다
+	 * (기록 삭제만 락이 없지만, 기록이 줄어드는 것은 이 규칙들을 깨지 않는다).
+	 * @throws BusinessException READ_DATE_BEFORE_PREVIOUS_CYCLE, CYCLE_ORDER_CONFLICT, LOG_ALREADY_EXISTS,
+	 * READ_DATE_AFTER_FINISH, FINISH_BEFORE_LAST_LOG(완독일이 함께 옮겨지는데 더 늦은 기록이 있음)
+	 */
+	private void move(ReadingLog readingLog, LocalDate readDate) {
+		ReadingCycle cycle = readingLog.getCycle();
+		checkAfterPreviousCycle(cycle.getUserBook().getId(), cycle, readDate);
+		checkBeforeNextCycle(cycle, readDate);
+		if (readingLogRepository.existsByCycleIdAndReadDate(cycle.getId(), readDate)) {
+			throw new BusinessException(ErrorCode.LOG_ALREADY_EXISTS);
+		}
+		if (FinishedOn.ofDay(readingLog.getReadDate()).equals(cycle.getFinishedOn())) {
+			if (readingLogRepository.findLastReadDateExcept(cycle.getId(), readingLog.getId())
+				.filter(last -> last.isAfter(readDate))
+				.isPresent()) {
+				throw new BusinessException(ErrorCode.FINISH_BEFORE_LAST_LOG);
+			}
+			cycle.finish(readDate);
+		}
+		else {
+			checkNotAfterFinish(cycle, readDate);
+		}
+		readingCycleRepository.pullStartedAt(cycle.getId(), readDate);
+		readingLog.moveTo(readDate);
 	}
 
 	/**

@@ -1,6 +1,8 @@
 package com.bookshelf.calendar.api.me;
 
 import com.bookshelf.calendar.auth.LoginMember;
+import com.bookshelf.calendar.domain.reading.ReadingLogService;
+import com.bookshelf.calendar.domain.userbook.FinishedDateService;
 import com.bookshelf.calendar.domain.userbook.ShelfQueryService;
 import com.bookshelf.calendar.domain.userbook.UserBookDeleteService;
 import com.bookshelf.calendar.domain.userbook.UserBookService;
@@ -34,6 +36,8 @@ public class MyBookController {
 	private final ShelfQueryService shelfQueryService;
 	private final UserBookStatusService userBookStatusService;
 	private final UserBookDeleteService userBookDeleteService;
+	private final FinishedDateService finishedDateService;
+	private final ReadingLogService readingLogService;
 
 	/** 내 서재 목록. status를 생략하면 전체, 최근 담은 순 최대 100권 */
 	@GetMapping("/api/me/books")
@@ -89,6 +93,23 @@ public class MyBookController {
 	public ChangeStatusResponse reread(@AuthenticationPrincipal LoginMember loginMember,
 			@PathVariable Long userBookId) {
 		return ChangeStatusResponse.from(userBookStatusService.reread(loginMember.memberId(), userBookId));
+	}
+
+	/** 완독한 날 고치기 (#159). 상태와 하루 기록은 그대로다. 없는 id와 남의 id는 모두 404 */
+	@PatchMapping("/api/me/books/{userBookId}/finished")
+	public ChangeFinishedResponse changeFinished(@AuthenticationPrincipal LoginMember loginMember,
+			@PathVariable Long userBookId, @Valid @RequestBody ChangeFinishedRequest request) {
+		return ChangeFinishedResponse.from(finishedDateService.change(loginMember.memberId(), userBookId,
+				request.cycleNo(), request.finishedOn()));
+	}
+
+	/** 완독한 책에 읽은 날 추가 (#159). 상태와 완독 시점은 그대로다. 없는 id와 남의 id는 모두 404 */
+	@PostMapping("/api/me/books/{userBookId}/finished-logs")
+	public ResponseEntity<LogResponse> addFinishedLog(@AuthenticationPrincipal LoginMember loginMember,
+			@PathVariable Long userBookId, @Valid @RequestBody AddFinishedLogRequest request) {
+		ReadingLogService.Saved saved = readingLogService.addToFinished(loginMember.memberId(), userBookId,
+				request.cycleNo(), request.readDate(), request.content());
+		return ResponseEntity.status(HttpStatus.CREATED).body(LogResponse.from(saved));
 	}
 
 	/** 삭제 미리보기 (기획서 4.2, #28): 함께 지워질 기록·회독 수. 없는 id와 남의 id는 모두 404 */

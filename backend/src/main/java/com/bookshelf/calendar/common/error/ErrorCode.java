@@ -37,6 +37,12 @@ public enum ErrorCode {
 	READ_DATE_BEFORE_PREVIOUS_CYCLE(HttpStatus.BAD_REQUEST, "READ_DATE_BEFORE_PREVIOUS_CYCLE", "이전 회독을 마친 날보다 앞선 날짜에는 기록할 수 없어요."),
 	/** 기록하면서 완독(#94): 완독일(기록 날짜)이 같은 회독의 마지막 기록보다 앞섬. 완독 뒤에 기록이 남지 않게 */
 	FINISH_BEFORE_LAST_LOG(HttpStatus.CONFLICT, "FINISH_BEFORE_LAST_LOG", "이 회독의 마지막 기록보다 앞선 날에는 완독할 수 없어요."),
+	/** 완독한 날 고치기·완독한 책에 읽은 날 추가(#159)인데 그 회독이 아직 끝나지 않음 */
+	CYCLE_NOT_FINISHED(HttpStatus.CONFLICT, "CYCLE_NOT_FINISHED", "완독한 책에서만 할 수 있어요."),
+	/** 끝난 회독의 기록 날짜가 완독 시점보다 늦음 (#159). 완독 뒤에 기록이 남지 않게 */
+	READ_DATE_AFTER_FINISH(HttpStatus.CONFLICT, "READ_DATE_AFTER_FINISH", "완독한 날보다 늦은 날짜에는 기록할 수 없어요."),
+	/** 고친 날짜가 앞뒤 회독과 순서가 뒤바뀜 (#159) */
+	CYCLE_ORDER_CONFLICT(HttpStatus.CONFLICT, "CYCLE_ORDER_CONFLICT", "앞뒤 회독과 날짜 순서가 맞지 않아요."),
 	/** 외부 도서 API 호출 한도 초과. 사용자 잘못이 아니라 서버 쪽 예산 소진이라 429가 아니라 503 */
 	BOOK_SEARCH_RATE_LIMITED(HttpStatus.SERVICE_UNAVAILABLE, "BOOK_SEARCH_RATE_LIMITED", "도서 검색이 잠시 많습니다. 잠시 후 다시 시도해 주세요."),
 	/** 외부 도서 API 장애 (타임아웃·연결 실패·5xx) */

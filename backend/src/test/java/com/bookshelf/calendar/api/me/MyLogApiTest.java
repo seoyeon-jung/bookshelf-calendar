@@ -502,8 +502,8 @@ class MyLogApiTest {
 			.andExpect(jsonPath("$.endPage").value(40))
 			.andExpect(jsonPath("$.memo").value("고친 메모"));
 
-		// 보내지 않은 필드는 지운다 (전체 교체). 요청에 날짜·책을 넣어도 무시된다
-		patchLog(me, logId, "{\"endPage\":45,\"readDate\":\"2026-11-01\",\"userBookId\":999}")
+		// 보내지 않은 필드는 지운다 (전체 교체). 날짜는 보내지 않으면 그대로고(#159), 책은 넣어도 무시된다
+		patchLog(me, logId, "{\"endPage\":45,\"userBookId\":999}")
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.startPage").doesNotExist())
 			.andExpect(jsonPath("$.memo").doesNotExist())
