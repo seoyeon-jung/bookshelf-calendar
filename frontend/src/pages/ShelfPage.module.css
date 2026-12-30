@@ -97,8 +97,6 @@
 }
 
 /* 그날 기록 시트의 "이 날 읽은 책 기록하기" */
-.moreHeading {
-  margin: 20px 0 0;
-  font-size: 17px;
-  font-weight: 800;
+.find {
+  margin-top: 12px;
 }

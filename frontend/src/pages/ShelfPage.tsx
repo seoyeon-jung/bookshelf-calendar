@@ -3,14 +3,12 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
-import type { MyBookItem } from "../api/myBooks";
 import { useMyBooks } from "../api/useMyBooks";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { useSpineImages } from "../hooks/useSpineImages";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
-import { RecordForm } from "../components/log/RecordForm";
-import { RecordPicker } from "../components/log/RecordPicker";
+import { FindBookLink } from "../components/log/RecordPicker";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
@@ -60,8 +58,6 @@ export function ShelfPage() {
   const [sheet, setSheet] = useState<"day" | "reading" | null>(null);
   // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 날짜·쪽수·메모 고치기
   const [editingLogId, setEditingLogId] = useState<number | null>(null);
-  // 날짜 시트에서 새로 꽂을 책 (#109). 값이 있으면 같은 시트가 쪽수·메모 입력으로 바뀐다
-  const [recordBook, setRecordBook] = useState<MyBookItem | null>(null);
 
   // + 버튼 팝업에서 꽂으면(App) 이 화면이 떠 있는 채로 주소만 바뀐다. 표시가 새로 오면 그 날을 다시 고른다 (렌더 중 상태 조정, effect 없이)
   const recordedAt = (useLocation().state as { recordedAt?: number } | null)?.recordedAt;
@@ -115,7 +111,6 @@ export function ShelfPage() {
   const closeSheet = () => {
     setSheet(null);
     setEditingLogId(null);
-    setRecordBook(null);
   };
   const isCurrentMonth = month === currentMonth;
 
@@ -215,7 +210,6 @@ export function ShelfPage() {
               if (target !== month) setMonth(target);
               setPicked({ month: target, date });
               setEditingLogId(null);
-              setRecordBook(null);
               setSheet("day");
             }}
           />
@@ -240,9 +234,7 @@ export function ShelfPage() {
         title={
           sheet === "reading"
             ? "지금 펼쳐둔 책"
-            : recordBook
-              ? (recordBook.bookInfo?.title ?? "읽은 책 꽂기")
-              : dayTitle(selected)
+            : dayTitle(selected)
         }
       >
         {sheet === "day" && editingSpine && (
@@ -261,7 +253,7 @@ export function ShelfPage() {
             onBack={() => setEditingLogId(null)}
           />
         )}
-        {sheet === "day" && !editingSpine && !recordBook && (
+        {sheet === "day" && !editingSpine && (
           <SelectedDayCard
             loading={isPending}
             future={selected > today}
@@ -274,25 +266,11 @@ export function ShelfPage() {
             statusOf={(spine) => readingStatusOf(readingNow.data?.items ?? [], spine.userBookId, spine.cycleNo)}
           />
         )}
-        {/* 고른 날로 바로 기록하기 (#106, #109). 기록을 불러왔고 미래가 아닐 때만. 이미 꽂은 책은 위 목록에 있어 뺀다 */}
-        {sheet === "day" && !editingSpine && !recordBook && data && selected <= today && readingNow.data && (
-          <>
-            <h3 className={styles.moreHeading}>{daySpines.length > 0 ? "더 꽂기" : "읽은 책 꽂기"}</h3>
-            <RecordPicker
-              books={readingNow.data.items}
-              spines={daySpines}
-              hideLogged
-              date={selected}
-              today={today}
-              onPick={setRecordBook}
-            />
-            {daySpines.length === 0 && dayFinished.length === 0 && readingNow.data.items.length > 0 && (
-              <Attribution attribution={readingNow.data.attribution} />
-            )}
-          </>
-        )}
-        {sheet === "day" && recordBook && (
-          <RecordForm book={recordBook} date={selected} today={today} onBack={() => setRecordBook(null)} onSaved={closeSheet} />
+        {/* 고른 날로 기록하기. 책 목록은 두지 않고 기록 화면에서 고른다 (#159). 미래 날짜에는 없다 */}
+        {sheet === "day" && !editingSpine && data && selected <= today && (
+          <div className={styles.find}>
+            <FindBookLink date={selected} today={today} />
+          </div>
         )}
         {sheet === "reading" && readingNow.data && (
           <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />
