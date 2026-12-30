@@ -21,6 +21,8 @@ type SelectedDayCardProps = {
   attribution?: BookSearchAttribution;
   /** 기록 하나를 누르면 날짜·쪽수·메모 고치기·지우기 (#73, #159) */
   onEdit: (spine: CalendarSpine) => void;
+  /** 완독한 날을 고쳤을 때 시트를 닫는다 (#159) */
+  onSaved: () => void;
   /**
    * 기록의 책이 지금 어떤 상태인지 (#93 A안). 값이 있으면 그 줄 아래에 상태 버튼을 붙이고, null이면 붙이지 않는다.
    * 달력 응답에는 책 상태가 없어서 화면이 "읽는 중" 목록과 맞춰 정한다
@@ -32,7 +34,7 @@ type SelectedDayCardProps = {
  * 날짜를 누르면 열리는 바텀 시트(#61)의 내용: 그날 펼친 책 목록, 기록이 없으면 안내 문구.
  * 날짜 제목("12월 5일 (토)")은 시트 머리에 있다. 기록 줄은 버튼이고, 예스24 링크는 버튼 밖에 둔다 (버튼 안 링크 금지)
  */
-export function SelectedDayCard({ loading = false, future = false, spines, finished = [], attribution, onEdit, statusOf }: SelectedDayCardProps) {
+export function SelectedDayCard({ loading = false, future = false, spines, finished = [], attribution, onEdit, onSaved, statusOf }: SelectedDayCardProps) {
   // 상태를 바꾸면 그 줄의 버튼이 사라지므로(읽는 중이 아니게 됨) 결과 문구는 목록 밖(여기)에 둔다 (#93)
   const [notice, setNotice] = useState<StatusNoticeValue | null>(null);
   if (loading) return <p className={styles.empty}>불러오는 중입니다.</p>;
@@ -87,7 +89,7 @@ export function SelectedDayCard({ loading = false, future = false, spines, finis
           {finished.some((b) => b.finishedPrecision !== "DAY") && (
             <p className={styles.finishedNote}>읽은 날짜를 몰라 이달 책장의 한 자리에 꽂아 두었습니다.</p>
           )}
-          <YearBookCard books={finished} onChanged={setNotice} />
+          <YearBookCard books={finished} onSaved={onSaved} onChanged={setNotice} />
         </section>
       )}
       {(spines.length > 0 || finished.length > 0) && attribution && <Attribution attribution={attribution} />}

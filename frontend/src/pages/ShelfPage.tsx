@@ -251,11 +251,11 @@ export function ShelfPage() {
             spine={editingSpine}
             date={selected}
             today={today}
-            onMoved={(date) => {
-              // 옮긴 날을 골라 그날 목록을 보여 준다
+            onSaved={(date) => {
+              // 시트를 닫고, 날짜를 옮겼으면 옮긴 날이 있는 달을 보여 준다
               setMonth(monthOf(date));
               setPicked({ month: monthOf(date), date });
-              setEditingLogId(null);
+              closeSheet();
             }}
             onDone={() => setEditingLogId(null)}
             onBack={() => setEditingLogId(null)}
@@ -269,6 +269,7 @@ export function ShelfPage() {
             finished={dayFinished}
             attribution={data?.attribution}
             onEdit={(spine) => setEditingLogId(spine.logId)}
+            onSaved={closeSheet}
             // 읽는 중인 회독의 기록에만 상태 버튼 (#93 A안). 잠시 멈춤·완독 책은 서재에서 바꾼다
             statusOf={(spine) => readingStatusOf(readingNow.data?.items ?? [], spine.userBookId, spine.cycleNo)}
           />

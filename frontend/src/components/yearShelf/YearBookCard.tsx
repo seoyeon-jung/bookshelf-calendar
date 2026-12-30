@@ -9,7 +9,9 @@ import styles from "./YearBookCard.module.css";
 type YearBookCardProps = {
   books: ShelfBook[];
   reading?: ReadingBook[];
-  /** 날짜를 고친 결과 문구를 부모가 보여 줄 때 넘긴다 (#159). 고친 뒤 이 목록이 사라질 수 있는 날짜 시트용 */
+  /** 완독한 날을 고쳤을 때 시트를 닫는다 (#159) */
+  onSaved: () => void;
+  /** 읽은 날을 추가한 결과 문구를 부모가 보여 줄 때 넘긴다 (#159). 추가한 뒤 이 목록이 사라질 수 있는 날짜 시트용 */
   onChanged?: (notice: StatusNoticeValue) => void;
 };
 
@@ -23,8 +25,7 @@ const titleOf = (b: { title: string | null; bookInfoUnavailableReason: string | 
  * 선반을 누르면 열리는 바텀 시트(#61)의 내용: 그 선반에 꽂힌 책 목록 (제목, 완독 시점, 회독, 예스24 링크).
  * 제목("3월")은 시트 머리에 있다. 출처는 시트 하단에 부모가 둔다
  */
-export function YearBookCard({ books, reading = [], onChanged }: YearBookCardProps) {
-  // 고친 책은 다른 달로 옮겨져 목록에서 빠지므로 결과 문구는 목록 밖에 둔다
+export function YearBookCard({ books, reading = [], onSaved, onChanged }: YearBookCardProps) {
   const [notice, setNotice] = useState<StatusNoticeValue | null>(null);
   return (
     <div>
@@ -53,6 +54,7 @@ export function YearBookCard({ books, reading = [], onChanged }: YearBookCardPro
                 finishedAt={b.finishedAt}
                 finishedPrecision={b.finishedPrecision}
                 title={b.title}
+                onSaved={onSaved}
                 onChanged={onChanged ?? setNotice}
               />
             </li>

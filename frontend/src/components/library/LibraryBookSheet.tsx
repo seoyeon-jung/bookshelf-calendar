@@ -13,7 +13,7 @@ import styles from "./LibraryBookSheet.module.css";
  * 서재 책등을 눌렀을 때 바텀 시트 내용 (#77): 표지·제목·상태·N회독, 예스24 상품 링크(BookCard),
  * 읽는 중·잠시 멈춤이면 "오늘 기록하기"(/add?book=, #68과 같은 동작)
  */
-export function LibraryBookSheet({ book, onRemoved }: { book: MyBookItem; onRemoved: () => void }) {
+export function LibraryBookSheet({ book, onSaved, onRemoved }: { book: MyBookItem; onSaved: () => void; onRemoved: () => void }) {
   const cycle = cycleText(book);
   const [notice, setNotice] = useState<StatusNoticeValue | null>(null);
   const current = book.currentCycle;
@@ -50,6 +50,7 @@ export function LibraryBookSheet({ book, onRemoved }: { book: MyBookItem; onRemo
             finishedAt={current.finishedAt}
             finishedPrecision={current.finishedPrecision}
             title={title}
+            onSaved={onSaved}
             onChanged={setNotice}
           />
         </>

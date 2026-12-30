@@ -135,10 +135,11 @@ export function YearShelfPage() {
         {data && sheet?.kind === "shelf" && (
           <>
             {sheet.key === "someday" ? (
-              <YearBookCard books={data.someday} />
+              <YearBookCard books={data.someday} onSaved={() => setSheet(null)} />
             ) : (
               <YearBookCard
                 books={data.months.find((m) => m.month === sheet.key)?.books ?? []}
+                onSaved={() => setSheet(null)}
                 reading={sheet.key === 12 ? data.reading : []}
               />
             )}

@@ -4,7 +4,6 @@ import { useAddFinishedLog, useChangeFinished } from "../api/useEditLog";
 import { formatMonthDay, todayKst } from "../shelf/date";
 import {
   draftFromFinished,
-  finishedChangedText,
   finishedMonths,
   finishedValue,
   finishedYears,
@@ -22,7 +21,9 @@ type FinishedDateActionsProps = {
   finishedPrecision: "DAY" | "MONTH" | "YEAR";
   /** 스크린리더용 책 제목. 없으면 "이 책" */
   title: string | null;
-  /** 결과 문구. 고치면 책이 다른 날·달로 옮겨져 이 컴포넌트가 사라질 수 있어 부모가 보여 준다 */
+  /** 완독한 날을 고쳤을 때. 부모가 시트를 닫아 책이 옮겨진 책장을 보여 준다 */
+  onSaved: () => void;
+  /** 읽은 날을 추가한 결과 문구. 추가하면 책이 그날로 옮겨져 이 컴포넌트가 사라질 수 있어 부모가 보여 준다 */
   onChanged: (notice: StatusNoticeValue) => void;
 };
 
@@ -33,17 +34,14 @@ const PRECISIONS = [
 ] as const;
 
 /** 완독한 책의 날짜 고치기 (#159): 완독한 날 고치기, 읽은 날 추가. 책장·올해 책장·서재 시트가 함께 쓴다 */
-export function FinishedDateActions({ userBookId, cycleNo, finishedAt, finishedPrecision, title, onChanged }: FinishedDateActionsProps) {
+export function FinishedDateActions({ userBookId, cycleNo, finishedAt, finishedPrecision, title, onSaved, onChanged }: FinishedDateActionsProps) {
   const [open, setOpen] = useState<"finished" | "read" | null>(null);
   const [draft, setDraft] = useState<FinishedDraft>(() => draftFromFinished(finishedAt, finishedPrecision));
   const [readDate, setReadDate] = useState("");
   const today = todayKst();
   const latest = latestReadDate(finishedAt, finishedPrecision, today);
-  const change = useChangeFinished((value) => {
-    setOpen(null);
-    onChanged({ text: finishedChangedText(value) });
-  });
-  // 여러 날을 이어서 넣을 수 있게 추가한 뒤에도 열어 둔다
+  const change = useChangeFinished(onSaved);
+  // 여러 날을 이어서 넣을 수 있게 추가한 뒤에는 시트를 닫지 않는다
   const add = useAddFinishedLog((date) => {
     setReadDate("");
     onChanged({ text: `${formatMonthDay(date)}을 읽은 날로 추가했습니다.` });

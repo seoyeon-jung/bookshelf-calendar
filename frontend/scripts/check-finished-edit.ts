@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import {
   dateEditErrorText,
   draftFromFinished,
-  finishedChangedText,
   finishedMonths,
   finishedValue,
   finishedYears,
@@ -55,10 +54,7 @@ check("읽은 날 상한: 완독한 날, 그 달 말일, 그 해 마지막 날. 
   assert.equal(latestReadDate("2026-01-01", "YEAR", TODAY), TODAY);
 });
 
-check("결과 문구에 연도가 있고, 모르는 오류 코드는 공통 문구로 넘긴다", () => {
-  assert.equal(finishedChangedText({ finishedDate: "2025-03-14" }), "2025년 3월 14일 완독으로 고쳤습니다.");
-  assert.equal(finishedChangedText({ finishedMonth: "2025-03" }), "2025년 3월 완독으로 고쳤습니다.");
-  assert.equal(finishedChangedText({ finishedYear: 2025 }), "2025년 완독으로 고쳤습니다.");
+check("날짜 오류는 이유를 알려 주고, 모르는 오류 코드는 공통 문구로 넘긴다", () => {
   for (const code of ["FINISH_BEFORE_LAST_LOG", "READ_DATE_AFTER_FINISH", "CYCLE_ORDER_CONFLICT", "CYCLE_NOT_FINISHED"]) {
     assert.ok(dateEditErrorText(code), code);
   }

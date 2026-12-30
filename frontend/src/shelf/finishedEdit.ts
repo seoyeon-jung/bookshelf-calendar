@@ -2,7 +2,7 @@
  * 완독한 날 고치기·완독한 책에 읽은 날 추가의 입력 계산 (#159). 날짜는 "yyyy-MM-dd", 오늘은 todayKst()로 받는다.
  * (Node 확인 스크립트에서도 import하므로 화면 코드를 import하지 않는다)
  */
-import { formatMonthDay, daysInMonth } from "./date.ts";
+import { daysInMonth } from "./date.ts";
 import { selectableMonths } from "./quickDone.ts";
 import { yearOf } from "./year.ts";
 
@@ -48,13 +48,6 @@ export function finishedValue(draft: FinishedDraft, today: string): FinishedValu
     case "YEAR":
       return { finishedYear: Number(draft.year) };
   }
-}
-
-/** 고친 뒤 알림. 다른 해로도 고칠 수 있어 연도를 함께 적는다 */
-export function finishedChangedText(value: FinishedValue): string {
-  if ("finishedDate" in value) return `${value.finishedDate.slice(0, 4)}년 ${formatMonthDay(value.finishedDate)} 완독으로 고쳤습니다.`;
-  if ("finishedMonth" in value) return `${value.finishedMonth.slice(0, 4)}년 ${Number(value.finishedMonth.slice(5))}월 완독으로 고쳤습니다.`;
-  return `${value.finishedYear}년 완독으로 고쳤습니다.`;
 }
 
 /** 읽은 날로 추가할 수 있는 가장 늦은 날: 완독 시점(달만 알면 말일, 해만 알면 12월 31일)과 오늘 중 이른 날 */
