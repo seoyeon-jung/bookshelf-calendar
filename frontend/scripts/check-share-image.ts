@@ -152,6 +152,7 @@ function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
         assert.ok(inside(b, s.body), `${at} ${s.key}: 책이 칸 밖`);
         if (b.bookmark) assert.ok(inside(b.bookmark, s.body), `${at} ${s.key}: 책갈피가 칸 밖`);
         if (n > 0) assert.ok(b.x >= right(s.books[n - 1]), `${at} ${s.key}: 책끼리 겹침`);
+        if (!b.spineUrl) assert.ok(b.w <= b.h * 0.15, `${at} ${s.key}: 색 책이 실제 책등보다 두꺼움`);
         if (b.title) {
           const { box, fontPx, chars } = b.title;
           assert.ok(fontPx >= TITLE_MIN, `${at} ${s.key}: 글자가 하한 아래`);
@@ -269,7 +270,7 @@ check("다시 읽은 책은 금색, 지금 읽는 책은 12월 뒤에 책갈피,
 });
 
 check("장 번호: 첫 장 '1/3', 둘째 장부터 닉네임 제목과 함께. 긴 닉네임은 말줄임", () => {
-  const data = input({ perMonth: spread(150) });
+  const data = input({ perMonth: spread(250) });
   const total = layout(data).pages.length;
   assert.ok(total >= 3);
   assert.deepEqual(layout(data, "책벌레").pages.map((p) => p.pageLabel?.text), Array.from({ length: total }, (_, i) => (i === 0 ? `1/${total}` : `책벌레의 2026 책장 ${i + 1}/${total}`)));

@@ -21,8 +21,8 @@ export const CANVAS_SIZE = { width: 1080, height: 1920 };
 export const SAFE_TOP = 250;
 export const SAFE_BOTTOM = 300;
 
-/** 책 제목 글자 크기(px)의 하한 */
-export const TITLE_MIN = 26;
+/** 색 책 제목 글자 크기(px)의 하한. 책 폭을 실제 책등에 맞추느라 26에서 낮췄다 (#161) */
+export const TITLE_MIN = 18;
 
 /** 글꼴 역할. title = --font-title, body = --font-body, logo = --font-logo */
 export type FontRole = "title" | "body" | "logo";
@@ -214,8 +214,10 @@ export function fitStatValue(
 
 type Book = ShareInput["reading"][number] & { isReading: boolean };
 
-/** 색 책의 폭(px): 세로 제목 한 줄, 두 줄 (배율 1일 때) */
-const BOOK_WIDTH = { one: 40, two: 64 };
+/** 색 책의 폭 = 높이 × 이 값. 실제 책등(대략 0.06~0.19) 사이에 꽂아도 두꺼워 보이지 않게 한다 */
+const COLOR_SPINE_RATIO = 0.135;
+/** 색 책의 폭에서 가장 큰 제목 글자가 차지하는 비율 */
+const TITLE_PER_WIDTH = 0.86;
 /** 색 책의 제목 위 여백, 출판사 자리와의 간격 */
 const TITLE_TOP = 18;
 const TITLE_GAP = 8;
@@ -259,10 +261,13 @@ function measureBook(book: Book, size: Size) {
   const height = Math.round(size.bookHeight);
   const spine = book.spineUrl === null ? undefined : size.spines.get(book.spineUrl);
   if (spine) return { height, fontPx: 0, columns: [], width: Math.max(1, Math.round((spine.width / spine.height) * height)), spineUrl: book.spineUrl };
-  const fontPx = Math.round(TITLE_MIN * size.scale);
+  const width = Math.round(height * COLOR_SPINE_RATIO);
   const text = book.title?.trim() ?? "";
-  const columns = text === "" ? [] : titleColumns(text, height * (1 - PUBLISHER) - titleTop(book) - TITLE_GAP, fontPx, 2);
-  const width = Math.round((columns.length === 2 ? BOOK_WIDTH.two : BOOK_WIDTH.one) * size.scale);
+  const room = height * (1 - PUBLISHER) - titleTop(book) - TITLE_GAP;
+  // 한 줄에 다 들어가는 가장 큰 글자. 하한까지 줄여도 넘치면 말줄임
+  const length = Array.from(text).reduce((sum, c) => sum + advance(c, 1), 0);
+  const fontPx = Math.max(TITLE_MIN, Math.min(Math.floor(width * TITLE_PER_WIDTH), Math.floor(room / length)));
+  const columns = text === "" ? [] : titleColumns(text, room, fontPx, 1);
   return { height, fontPx, columns, width, spineUrl: null };
 }
 
