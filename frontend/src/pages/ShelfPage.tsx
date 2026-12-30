@@ -87,7 +87,7 @@ export function ShelfPage() {
   // 소품은 기록을 불러온 뒤에 놓는다 (불러오는 동안 빈 책장에 나왔다가 사라지지 않게)
   const decor = useMemo(() => (data ? decorSpots(weeks, month) : []), [data, weeks, month]);
 
-  // 표지 폭을 날짜 칸에 맞추려고 책장 안쪽 너비를 잰다 (칸 사이 틀 6px을 뺀다)
+  // 책 두께를 날짜 칸에 맞추려고 책장 안쪽 너비를 잰다 (칸 사이 틀 6px을 뺀다)
   const [weeksRef, measured] = useElementWidth<HTMLDivElement>();
   const cellWidth = (measured || DEFAULT_SHELF_WIDTH) / 7 - 6;
 

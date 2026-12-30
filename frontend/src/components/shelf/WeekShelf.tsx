@@ -1,10 +1,10 @@
 import type { CalendarSpine } from "../../api/calendar";
 import { DAY_NAMES, formatMonthDay, type GridCell } from "../../shelf/date";
 import { cellDepth, weekCells, type DecorSpot } from "../../shelf/bookCase";
-import { dayBooks, dayCoverWidth, weekHeight } from "../../shelf/dayBooks";
+import { dayBooks, standingHeight } from "../../shelf/dayBooks";
 import { fitDecor } from "../../shelf/decor";
 import { CaseCell } from "../CaseCell";
-import { ShelfCover } from "../ShelfCover";
+import { OldBook } from "../OldBook";
 import { ShelfDecor } from "../ShelfDecor";
 import styles from "./WeekShelf.module.css";
 
@@ -14,7 +14,7 @@ export type DayCell = GridCell & { spines: CalendarSpine[] };
 type WeekShelfProps = {
   /** 이 주의 7칸 (일~토) */
   cells: DayCell[];
-  /** 날짜 칸 안쪽 너비(px). 표지 폭을 여기에 맞춘다 */
+  /** 날짜 칸 안쪽 너비(px). 책 두께를 여기에 맞춘다 */
   cellWidth: number;
   /** 책장 안에서 이 줄의 세로 위치 (0 = 위, 1 = 아래). 칸의 천장·바닥이 보이는 정도를 정한다 */
   position: number;
@@ -26,25 +26,21 @@ type WeekShelfProps = {
   onSelect: (date: string) => void;
 };
 
-/** 빈 칸 소품의 최대 높이(px) */
+/** 빈 칸 소품의 최대 높이(px). 날짜 숫자(위 22px)를 가리지 않는다 */
 const DECOR_HEIGHT = 92;
-/** 소품 위에 비워 두는 높이(px): 날짜 숫자(위 22px)를 가리지 않는다 */
-const DECOR_TOP = 32;
 
 /**
- * 책가도 책장의 한 줄 = 한 주 (#106, #141, #153): 하루가 한 자리이고, 그날 읽은 책의 앞표지를 같은 크기로 2권까지 쌓는다.
+ * 책가도 책장의 한 줄 = 한 주 (#106, #141): 하루가 한 자리이고, 그날 읽은 책을 읽은 쪽수만큼 두껍게 세워 꽂는다.
  * 뒤에 칸(CaseCell)을 그리고 그 위에 날짜 버튼 7개를 놓는다. 날짜 자리 전체가 버튼이다
- * (표지 폭이 약 43px라 책마다 터치 영역 44px을 줄 수 없다). 못 꽂은 책은 날짜 옆 "+N"
+ * (책은 14px까지 얇아져 책마다 터치 영역 44px을 줄 수 없다). 못 꽂은 책은 날짜 옆 "+N"
  */
 export function WeekShelf({ cells, cellWidth, position, decor, today, selected, onSelect }: WeekShelfProps) {
-  const height = weekHeight(cells, cellWidth);
-  const coverWidth = dayCoverWidth(cellWidth);
   return (
-    <div className={styles.week} style={{ gridTemplateRows: height }}>
+    <div className={styles.week}>
       {weekCells(cells).map((c) => {
         const spot = c.empty ? decor.find((d) => d.startCol === c.startCol) : undefined;
         // 칸 폭 = 날짜 칸 span개 + 그 사이의 틀(6px)
-        const size = spot && fitDecor(spot.kind, c.span * (cellWidth + 6) - 12, Math.min(DECOR_HEIGHT, height - DECOR_TOP));
+        const size = spot && fitDecor(spot.kind, c.span * (cellWidth + 6) - 12, DECOR_HEIGHT);
         return (
           <CaseCell
             key={c.startCol}
@@ -62,8 +58,7 @@ export function WeekShelf({ cells, cellWidth, position, decor, today, selected, 
       })}
       {cells.map((d, i) => {
         const future = d.date > today;
-        const { shown, hidden } = dayBooks(d.spines);
-        const continued = d.spines.filter((s) => s.continuesFromPrevDay).length;
+        const { shown, hidden } = dayBooks(d.spines, cellWidth);
         const isSelected = d.date === selected && d.inMonth;
         return (
           <button
@@ -75,7 +70,7 @@ export function WeekShelf({ cells, cellWidth, position, decor, today, selected, 
             disabled={future}
             aria-pressed={d.inMonth && !future ? isSelected : undefined}
             aria-haspopup={future ? undefined : "dialog"}
-            aria-label={`${formatMonthDay(d.date)} ${DAY_NAMES[i]}요일, ${d.spines.length}권${continued > 0 ? `, 이어 읽는 책 ${continued}권` : ""}`}
+            aria-label={`${formatMonthDay(d.date)} ${DAY_NAMES[i]}요일, ${d.spines.length}권`}
             onClick={() => onSelect(d.date)}
           >
             <span className={`${styles.head} ${!d.inMonth || future ? styles.faded : ""}`}>
@@ -85,15 +80,14 @@ export function WeekShelf({ cells, cellWidth, position, decor, today, selected, 
               {hidden > 0 && <span className={styles.more}>+{hidden}</span>}
             </span>
             <span className={styles.books}>
-              {shown.map((spine) => (
-                <ShelfCover
+              {shown.map(({ spine, width }) => (
+                <OldBook
                   key={`${spine.userBookId}-${spine.cycleNo}`}
-                  coverUrl={spine.coverUrl}
                   title={spine.title}
                   color={spine.color}
-                  width={coverWidth}
+                  width={width}
+                  height={standingHeight(spine.heightLevel)}
                   reread={spine.cycleNo >= 2}
-                  continued={spine.continuesFromPrevDay ? (spine.continuesToNextDay ? "next" : "last") : undefined}
                 />
               ))}
             </span>

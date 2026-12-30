@@ -305,7 +305,7 @@ export function LogPage() {
         <LogFields
           draft={draft}
           onChange={(patch) => updateDraft(id, patch)}
-          hint="시작 쪽과 끝 쪽을 모두 적으면 그날 읽은 쪽수가 표시됩니다."
+          hint="시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다."
         />
         {error && (
           <p className={styles.error} role="alert">
