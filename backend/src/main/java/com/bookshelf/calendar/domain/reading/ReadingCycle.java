@@ -95,4 +95,25 @@ public class ReadingCycle {
 		this.finishedPrecision = FinishedPrecision.DAY;
 	}
 
+	/** 완독 시점. 아직 끝나지 않았으면 null */
+	public FinishedOn getFinishedOn() {
+		if (finishedAt == null) {
+			return null;
+		}
+		// 완독일은 있는데 정밀도가 없는 행은 정상 데이터에서는 오지 않는다. 예전처럼 DAY로 본다
+		return new FinishedOn(finishedAt, (finishedPrecision == null) ? FinishedPrecision.DAY : finishedPrecision);
+	}
+
+	/**
+	 * 끝난 회독의 완독 시점을 고친다 (#159). 시작일이 완독 시점보다 늦어지면 시작일도 앞당긴다.
+	 * 시작일을 모르는 회독(빠른 등록)은 모르는 채로 둔다. 날짜 규칙(미래, 마지막 기록, 앞뒤 회독)은 서비스가 먼저 확인한다
+	 */
+	public void changeFinishedOn(FinishedOn finishedOn) {
+		this.finishedAt = finishedOn.date();
+		this.finishedPrecision = finishedOn.precision();
+		if (startedAt != null && startedAt.isAfter(finishedOn.latest())) {
+			this.startedAt = finishedOn.latest();
+		}
+	}
+
 }

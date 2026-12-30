@@ -99,3 +99,28 @@
   justify-content: center;
   gap: 1px;
 }
+
+.book {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+/* '이어 읽는 중': 책 아래쪽에 두른 종이 띠. 책등이 좁아 글자는 넣지 않는다 (날짜 버튼의 설명이 알려 준다) */
+.continued {
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  left: 0;
+  height: 6px;
+  background: var(--book-label);
+  border: solid var(--book-label-ink);
+  border-width: 1px 0;
+}
+
+/* 다음 날에는 안 읽었으면 띠가 중간에서 끝난다 */
+.last {
+  right: 40%;
+  border-right-width: 1px;
+  border-radius: 0 3px 3px 0;
+}

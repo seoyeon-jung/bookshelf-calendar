@@ -1,6 +1,7 @@
 import { api } from "./client";
 import type { BookSearchAttribution } from "./books";
 import type { HeightLevel } from "./calendar";
+import type { FinishedValue } from "../shelf/finishedEdit";
 
 /** 서재 상태 (기획서 4.2) */
 export type UserBookStatus = "READING" | "PAUSED" | "DONE" | "WISH";
@@ -169,4 +170,15 @@ export function getDeletePreview(userBookId: number, signal?: AbortSignal): Prom
 /** DELETE /api/me/books/{userBookId}: 서재에서 빼기 (#128). 회독과 하루 기록도 함께 지워진다 */
 export function deleteBook(userBookId: number): Promise<void> {
   return api<void>(`/me/books/${userBookId}`, { method: "DELETE" });
+}
+
+/** PATCH /api/me/books/{userBookId}/finished: 완독한 날 고치기 (#159). 완독 시점은 날짜·달·해 중 하나만 보낸다 */
+export function changeFinished(
+  userBookId: number,
+  body: { cycleNo: number } & FinishedValue,
+): Promise<{ userBookId: number; cycle: MyBookCycle }> {
+  return api(`/me/books/${userBookId}/finished`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
 }

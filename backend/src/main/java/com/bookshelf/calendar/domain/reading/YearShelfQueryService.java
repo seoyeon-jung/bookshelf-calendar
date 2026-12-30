@@ -195,7 +195,8 @@ public class YearShelfQueryService {
 		return deferInfo ? bookInfoService.findCached(toLookUp) : bookInfoService.findAll(toLookUp);
 	}
 
-	private static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos, MissingReason notLookedUp) {
+	/** 월간 책장의 '이달에 완독한 책'(#157, CalendarQueryService)도 같은 모양을 쓴다 */
+	static ShelfBook toShelfBook(YearShelfRow row, Map<Long, BookInfo> infos, MissingReason notLookedUp) {
 		String title = null;
 		Integer pages = null;
 		String spineUrl = null;

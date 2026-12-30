@@ -1,13 +1,17 @@
 /**
- * 월간 책장의 날짜 칸에 세워 꽂는 책 (#106): 두께 = 그날 읽은 쪽수.
- * 책등에 제목을 세로로 쓰므로 글자 한 줄이 들어가는 14px 아래로는 줄이지 않는다.
- * (Node 확인 스크립트에서도 import하므로 다른 파일을 import하지 않는다)
+ * 월간 책장의 날짜 칸에 세워 꽂는 책 (#153): 높이는 모두 같고, 폭은 예스24 책등 이미지의 실제 비율.
+ * 읽은 쪽수와 상관없어서 같은 책은 날마다 같은 크기다.
+ * 아래쪽에는 직접 그리는 옛 책(OldBook)의 제목 자리 계산이 있다.
+ * (Node 확인 스크립트에서도 import하므로 확장자를 붙인 shelf/* 파일만 import한다)
  */
+import { imageStatus, ratioWidth, widthCapFor, type SpineImageState } from "./spineImage.ts";
 
-const MIN_THICKNESS = 14;
-const MAX_THICKNESS = 42;
-/** 쪽수를 안 적은 날 (40쪽 읽은 날과 같다) */
-const DEFAULT_THICKNESS = 20;
+/** 책 높이(px). 130px 칸에서 날짜 숫자(22px) 아래까지 온다 */
+export const DAY_SPINE_HEIGHT = 100;
+/** 책등 이미지의 최소 폭(px). 실제 비율대로면 아주 얇은 책도 보이게 */
+const IMAGE_MIN = 10;
+/** 이미지가 없는 책과 불러오는 중인 자리의 폭(px). 세로 제목 한 줄이 들어가고, 390px 화면에서 세 권이 꽂힌다 */
+const COLOR_WIDTH = 14;
 /** 책 사이 틈(px). CSS의 gap과 같아야 한다 */
 const GAP = 1;
 /** 한 칸에 꽂는 최대 권수. 나머지는 "+N" */
@@ -15,40 +19,36 @@ const MAX_BOOKS = 3;
 /** 세로 제목 한 줄의 폭(px). CSS의 line-height와 같아야 한다 */
 export const TITLE_COLUMN = 13;
 
-/** 그날 읽은 쪽수 → 책 두께(px): 12 + 쪽수/5, 14~42 */
-export function pagesThickness(pagesRead: number | null): number {
-  if (pagesRead === null) return DEFAULT_THICKNESS;
-  return Math.min(MAX_THICKNESS, Math.max(MIN_THICKNESS, Math.round(12 + pagesRead / 5)));
+export type DaySpine = { kind: "image" | "color"; width: number; loading: boolean };
+
+/** 책 한 권의 모양과 폭. 책등이 없거나 못 불러오거나 '이미지 준비중' 그림이면 색 책 */
+export function daySpine(spineUrl: string | null, image: SpineImageState | undefined): DaySpine {
+  const status = spineUrl === null ? "fallback" : imageStatus(image);
+  if (status === "ok" && image?.kind === "loaded") {
+    const width = ratioWidth(image.naturalWidth, image.naturalHeight, DAY_SPINE_HEIGHT);
+    return { kind: "image", width: Math.min(widthCapFor(DAY_SPINE_HEIGHT), Math.max(IMAGE_MIN, width)), loading: false };
+  }
+  return { kind: status === "loading" ? "image" : "color", width: COLOR_WIDTH, loading: status === "loading" };
 }
 
-/** 칸보다 넓으면 최소 두께는 지키고, 그보다 두꺼운 부분만 같은 비율로 줄인다 (많이 읽은 책이 여전히 더 두껍다) */
-export function fitThickness(widths: number[], available: number): number[] {
-  const room = available - GAP * (widths.length - 1);
-  const total = widths.reduce((sum, w) => sum + w, 0);
-  if (total <= room) return widths;
-  const min = MIN_THICKNESS * widths.length;
-  const ratio = Math.max(0, room - min) / (total - min);
-  return widths.map((w) => Math.floor(MIN_THICKNESS + (w - MIN_THICKNESS) * ratio));
-}
-
-export type DayBooks<S> = {
-  shown: { spine: S; width: number }[];
+export type DayBooks<B> = {
+  shown: B[];
   /** 자리가 없어 꽂지 못한 권수 ("+N") */
   hidden: number;
 };
 
 /**
- * 그날 책 가운데 꽂을 책과 두께. 앞에서부터 3권까지, 좁은 휴대폰이라 최소 두께로도 안 들어가면 더 적게 꽂는다
+ * 그날 책 가운데 꽂을 책. 앞에서부터 3권까지, 칸을 넘으면 더 적게 꽂는다 (한 권은 항상 꽂는다)
  * @param available 날짜 칸 안쪽 너비(px)
  */
-export function dayBooks<S extends { pagesRead: number | null }>(spines: S[], available: number): DayBooks<S> {
-  const capacity = Math.floor((available + GAP) / (MIN_THICKNESS + GAP));
-  const picked = spines.slice(0, Math.max(1, Math.min(MAX_BOOKS, capacity)));
-  const widths = fitThickness(
-    picked.map((s) => pagesThickness(s.pagesRead)),
-    available,
-  );
-  return { shown: picked.map((spine, i) => ({ spine, width: widths[i] })), hidden: spines.length - picked.length };
+export function dayBooks<B extends { width: number }>(books: B[], available: number): DayBooks<B> {
+  let count = 0;
+  let used = -GAP;
+  while (count < Math.min(MAX_BOOKS, books.length) && (count === 0 || used + GAP + books[count].width <= available)) {
+    used += GAP + books[count].width;
+    count++;
+  }
+  return { shown: books.slice(0, count), hidden: books.length - count };
 }
 
 /** 제목 종이(제첨)와 책 가장자리 사이(px). 얇은 책은 글자 자리를 지키려고 붙인다 */
@@ -72,11 +72,4 @@ export function titleBox(title: string, width: number, height: number): { column
   const room = height - 20;
   const needed = Math.ceil((Array.from(title).length * CHAR) / room);
   return { columns: Math.min(titleColumns(width), Math.max(1, needed)), height: room };
-}
-
-/** 책 높이(px). 분량이 큰 책일수록 높다. 130px 칸에서 날짜 숫자 아래까지 온다 */
-const HEIGHT_BY_LEVEL: Record<number, number> = { 1: 90, 2: 95, 3: 100, 4: 105 };
-
-export function standingHeight(heightLevel: number): number {
-  return HEIGHT_BY_LEVEL[heightLevel] ?? HEIGHT_BY_LEVEL[2];
 }

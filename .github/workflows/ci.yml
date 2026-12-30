@@ -5,6 +5,8 @@ on:
     branches: [develop]
   push:
     branches: [develop]
+  # deploy.yml이 배포 전에 같은 검사를 불러 쓴다 (#163)
+  workflow_call:
 
 jobs:
   backend:

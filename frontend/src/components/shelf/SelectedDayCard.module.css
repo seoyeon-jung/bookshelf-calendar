@@ -91,3 +91,30 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
+/* 하루 기록 없이 완독한 책 (#157): 위의 하루 기록 목록과 구분한다 */
+.finished {
+  margin-top: 20px;
+}
+
+.finishedTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.finishedNote {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--color-ink-muted);
+}
+
+/* 기록 줄을 누르면 고칠 수 있다는 표시 (#159). '완독한 날 고치기'(FinishedDateActions)와 같은 모양 */
+.editLabel {
+  margin-top: 4px;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

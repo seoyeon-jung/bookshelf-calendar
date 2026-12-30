@@ -9,8 +9,6 @@ type RecordPickerProps = {
   books: readonly MyBookItem[];
   /** 고른 날의 기록. 이미 꽂은 책은 고를 수 없다 */
   spines: readonly LoggedSpine[];
-  /** 이미 꽂은 책을 목록에서 뺀다 (그날 기록이 바로 위에 보이는 날짜 시트) */
-  hideLogged?: boolean;
   date: string;
   today: string;
   onPick: (book: MyBookItem) => void;
@@ -18,11 +16,18 @@ type RecordPickerProps = {
   onLeave?: () => void;
 };
 
+/** 고른 날로 기록 화면(/add)을 여는 버튼. 기록 팝업과 책장의 날짜 시트가 함께 쓴다 */
+export function FindBookLink({ date, today, onLeave }: Pick<RecordPickerProps, "date" | "today" | "onLeave">) {
+  return (
+    <Link className={styles.find} to={addLogPath("/", date, today)} onClick={onLeave}>
+      다른 책 찾기 · 여러 권 기록
+    </Link>
+  );
+}
+
 /** 기록할 책 고르기 (#109): 지금 읽는 책 목록 + 검색·여러 권은 기록 화면(/add)으로 */
-export function RecordPicker({ books, spines, hideLogged = false, date, today, onPick, onLeave }: RecordPickerProps) {
-  const rows = books
-    .map((book) => ({ book, logged: isLoggedOn(spines, book.userBookId, book.currentCycle?.cycleNo) }))
-    .filter((row) => !(hideLogged && row.logged));
+export function RecordPicker({ books, spines, date, today, onPick, onLeave }: RecordPickerProps) {
+  const rows = books.map((book) => ({ book, logged: isLoggedOn(spines, book.userBookId, book.currentCycle?.cycleNo) }));
   return (
     <>
       {rows.length > 0 && (
@@ -50,9 +55,7 @@ export function RecordPicker({ books, spines, hideLogged = false, date, today, o
         </ul>
       )}
       {books.length === 0 && <p className={styles.empty}>지금 읽는 책이 없습니다. 책을 찾아 꽂아 보세요.</p>}
-      <Link className={styles.find} to={addLogPath("/", date, today)} onClick={onLeave}>
-        다른 책 찾기 · 여러 권 기록
-      </Link>
+      <FindBookLink date={date} today={today} onLeave={onLeave} />
     </>
   );
 }

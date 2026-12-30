@@ -8,27 +8,34 @@ import {
   validateLogDraft,
   type LogDraft,
 } from "../../shelf/logForm";
+import { LogDateRow } from "../log/LogDateRow";
 import { LogFields } from "../log/LogFields";
 import styles from "./LogEditForm.module.css";
 
 type LogEditFormProps = {
   spine: CalendarSpine;
-  /** 저장·지우기가 끝났을 때 (날짜 시트 목록으로 돌아간다) */
+  /** 이 기록의 날짜 */
+  date: string;
+  today: string;
+  /** 저장했을 때 기록의 날짜 (#159). 화면이 시트를 닫고 그날이 있는 달을 보여 준다 */
+  onSaved: (date: string) => void;
+  /** 지우기가 끝났을 때 (날짜 시트 목록으로 돌아간다) */
   onDone: () => void;
   /** 저장하지 않고 목록으로 돌아가기 */
   onBack: () => void;
 };
 
 /**
- * 날짜 시트(#61)에서 기록 하나를 눌렀을 때의 쪽수·메모 고치기·지우기 (#73).
- * 입력 칸은 기록 화면(#68) 시트와 같은 모양·규칙(validateLogDraft)이다. 날짜와 책은 바꾸지 않는다 (서버 규칙과 같음).
+ * 날짜 시트(#61)에서 기록 하나를 눌렀을 때의 날짜·쪽수·메모 고치기·지우기 (#73, #159).
+ * 입력 칸은 기록 화면(#68) 시트와 같은 모양·규칙(validateLogDraft)이다. 책은 바꾸지 않는다 (서버 규칙과 같음).
  * 지우기는 시트 안에서 한 번 더 확인한다 (window.confirm 대신: 문구·터치 영역을 정할 수 있다)
  */
-export function LogEditForm({ spine, onDone, onBack }: LogEditFormProps) {
+export function LogEditForm({ spine, date, today, onSaved, onDone, onBack }: LogEditFormProps) {
   const [draft, setDraft] = useState<LogDraft>(() => logDraftFromLog(spine));
   const [draftError, setDraftError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const update = useUpdateLog();
+  const [readDate, setReadDate] = useState(date);
+  const update = useUpdateLog(onSaved);
   const remove = useDeleteLog();
   const pending = update.isPending || remove.isPending;
   const serverError = update.error ?? remove.error;
@@ -39,13 +46,17 @@ export function LogEditForm({ spine, onDone, onBack }: LogEditFormProps) {
   };
 
   const save = () => {
+    if (readDate === "" || readDate > today) {
+      setDraftError(readDate === "" ? "읽은 날을 골라 주세요." : "오늘 이후 날짜는 고를 수 없습니다.");
+      return;
+    }
     const result = validateLogDraft(draft);
     if (!result.ok) {
       setDraftError(logDraftErrorMessage(result.error));
       return;
     }
     remove.reset();
-    update.mutate({ logId: spine.logId, body: result.content }, { onSuccess: onDone });
+    update.mutate({ logId: spine.logId, body: readDate === date ? result.content : { ...result.content, readDate } });
   };
 
   const confirmDelete = () => {
@@ -56,10 +67,19 @@ export function LogEditForm({ spine, onDone, onBack }: LogEditFormProps) {
   return (
     <div className={styles.form}>
       <p className={styles.book}>{spine.title ?? "도서 정보를 불러오지 못했습니다"}</p>
+      <LogDateRow
+        date={readDate}
+        today={today}
+        onChange={(value) => {
+          setReadDate(value);
+          setDraftError(null);
+        }}
+      />
+      {readDate !== date && <p className={styles.hint}>완독한 날의 기록을 옮기면 완독한 날도 함께 바뀝니다.</p>}
       <LogFields
         draft={draft}
         onChange={change}
-        hint="시작 쪽과 끝 쪽을 모두 적으면 책등 두께에 반영됩니다. 날짜와 책은 바꿀 수 없습니다."
+        hint="시작 쪽과 끝 쪽을 모두 적으면 그날 읽은 쪽수가 표시됩니다."
       />
 
       {(draftError ?? serverError) && (

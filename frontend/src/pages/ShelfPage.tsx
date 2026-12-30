@@ -3,13 +3,12 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
 import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
-import type { MyBookItem } from "../api/myBooks";
 import { useMyBooks } from "../api/useMyBooks";
 import { useElementWidth } from "../hooks/useElementWidth";
+import { useSpineImages } from "../hooks/useSpineImages";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
-import { RecordForm } from "../components/log/RecordForm";
-import { RecordPicker } from "../components/log/RecordPicker";
+import { FindBookLink } from "../components/log/RecordPicker";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
@@ -20,6 +19,7 @@ import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } 
 import { parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
 import { readingStatusOf } from "../shelf/library";
+import { scatterBooks } from "../shelf/scatter";
 import { dayTitle } from "../shelf/sheet";
 import styles from "./ShelfPage.module.css";
 
@@ -56,10 +56,8 @@ export function ShelfPage() {
   // 열린 바텀 시트 (#61): 날짜를 누르면 그날 기록, "펼쳐둔 책" 줄을 누르면 목록.
   // ?date=로 돌아올 때는 날짜 선택만 하고 시트는 열지 않는다
   const [sheet, setSheet] = useState<"day" | "reading" | null>(null);
-  // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 쪽수·메모 고치기
+  // 날짜 시트에서 고르는 기록 (#73). null이면 그날 목록, 값이 있으면 같은 시트 안에서 날짜·쪽수·메모 고치기
   const [editingLogId, setEditingLogId] = useState<number | null>(null);
-  // 날짜 시트에서 새로 꽂을 책 (#109). 값이 있으면 같은 시트가 쪽수·메모 입력으로 바뀐다
-  const [recordBook, setRecordBook] = useState<MyBookItem | null>(null);
 
   // + 버튼 팝업에서 꽂으면(App) 이 화면이 떠 있는 채로 주소만 바뀐다. 표시가 새로 오면 그 날을 다시 고른다 (렌더 중 상태 조정, effect 없이)
   const recordedAt = (useLocation().state as { recordedAt?: number } | null)?.recordedAt;
@@ -77,19 +75,26 @@ export function ShelfPage() {
     () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
     [data],
   );
+  // 하루 기록 없이 완독한 책은 오늘까지의 날짜 칸에 흩어 꽂는다 (#157, 화면에서만)
+  const finishedByDate = useMemo(() => {
+    const dates = monthGrid(month).filter((c) => c.inMonth && c.date <= today).map((c) => c.date);
+    const logged = new Map([...spinesByDate].map(([date, spines]) => [date, spines.length]));
+    return scatterBooks(dates, logged, data?.finishedBooks ?? []);
+  }, [month, today, spinesByDate, data]);
   const weeks = useMemo(() => {
     const grid = monthGrid(month).map(
-      (c): DayCell => ({ ...c, spines: c.inMonth ? (spinesByDate.get(c.date) ?? []) : [] }),
+      (c): DayCell => ({ ...c, spines: c.inMonth ? [...(spinesByDate.get(c.date) ?? []), ...(finishedByDate.get(c.date) ?? [])] : [] }),
     );
     // 이웃 달 날짜만 있는 마지막 줄은 뺀다
     return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7)).filter((week) => week.some((c) => c.inMonth));
-  }, [month, spinesByDate]);
+  }, [month, spinesByDate, finishedByDate]);
   // 소품은 기록을 불러온 뒤에 놓는다 (불러오는 동안 빈 책장에 나왔다가 사라지지 않게)
   const decor = useMemo(() => (data ? decorSpots(weeks, month) : []), [data, weeks, month]);
 
-  // 책 두께를 날짜 칸에 맞추려고 책장 안쪽 너비를 잰다 (칸 사이 틀 6px을 뺀다)
+  // 꽂을 권수를 날짜 칸에 맞추려고 책장 안쪽 너비를 잰다 (칸 사이 틀 6px을 뺀다)
   const [weeksRef, measured] = useElementWidth<HTMLDivElement>();
   const cellWidth = (measured || DEFAULT_SHELF_WIDTH) / 7 - 6;
+  const images = useSpineImages();
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
   // 하단 + 버튼(App)이 고른 날로 기록을 시작하도록 지난 날이면 주소의 ?date=에 남긴다 (#105). 오늘·미래면 지운다.
@@ -100,18 +105,19 @@ export function ShelfPage() {
     if (dateParam !== currentParam) setSearchParams(dateParam ? { date: dateParam } : {}, { replace: true });
   }, [dateParam, currentParam, setSearchParams]);
   const daySpines = spinesByDate.get(selected) ?? [];
+  const dayFinished = finishedByDate.get(selected) ?? [];
   // 고치던 기록이 목록에서 사라지면(지운 뒤 다시 불러옴) 그날 목록을 보여 준다
   const editingSpine = editingLogId === null ? undefined : daySpines.find((s) => s.logId === editingLogId);
   const closeSheet = () => {
     setSheet(null);
     setEditingLogId(null);
-    setRecordBook(null);
   };
   const isCurrentMonth = month === currentMonth;
 
   // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반, "아직 오지 않은 달입니다."). 기록은 미래 날짜가 금지라 없다
   // 요약 권수는 서로 다른 책(userBookId) 수. 같은 책의 1·2회독도 1권 (#75)
-  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []));
+  const finishedCount = (data?.finishedBooks ?? []).length;
+  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []), finishedCount);
   // 작은 책등 색: 서재 응답의 서버 색(달력과 같은 규칙, #77). 응답에 없을 때만 이번 달 선반 색·기존 규칙 (#75)
   const colorOf = (userBookId: number) =>
     readingNow.data?.items.find((b) => b.userBookId === userBookId)?.color ??
@@ -119,7 +125,7 @@ export function ShelfPage() {
 
   // 이 화면에 책이 하나라도 보이면 출처를 표시한다
   const attribution =
-    (data?.days.length ? data.attribution : undefined) ??
+    (data && (data.days.length > 0 || finishedCount > 0) ? data.attribution : undefined) ??
     (readingNow.data?.items.length ? readingNow.data.attribution : undefined);
 
   const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
@@ -195,6 +201,7 @@ export function ShelfPage() {
             cellWidth={cellWidth}
             position={(w + 0.5) / weeks.length}
             decor={decor.filter((d) => d.week === w)}
+            images={images}
             today={today}
             selected={selected}
             onSelect={(date) => {
@@ -203,7 +210,6 @@ export function ShelfPage() {
               if (target !== month) setMonth(target);
               setPicked({ month: target, date });
               setEditingLogId(null);
-              setRecordBook(null);
               setSheet("day");
             }}
           />
@@ -228,49 +234,43 @@ export function ShelfPage() {
         title={
           sheet === "reading"
             ? "지금 펼쳐둔 책"
-            : recordBook
-              ? (recordBook.bookInfo?.title ?? "읽은 책 꽂기")
-              : dayTitle(selected)
+            : dayTitle(selected)
         }
       >
         {sheet === "day" && editingSpine && (
           <LogEditForm
             key={editingSpine.logId}
             spine={editingSpine}
+            date={selected}
+            today={today}
+            onSaved={(date) => {
+              // 시트를 닫고, 날짜를 옮겼으면 옮긴 날이 있는 달을 보여 준다
+              setMonth(monthOf(date));
+              setPicked({ month: monthOf(date), date });
+              closeSheet();
+            }}
             onDone={() => setEditingLogId(null)}
             onBack={() => setEditingLogId(null)}
           />
         )}
-        {sheet === "day" && !editingSpine && !recordBook && (
+        {sheet === "day" && !editingSpine && (
           <SelectedDayCard
             loading={isPending}
             future={selected > today}
             spines={daySpines}
+            finished={dayFinished}
             attribution={data?.attribution}
             onEdit={(spine) => setEditingLogId(spine.logId)}
+            onSaved={closeSheet}
             // 읽는 중인 회독의 기록에만 상태 버튼 (#93 A안). 잠시 멈춤·완독 책은 서재에서 바꾼다
             statusOf={(spine) => readingStatusOf(readingNow.data?.items ?? [], spine.userBookId, spine.cycleNo)}
           />
         )}
-        {/* 고른 날로 바로 기록하기 (#106, #109). 기록을 불러왔고 미래가 아닐 때만. 이미 꽂은 책은 위 목록에 있어 뺀다 */}
-        {sheet === "day" && !editingSpine && !recordBook && data && selected <= today && readingNow.data && (
-          <>
-            <h3 className={styles.moreHeading}>{daySpines.length > 0 ? "더 꽂기" : "읽은 책 꽂기"}</h3>
-            <RecordPicker
-              books={readingNow.data.items}
-              spines={daySpines}
-              hideLogged
-              date={selected}
-              today={today}
-              onPick={setRecordBook}
-            />
-            {daySpines.length === 0 && readingNow.data.items.length > 0 && (
-              <Attribution attribution={readingNow.data.attribution} />
-            )}
-          </>
-        )}
-        {sheet === "day" && recordBook && (
-          <RecordForm book={recordBook} date={selected} today={today} onBack={() => setRecordBook(null)} onSaved={closeSheet} />
+        {/* 고른 날로 기록하기. 책 목록은 두지 않고 기록 화면에서 고른다 (#159). 미래 날짜에는 없다 */}
+        {sheet === "day" && !editingSpine && data && selected <= today && (
+          <div className={styles.find}>
+            <FindBookLink date={selected} today={today} />
+          </div>
         )}
         {sheet === "reading" && readingNow.data && (
           <ReadingNowCard items={readingNow.data.items} limit={READING_LIMIT} colorOf={colorOf} attribution={readingNow.data.attribution} />

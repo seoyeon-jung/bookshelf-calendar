@@ -232,7 +232,7 @@ export function YearAddPage() {
         <h1 className={styles.heading}>{year}년에 읽은 책 꽂기</h1>
       </header>
 
-      {!pick && <p className={styles.lead}>날짜를 몰라도 괜찮습니다. 달만 골라도 책장에 꽂힙니다.</p>}
+      {!pick && <p className={styles.lead}>날짜를 몰라도 괜찮습니다. 달만 골라도 그달 책장과 연간 책장에 꽂힙니다.</p>}
 
       <p className={styles.notice} aria-live="polite">
         {notice}
