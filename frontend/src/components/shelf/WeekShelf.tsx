@@ -6,7 +6,7 @@ import { DAY_SPINE_HEIGHT, dayBooks, daySpine, type DaySpine } from "../../shelf
 import { fitDecor } from "../../shelf/decor";
 import { spineColorVar } from "../../shelf/spineSize";
 import { CaseCell } from "../CaseCell";
-import { OldBook } from "../OldBook";
+import { ColorSpine } from "../ColorSpine";
 import { ShelfDecor } from "../ShelfDecor";
 import { SpineImage } from "../SpineImage";
 import styles from "./WeekShelf.module.css";
@@ -123,7 +123,7 @@ function Book({ book: { spine, kind, width, loading }, images }: { book: DaySpin
           />
         </span>
       ) : (
-        <OldBook title={title} color={color} width={width} height={DAY_SPINE_HEIGHT} reread={reread} />
+        <ColorSpine title={title} color={color} width={width} height={DAY_SPINE_HEIGHT} reread={reread} />
       )}
       {spine.continuesFromPrevDay && <span className={`${styles.continued} ${spine.continuesToNextDay ? "" : styles.last}`} />}
     </span>
