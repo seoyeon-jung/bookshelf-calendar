@@ -147,11 +147,12 @@ cat ~/.ssh/authorized_keys2        # restrict,command="/home/.../deploy.sh" ssh-
    deploy/deploy.sh
    ls -l ~/db-backups                                 # -rw------- bookshelf-날짜-시각.sql
    ```
-3. [서버] 백업 파일 자동 삭제를 등록한다. `crontab -e`에 한 줄 추가:
+3. [서버] 백업 파일 자동 삭제를 등록한다. 매일 스냅샷이 찍히기(UTC 19~20시) 직전에 지운다.
+   `timedatectl | grep "Time zone"`이 UTC인지 먼저 보고, `Asia/Seoul`이면 아래의 `18`을 `3`으로 바꾼다. `crontab -e`에 한 줄 추가:
    ```
-   17 4 * * * /bin/bash "$HOME/bookshelf-calendar/deploy/clean-backups.sh"
+   30 18 * * * /bin/bash "$HOME/bookshelf-calendar/deploy/clean-backups.sh"
    ```
-   5일이 지난 파일을 지운다. cron이 하루 빠져도 7일을 넘지 않는다. 손으로 만든 백업(`~/backup-before-*.sql`)은 지우지 않으니 직접 지운다
+   2일이 지난 파일을 지운다(최대 3일). 스냅샷 보관 기간도 7-8대로 4일로 바꾼다. 손으로 만든 백업(`~/backup-before-*.sql`)은 지우지 않으니 직접 지운다
 4. [내 컴퓨터] 키가 제한됐는지 확인한다. 배포하지 않고 "커밋 번호 형식이 아닙니다"가 나와야 한다
    ```bash
    ssh -i ~/.ssh/bookshelf_deploy -o IdentitiesOnly=yes 사용자@서버고정IP ls
@@ -222,6 +223,13 @@ GitHub Actions의 접속 IP는 계속 바뀌므로, 이 방식은 22번을 모�
 - [서버] 보안 업데이트가 자동인지: `systemctl is-enabled unattended-upgrades` → `enabled`
 - 배포 키는 `deploy.sh`만 실행하게 제한한다 (7-2)
 
-### 7-8. 백업 보관 기간 주의
+### 7-8. 백업 보관 기간: 파일 3일 + 스냅샷 4일
 
-`~/db-backups`는 서버 디스크 안에 있어서 **GCP 스냅샷에도 함께 찍힌다**. 파일은 최대 6일, 스냅샷은 7일 남으므로 탈퇴한 사람의 기록이 합쳐서 약 13일까지 남을 수 있다. 처리방침의 "최대 7일"과 맞추려면 두 기간의 합을 7일 안으로 줄이거나 처리방침을 고쳐야 한다.
+`~/db-backups`는 서버 디스크 안에 있어서 **GCP 스냅샷에도 함께 찍힌다**. 지운 파일도 스냅샷 안에는 남으므로, 두 기간을 더한 값이 처리방침의 "최대 7일"을 넘지 않아야 한다.
+
+- 파일: 최대 3일 (`clean-backups.sh`가 2일이 지난 것을 매일 지운다)
+- 스냅샷: **4일**. [GCP 콘솔] Compute Engine > 스냅샷 > 스냅샷 일정에서 자동 삭제 기간을 7일 → 4일로 바꾼다. 기존 일정을 고칠 수 없으면 4일짜리 일정을 새로 만들어(매일, UTC 19~20시, 저장 위치 서울) 디스크에 바꿔 연결한다
+- 바꾼 뒤 스냅샷 목록에서 4일이 지난 것이 실제로 사라지는지 확인한다. 이전 일정이 만든 것이 남아 있으면 직접 지운다
+- 스냅샷으로 되살릴 수 있는 기간도 4일로 짧아진다
+- 손으로 만든 백업(`~/backup-before-*.sql`)도 스냅샷에 찍힌다. 3일 안에 지운다
+- 보관 기간을 바꾸면 처리방침과 계정 삭제 안내의 "최대 7일"도 함께 확인한다
