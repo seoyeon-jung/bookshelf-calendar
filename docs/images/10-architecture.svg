@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" font-family="'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif">
+<title>독서잉 아키텍처</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f5c4b"/></marker></defs>
+<rect width="1200" height="760" rx="16" fill="#efe5d3"/>
+<rect x="320" y="50" width="540" height="430" rx="16" fill="#f8f1e3" stroke="#4a2f25" stroke-width="2.5" stroke-dasharray="9 6"/>
+<text x="344" y="86" font-size="18" fill="#4a2f25" font-weight="700" text-anchor="start">GCP VM 1대 · Docker Compose</text>
+<rect x="40" y="150" width="200" height="130" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="140.0" y="200.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">휴대폰 브라우저</text>
+<text x="140.0" y="224.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">React 화면</text>
+<text x="140.0" y="246.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">공유 이미지 그리기</text>
+<rect x="360" y="150" width="190" height="130" rx="12" fill="#1f5c4b" stroke="#1f5c4b" stroke-width="2"/>
+<text x="455.0" y="200.0" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">Caddy</text>
+<text x="455.0" y="224.0" font-size="15" fill="#e4efe9" font-weight="400" text-anchor="middle">HTTPS 자동 발급</text>
+<text x="455.0" y="246.0" font-size="15" fill="#e4efe9" font-weight="400" text-anchor="middle">정적 파일 · 프록시</text>
+<rect x="640" y="150" width="190" height="130" rx="12" fill="#1f5c4b" stroke="#1f5c4b" stroke-width="2"/>
+<text x="735.0" y="200.0" font-size="20" fill="#fff" font-weight="700" text-anchor="middle">Spring Boot</text>
+<text x="735.0" y="224.0" font-size="15" fill="#e4efe9" font-weight="400" text-anchor="middle">REST API</text>
+<text x="735.0" y="246.0" font-size="15" fill="#e4efe9" font-weight="400" text-anchor="middle">Caffeine 메모리 캐시</text>
+<rect x="360" y="360" width="190" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="455.0" y="401.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">React 빌드 파일</text>
+<text x="455.0" y="425.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">Vite</text>
+<rect x="640" y="360" width="190" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="735.0" y="401.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">MySQL 8</text>
+<text x="735.0" y="425.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">독서 기록 · 상품번호</text>
+<rect x="950" y="115" width="210" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="1055.0" y="156.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">카카오</text>
+<text x="1055.0" y="180.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">OAuth2 로그인</text>
+<rect x="950" y="225" width="210" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="1055.0" y="266.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">예스24 도서 API</text>
+<text x="1055.0" y="290.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">검색 · 책 정보</text>
+<rect x="950" y="395" width="210" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="1055.0" y="436.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">예스24 이미지 서버</text>
+<text x="1055.0" y="460.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">표지 · 책등</text>
+<path d="M240 215H354" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="284" y="203" font-size="14" fill="#67503f" font-weight="400" text-anchor="middle">HTTPS</text>
+<path d="M550 215H634" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="592" y="203" font-size="14" fill="#67503f" font-weight="400" text-anchor="middle">/api 등</text>
+<path d="M455 280V354" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M735 280V354" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="747" y="324" font-size="14" fill="#67503f" font-weight="400" text-anchor="start">JPA · Flyway</text>
+<path d="M830 175H944" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M830 255H944" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M140 280V525H1055V491" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="597" y="515" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">책 이미지는 브라우저가 직접 불러오고, 서버에는 저장하지 않습니다</text>
+<line x1="40" y1="565" x2="1160" y2="565" stroke="#b8904f" stroke-width="1.5"/>
+<text x="40" y="603" font-size="18" fill="#4a2f25" font-weight="700" text-anchor="start">배포 순서</text>
+<rect x="40" y="625" width="220" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="150.0" y="666.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">develop PR</text>
+<text x="150.0" y="690.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">이슈마다 브랜치</text>
+<rect x="310" y="625" width="220" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="420.0" y="666.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">GitHub Actions</text>
+<text x="420.0" y="690.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">테스트 · 빌드 검사</text>
+<rect x="580" y="625" width="190" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="675.0" y="666.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">main 병합</text>
+<text x="675.0" y="690.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">배포하는 브랜치</text>
+<rect x="820" y="625" width="340" height="90" rx="12" fill="#fffdf8" stroke="#b8904f" stroke-width="2"/>
+<text x="990.0" y="666.0" font-size="20" fill="#2e1f18" font-weight="700" text-anchor="middle">서버에서 deploy.sh 실행</text>
+<text x="990.0" y="690.0" font-size="15" fill="#67503f" font-weight="400" text-anchor="middle">백업 → 빌드 → 교체 → 응답 확인</text>
+<path d="M260 670H304" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M530 670H574" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M770 670H814" fill="none" stroke="#1f5c4b" stroke-width="2.5" marker-end="url(#a)"/>
+</svg>
