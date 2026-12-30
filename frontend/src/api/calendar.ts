@@ -4,6 +4,7 @@
  */
 import type { BookSearchAttribution } from "./books";
 import type { BookInfoUnavailableReason } from "./myBooks";
+import type { ShelfBook } from "./yearShelf";
 
 /** 책 분량 단계. 1이 가장 얇은 책, 4가 가장 두꺼운 책 (책등 높이) */
 export type HeightLevel = 1 | 2 | 3 | 4;
@@ -50,6 +51,8 @@ export type CalendarMonth = {
   month: string;
   /** 기록이 있는 날만 들어 있다 */
   days: CalendarDay[];
+  /** 그 달에 완독했지만 그 달 하루 기록이 없는 책 (#157). 하루 기록이 아니므로 days와 따로 오고, 화면이 날짜 칸에 흩어 꽂는다 (shelf/scatter.ts). 없으면 빈 배열 */
+  finishedBooks: ShelfBook[];
   /** 출처 표기 (도서 정보 제공: 예스24) */
   attribution: BookSearchAttribution;
 };

@@ -21,6 +21,7 @@ import { DAY_NAMES, addMonths, formatMonthTitle, monthGrid, monthOf, todayKst } 
 import { parseReadDateParam } from "../shelf/logForm";
 import { miniSpineColor, monthSummary, summaryLine } from "../shelf/monthShelf";
 import { readingStatusOf } from "../shelf/library";
+import { scatterBooks } from "../shelf/scatter";
 import { dayTitle } from "../shelf/sheet";
 import styles from "./ShelfPage.module.css";
 
@@ -78,13 +79,19 @@ export function ShelfPage() {
     () => new Map<string, CalendarSpine[]>(data?.days.map((d) => [d.date, d.spines]) ?? []),
     [data],
   );
+  // 하루 기록 없이 완독한 책은 오늘까지의 날짜 칸에 흩어 꽂는다 (#157, 화면에서만)
+  const finishedByDate = useMemo(() => {
+    const dates = monthGrid(month).filter((c) => c.inMonth && c.date <= today).map((c) => c.date);
+    const logged = new Map([...spinesByDate].map(([date, spines]) => [date, spines.length]));
+    return scatterBooks(dates, logged, data?.finishedBooks ?? []);
+  }, [month, today, spinesByDate, data]);
   const weeks = useMemo(() => {
     const grid = monthGrid(month).map(
-      (c): DayCell => ({ ...c, spines: c.inMonth ? (spinesByDate.get(c.date) ?? []) : [] }),
+      (c): DayCell => ({ ...c, spines: c.inMonth ? [...(spinesByDate.get(c.date) ?? []), ...(finishedByDate.get(c.date) ?? [])] : [] }),
     );
     // 이웃 달 날짜만 있는 마지막 줄은 뺀다
     return Array.from({ length: 6 }, (_, w) => grid.slice(w * 7, w * 7 + 7)).filter((week) => week.some((c) => c.inMonth));
-  }, [month, spinesByDate]);
+  }, [month, spinesByDate, finishedByDate]);
   // 소품은 기록을 불러온 뒤에 놓는다 (불러오는 동안 빈 책장에 나왔다가 사라지지 않게)
   const decor = useMemo(() => (data ? decorSpots(weeks, month) : []), [data, weeks, month]);
 
@@ -102,6 +109,7 @@ export function ShelfPage() {
     if (dateParam !== currentParam) setSearchParams(dateParam ? { date: dateParam } : {}, { replace: true });
   }, [dateParam, currentParam, setSearchParams]);
   const daySpines = spinesByDate.get(selected) ?? [];
+  const dayFinished = finishedByDate.get(selected) ?? [];
   // 고치던 기록이 목록에서 사라지면(지운 뒤 다시 불러옴) 그날 목록을 보여 준다
   const editingSpine = editingLogId === null ? undefined : daySpines.find((s) => s.logId === editingLogId);
   const closeSheet = () => {
@@ -113,7 +121,8 @@ export function ShelfPage() {
 
   // 다음 달 이후도 넘겨 볼 수 있다 (빈 선반, "아직 오지 않은 달입니다."). 기록은 미래 날짜가 금지라 없다
   // 요약 권수는 서로 다른 책(userBookId) 수. 같은 책의 1·2회독도 1권 (#75)
-  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []));
+  const finishedCount = (data?.finishedBooks ?? []).length;
+  const line = summaryLine(month, currentMonth, monthSummary(data?.days ?? []), finishedCount);
   // 작은 책등 색: 서재 응답의 서버 색(달력과 같은 규칙, #77). 응답에 없을 때만 이번 달 선반 색·기존 규칙 (#75)
   const colorOf = (userBookId: number) =>
     readingNow.data?.items.find((b) => b.userBookId === userBookId)?.color ??
@@ -121,7 +130,7 @@ export function ShelfPage() {
 
   // 이 화면에 책이 하나라도 보이면 출처를 표시한다
   const attribution =
-    (data?.days.length ? data.attribution : undefined) ??
+    (data && (data.days.length > 0 || finishedCount > 0) ? data.attribution : undefined) ??
     (readingNow.data?.items.length ? readingNow.data.attribution : undefined);
 
   const moveMonth = (n: number) => setMonth((m) => addMonths(m, n));
@@ -249,6 +258,7 @@ export function ShelfPage() {
             loading={isPending}
             future={selected > today}
             spines={daySpines}
+            finished={dayFinished}
             attribution={data?.attribution}
             onEdit={(spine) => setEditingLogId(spine.logId)}
             // 읽는 중인 회독의 기록에만 상태 버튼 (#93 A안). 잠시 멈춤·완독 책은 서재에서 바꾼다
@@ -267,7 +277,7 @@ export function ShelfPage() {
               today={today}
               onPick={setRecordBook}
             />
-            {daySpines.length === 0 && readingNow.data.items.length > 0 && (
+            {daySpines.length === 0 && dayFinished.length === 0 && readingNow.data.items.length > 0 && (
               <Attribution attribution={readingNow.data.attribution} />
             )}
           </>

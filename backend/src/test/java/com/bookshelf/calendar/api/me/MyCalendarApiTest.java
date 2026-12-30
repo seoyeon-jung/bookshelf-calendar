@@ -134,13 +134,17 @@ class MyCalendarApiTest {
 	}
 
 	private long cycle(long userBookId, Long memberId, int cycleNo, LocalDate finishedAt) {
+		return cycle(userBookId, memberId, cycleNo, finishedAt, (finishedAt == null) ? null : "DAY");
+	}
+
+	private long cycle(long userBookId, Long memberId, int cycleNo, LocalDate finishedAt, String precision) {
 		Map<String, Object> values = new HashMap<>();
 		values.put("user_book_id", userBookId);
 		values.put("user_id", memberId);
 		values.put("cycle_no", cycleNo);
 		values.put("started_at", LocalDate.of(2026, 10, 1));
 		values.put("finished_at", finishedAt);
-		values.put("finished_precision", (finishedAt == null) ? null : "DAY");
+		values.put("finished_precision", precision);
 		return insert("reading_cycle", values);
 	}
 
@@ -164,6 +168,13 @@ class MyCalendarApiTest {
 		long userBookId = userBook(memberId, bookId, "READING");
 		long cycleId = cycle(userBookId, memberId, 1, null);
 		return new long[] { userBookId, cycleId, bookId };
+	}
+
+	/** 하루 기록 없이 완독한 YES24 책 하나 (빠른 등록과 같은 모양). 반환: userBookId */
+	private long finishedBook(Long memberId, long itemId, String finishedAt, String precision) {
+		long userBookId = userBook(memberId, yes24Book(itemId), "DONE");
+		cycle(userBookId, memberId, 1, LocalDate.parse(finishedAt), precision);
+		return userBookId;
 	}
 
 	private ResultActions calendar(Long memberId, String month) throws Exception {
@@ -223,6 +234,7 @@ class MyCalendarApiTest {
 		calendar(me, "2026-11").andExpect(status().isOk())
 			.andExpect(jsonPath("$.month").value("2026-11"))
 			.andExpect(jsonPath("$.days.length()").value(0))
+			.andExpect(jsonPath("$.finishedBooks.length()").value(0))
 			.andExpect(jsonPath("$.attribution.text").value("도서 정보 제공: 예스24"));
 
 		verify(bookSearchClient, never()).findByItemId(anyLong());
@@ -515,6 +527,129 @@ class MyCalendarApiTest {
 		verify(bookSearchClient, never()).findByItemId(anyLong());
 	}
 
+	// --- 이달에 완독한 책 (#157) ---
+
+	@Test
+	void 하루_기록_없이_그_달에_완독한_책은_날짜에_꽂지_않고_finishedBooks에_DAY_먼저_MONTH_나중() throws Exception {
+		Long me = member("cal-fin-basic");
+		long month = finishedBook(me, 936002001L, "2026-03-01", "MONTH");
+		long lastDay = finishedBook(me, 936002002L, "2026-03-31", "DAY");
+		long firstDay = finishedBook(me, 936002003L, "2026-03-01", "DAY");
+		finishedBook(me, 936002004L, "2026-02-28", "DAY");
+		finishedBook(me, 936002005L, "2026-04-01", "MONTH");
+		found(936002001L, 150);
+		found(936002002L, 420);
+		found(936002003L, 300);
+
+		calendar(me, "2026-03").andExpect(status().isOk())
+			.andExpect(jsonPath("$.days.length()").value(0))
+			.andExpect(jsonPath("$.finishedBooks.length()").value(3))
+			.andExpect(jsonPath("$.finishedBooks[0].userBookId").value(firstDay))
+			.andExpect(jsonPath("$.finishedBooks[1].userBookId").value(lastDay))
+			.andExpect(jsonPath("$.finishedBooks[1].finishedAt").value("2026-03-31"))
+			.andExpect(jsonPath("$.finishedBooks[1].finishedPrecision").value("DAY"))
+			.andExpect(jsonPath("$.finishedBooks[2].userBookId").value(month))
+			.andExpect(jsonPath("$.finishedBooks[2].finishedPrecision").value("MONTH"))
+			.andExpect(jsonPath("$.finishedBooks[2].title").value("샘플 도서 936002001"))
+			.andExpect(jsonPath("$.finishedBooks[2].spineUrl")
+				.value("https://image.yes24.com/goods/936002001/SIDE/L"))
+			.andExpect(jsonPath("$.finishedBooks[2].detailUrl")
+				.value("https://www.yes24.com/product/goods/936002001"));
+
+		// 이웃 달에 완독한 책은 조회하지도 않는다
+		verify(bookSearchClient, never()).findByItemId(936002004L);
+		verify(bookSearchClient, never()).findByItemId(936002005L);
+	}
+
+	@Test
+	void 달을_모르는_완독_YEAR는_1월에도_나오지_않는다() throws Exception {
+		Long me = member("cal-fin-year");
+		finishedBook(me, 936002011L, "2026-01-01", "YEAR");
+		long january = finishedBook(me, 936002012L, "2026-01-01", "MONTH");
+		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
+
+		calendar(me, "2026-01").andExpect(status().isOk())
+			.andExpect(jsonPath("$.days.length()").value(0))
+			.andExpect(jsonPath("$.finishedBooks.length()").value(1))
+			.andExpect(jsonPath("$.finishedBooks[0].userBookId").value(january));
+
+		verify(bookSearchClient, never()).findByItemId(936002011L);
+	}
+
+	@Test
+	void 그_달_하루_기록이_있는_책은_finishedBooks에_다시_나오지_않는다() throws Exception {
+		Long me = member("cal-fin-logged");
+		// 3월에 읽고 3월에 완독
+		long logged = userBook(me, yes24Book(936002021L), "DONE");
+		log(me, cycle(logged, me, 1, LocalDate.of(2026, 3, 20)), "2026-03-19");
+		// 3월에 완독으로 등록하고, 같은 달에 다시 읽기 시작해 기록이 있음 (다른 회독)
+		long rereading = userBook(me, yes24Book(936002022L), "READING");
+		cycle(rereading, me, 1, LocalDate.of(2026, 3, 1), "MONTH");
+		log(me, cycle(rereading, me, 2, null), "2026-03-25");
+		// 2월에만 기록이 있고 3월에 완독: 3월 날짜에는 없으므로 보여 준다
+		long lastMonth = userBook(me, yes24Book(936002023L), "DONE");
+		log(me, cycle(lastMonth, me, 1, LocalDate.of(2026, 3, 2)), "2026-02-28");
+		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
+
+		calendar(me, "2026-03").andExpect(status().isOk())
+			.andExpect(jsonPath("$.days.length()").value(2))
+			.andExpect(jsonPath("$.days[0].spines[0].userBookId").value(logged))
+			.andExpect(jsonPath("$.days[1].spines[0].userBookId").value(rereading))
+			.andExpect(jsonPath("$.finishedBooks.length()").value(1))
+			.andExpect(jsonPath("$.finishedBooks[0].userBookId").value(lastMonth));
+	}
+
+	@Test
+	void 같은_달에_두_번_완독한_책은_마지막_회독_하나만() throws Exception {
+		Long me = member("cal-fin-twice");
+		long twice = userBook(me, yes24Book(936002031L), "DONE");
+		cycle(twice, me, 1, LocalDate.of(2026, 3, 5));
+		cycle(twice, me, 2, LocalDate.of(2026, 3, 1), "MONTH");
+		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
+
+		calendar(me, "2026-03").andExpect(status().isOk())
+			.andExpect(jsonPath("$.finishedBooks.length()").value(1))
+			.andExpect(jsonPath("$.finishedBooks[0].cycleNo").value(2));
+	}
+
+	@Test
+	void 다른_사용자가_완독한_책은_finishedBooks에_섞이지_않는다() throws Exception {
+		Long me = member("cal-fin-me");
+		Long other = member("cal-fin-other");
+		long shared = yes24Book(936002041L);
+		long mine = userBook(me, shared, "DONE");
+		cycle(mine, me, 1, LocalDate.of(2026, 3, 1), "MONTH");
+		cycle(userBook(other, shared, "DONE"), other, 1, LocalDate.of(2026, 3, 1), "MONTH");
+		finishedBook(other, 936002042L, "2026-03-10", "DAY");
+		found(936002041L, 300);
+
+		calendar(me, "2026-03").andExpect(status().isOk())
+			.andExpect(jsonPath("$.finishedBooks.length()").value(1))
+			.andExpect(jsonPath("$.finishedBooks[0].userBookId").value(mine));
+
+		verify(bookSearchClient, never()).findByItemId(936002042L);
+	}
+
+	@Test
+	void 이달에_완독한_책의_정보_조회가_실패해도_책은_그대로_나온다() throws Exception {
+		Long me = member("cal-fin-fail");
+		long down = finishedBook(me, 936002051L, "2026-03-01", "MONTH");
+		long missing = finishedBook(me, 936002052L, "2026-03-01", "MONTH");
+		given(bookSearchClient.findByItemId(936002051L)).willThrow(new BookSearchUnavailableException());
+		given(bookSearchClient.findByItemId(936002052L)).willReturn(Optional.empty());
+
+		calendar(me, "2026-03").andExpect(status().isOk())
+			.andExpect(jsonPath("$.finishedBooks.length()").value(2))
+			.andExpect(jsonPath("$.finishedBooks[0].userBookId").value(down))
+			.andExpect(jsonPath("$.finishedBooks[0].title").value(nullValue()))
+			.andExpect(jsonPath("$.finishedBooks[0].spineUrl").value(nullValue()))
+			.andExpect(jsonPath("$.finishedBooks[0].bookInfoUnavailableReason").value("TEMPORARY"))
+			.andExpect(jsonPath("$.finishedBooks[0].detailUrl")
+				.value("https://www.yes24.com/product/goods/936002051"))
+			.andExpect(jsonPath("$.finishedBooks[1].userBookId").value(missing))
+			.andExpect(jsonPath("$.finishedBooks[1].bookInfoUnavailableReason").value("NOT_FOUND"));
+	}
+
 	// --- 소유권 ---
 
 	@Test
@@ -581,7 +716,8 @@ class MyCalendarApiTest {
 				.andExpect(jsonPath("$.days[0].spines.length()").value(10));
 			long forTen = statistics.getPrepareStatementCount();
 
-			assertThat(forOne).isEqualTo(1);
+			// 하루 기록 1번 + 그 달 완독 1번 (#157)
+			assertThat(forOne).isEqualTo(2);
 			assertThat(forTen).isEqualTo(forOne);
 		}
 		finally {
@@ -611,6 +747,26 @@ class MyCalendarApiTest {
 			.andExpect(jsonPath("$.days[0].spines[100].bookInfoUnavailableReason").value("TEMPORARY"));
 
 		verify(bookSearchClient, never()).findByItemId(936001101L);
+	}
+
+	@Test
+	void 하루_기록의_책과_완독한_책을_합쳐_100권까지만_조회하고_하루_기록의_책이_먼저() throws Exception {
+		Long me = member("cal-fin-over-100");
+		// 완독한 책을 먼저 만들어 userBookId가 더 작아도 조회는 하루 기록의 책이 먼저다
+		finishedBook(me, 936003001L, "2026-03-01", "MONTH");
+		finishedBook(me, 936003002L, "2026-03-01", "MONTH");
+		for (int i = 0; i < 99; i++) {
+			log(me, readingBook(me, 936003101L + i)[1], "2026-03-01");
+		}
+		given(bookSearchClient.findByItemId(anyLong())).willReturn(Optional.empty());
+
+		calendar(me, "2026-03").andExpect(status().isOk())
+			.andExpect(jsonPath("$.days[0].spines[98].bookInfoUnavailableReason").value("NOT_FOUND"))
+			.andExpect(jsonPath("$.finishedBooks.length()").value(2))
+			.andExpect(jsonPath("$.finishedBooks[0].bookInfoUnavailableReason").value("NOT_FOUND"))
+			.andExpect(jsonPath("$.finishedBooks[1].bookInfoUnavailableReason").value("TEMPORARY"));
+
+		verify(bookSearchClient, never()).findByItemId(936003002L);
 	}
 
 	// --- month 검증 ---

@@ -106,17 +106,6 @@
   flex: none;
 }
 
-.photo {
-  display: block;
-  overflow: hidden;
-  border-radius: 1px;
-  box-shadow: var(--book-shadow);
-}
-
-.reread {
-  border-top: 4px solid var(--spine-reread);
-}
-
 /* '이어 읽는 중': 책 아래쪽에 두른 종이 띠. 책등이 좁아 글자는 넣지 않는다 (날짜 버튼의 설명이 알려 준다) */
 .continued {
   position: absolute;

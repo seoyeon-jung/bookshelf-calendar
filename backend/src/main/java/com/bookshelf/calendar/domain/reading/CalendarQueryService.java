@@ -5,6 +5,7 @@ import com.bookshelf.calendar.domain.book.info.BookInfo;
 import com.bookshelf.calendar.domain.book.info.BookInfo.MissingReason;
 import com.bookshelf.calendar.domain.book.info.BookInfoProperties;
 import com.bookshelf.calendar.domain.book.info.BookInfoService;
+import com.bookshelf.calendar.domain.reading.YearShelfQueryService.ShelfBook;
 import com.bookshelf.calendar.external.booksearch.BookSummary;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -22,7 +23,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * 월별 책장 캘린더 (#29, 기획서 4.5). DB 조회와 도서 정보(YES24) 조회를 나눈다.
  * <ul>
- * <li>짧은 읽기 전용 트랜잭션에서 쿼리 1번으로 전월 마지막 날~다음 달 첫날 기록을 읽는다. 이웃 달 이틀은 달을 넘는 이어 읽기 계산에만 쓴다</li>
+ * <li>짧은 읽기 전용 트랜잭션에서 쿼리 2번(전월 마지막 날~다음 달 첫날 기록, 그 달 완독)으로 읽는다. 이웃 달 이틀은 달을 넘는 이어 읽기 계산에만 쓴다</li>
+ * <li>그 달에 완독했지만 그 달 하루 기록이 없는 책은 읽은 날짜를 모르므로 날짜에 꽂지 않고 따로(finishedBooks) 돌려준다 (#157)</li>
  * <li>트랜잭션이 끝난 뒤 그 달에 보이는 YES24 책만 모아 BookInfoService로 조회한다 (외부 호출을 기다리는 동안 DB 커넥션을 잡지 않는다)</li>
  * <li>조회가 실패한 책은 제목만 비우고 기록(쪽수·회독·이어 읽기)은 그대로 돌려준다</li>
  * <li>이어 읽기는 같은 서재 항목의 같은 회독이 전날·다음 날에도 있는지로 정한다 (기획서 4.2: 스트릭은 회독 안에서만)</li>
@@ -38,13 +40,16 @@ public class CalendarQueryService {
 	static final int DEFAULT_HEIGHT_LEVEL = 2;
 
 	private final ReadingLogRepository readingLogRepository;
+	private final ReadingCycleRepository readingCycleRepository;
 	private final BookInfoService bookInfoService;
 	private final int maxLookupItems;
 	private final TransactionTemplate readOnlyTransaction;
 
-	public CalendarQueryService(ReadingLogRepository readingLogRepository, BookInfoService bookInfoService,
-			BookInfoProperties bookInfoProperties, PlatformTransactionManager transactionManager) {
+	public CalendarQueryService(ReadingLogRepository readingLogRepository,
+			ReadingCycleRepository readingCycleRepository, BookInfoService bookInfoService, BookInfoProperties bookInfoProperties,
+			PlatformTransactionManager transactionManager) {
 		this.readingLogRepository = readingLogRepository;
+		this.readingCycleRepository = readingCycleRepository;
 		this.bookInfoService = bookInfoService;
 		this.maxLookupItems = bookInfoProperties.maxItems();
 		this.readOnlyTransaction = new TransactionTemplate(transactionManager);
@@ -69,19 +74,29 @@ public class CalendarQueryService {
 	public record Day(LocalDate date, List<Spine> spines) {
 	}
 
+	/**
+	 * @param days 기록이 있는 날만, 날짜 오름차순. 같은 날 책등은 서재 항목·회독 순
+	 * @param finishedBooks 그 달에 완독했지만(DAY·MONTH) 그 달 하루 기록이 없는 책 (#157). 연간 책장의 선반 순서
+	 */
+	public record MonthShelf(List<Day> days, List<ShelfBook> finishedBooks) {
+	}
+
+	/** 쿼리 결과 두 개 (트랜잭션 밖으로 넘긴다) */
+	private record Rows(List<CalendarLogRow> logs, List<YearShelfRow> finished) {
+	}
+
 	/** 같은 서재 항목·같은 회독의 어느 날 기록 */
 	private record StreakKey(Long userBookId, int cycleNo, LocalDate date) {
 	}
 
-	/**
-	 * @param memberId 로그인 사용자 (세션에서)
-	 * @return 기록이 있는 날만, 날짜 오름차순. 같은 날 책등은 서재 항목·회독 순
-	 */
-	public List<Day> findMonth(Long memberId, YearMonth month) {
+	/** @param memberId 로그인 사용자 (세션에서) */
+	public MonthShelf findMonth(Long memberId, YearMonth month) {
 		LocalDate first = month.atDay(1);
 		LocalDate last = month.atEndOfMonth();
-		List<CalendarLogRow> rows = readOnlyTransaction
-			.execute(tx -> readingLogRepository.findCalendarRows(memberId, first.minusDays(1), last.plusDays(1)));
+		Rows found = readOnlyTransaction.execute(tx -> new Rows(
+				readingLogRepository.findCalendarRows(memberId, first.minusDays(1), last.plusDays(1)),
+				readingCycleRepository.findYearShelfRows(memberId, first, last)));
+		List<CalendarLogRow> rows = found.logs();
 
 		Set<StreakKey> logged = new HashSet<>();
 		for (CalendarLogRow row : rows) {
@@ -91,7 +106,9 @@ public class CalendarQueryService {
 			.filter(row -> !row.readDate().isBefore(first) && !row.readDate().isAfter(last))
 			.toList();
 
-		Map<Long, BookInfo> infos = lookUpBookInfos(inMonth);
+		List<YearShelfRow> finished = finishedWithoutLogs(found.finished(), inMonth);
+
+		Map<Long, BookInfo> infos = lookUpBookInfos(inMonth, finished);
 
 		Map<LocalDate, List<Spine>> days = new LinkedHashMap<>();
 		for (CalendarLogRow row : inMonth) {
@@ -99,16 +116,42 @@ public class CalendarQueryService {
 			boolean toNext = logged.contains(new StreakKey(row.userBookId(), row.cycleNo(), row.readDate().plusDays(1)));
 			days.computeIfAbsent(row.readDate(), date -> new ArrayList<>()).add(toSpine(row, infos, fromPrev, toNext));
 		}
-		return days.entrySet().stream().map(entry -> new Day(entry.getKey(), List.copyOf(entry.getValue()))).toList();
+		return new MonthShelf(
+				days.entrySet().stream().map(entry -> new Day(entry.getKey(), List.copyOf(entry.getValue()))).toList(),
+				finished.stream()
+					.map(row -> YearShelfQueryService.toShelfBook(row, infos, MissingReason.RATE_LIMITED))
+					.toList());
 	}
 
 	/**
-	 * 그 달에 보이는 YES24 책을 처음 나온 순서(날짜·서재 항목 순)로 모아 한 번에 조회한다. 이웃 달에만 있는 책은 부르지 않는다.
+	 * 그 달 완독 가운데 하루 기록으로 이미 보이는 책을 뺀다. 책(서재 항목) 기준이라 다시 읽는 중인 회독의 기록만 있어도 뺀다.
+	 * 달을 모르는 완독(YEAR)은 1월 1일로 저장돼 있어 1월 범위에 걸리지만 1월에 끝난 책이 아니므로 뺀다. 같은 달에 두 번 완독한 책은
+	 * 마지막 회독만 남긴다
+	 */
+	private static List<YearShelfRow> finishedWithoutLogs(List<YearShelfRow> finished, List<CalendarLogRow> inMonth) {
+		Set<Long> logged = new HashSet<>();
+		inMonth.forEach(row -> logged.add(row.userBookId()));
+		Map<Long, YearShelfRow> latest = new LinkedHashMap<>();
+		for (YearShelfRow row : finished) {
+			if (row.finishedPrecision() != FinishedPrecision.YEAR && !logged.contains(row.userBookId())) {
+				latest.merge(row.userBookId(), row, (a, b) -> (a.cycleNo() > b.cycleNo()) ? a : b);
+			}
+		}
+		return latest.values().stream().sorted(YearShelfQueryService.SHELF_ORDER).toList();
+	}
+
+	/**
+	 * 그 달에 보이는 YES24 책을 처음 나온 순서(날짜·서재 항목 순, 그다음 이달에 완독한 책)로 모아 한 번에 조회한다. 이웃 달에만 있는 책은 부르지 않는다.
 	 * 서로 다른 책이 한 번 조회 한도(max-items)를 넘으면 앞의 책만 조회한다: 호출 예산(초당 10건)을 지키고, 나머지는 정보 없음으로 둔다.
 	 */
-	private Map<Long, BookInfo> lookUpBookInfos(List<CalendarLogRow> inMonth) {
+	private Map<Long, BookInfo> lookUpBookInfos(List<CalendarLogRow> inMonth, List<YearShelfRow> finished) {
 		Set<Long> itemIds = new LinkedHashSet<>();
 		for (CalendarLogRow row : inMonth) {
+			if (row.source() == BookSource.YES24 && row.itemId() != null) {
+				itemIds.add(row.itemId());
+			}
+		}
+		for (YearShelfRow row : finished) {
 			if (row.source() == BookSource.YES24 && row.itemId() != null) {
 				itemIds.add(row.itemId());
 			}

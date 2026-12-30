@@ -1,18 +1,20 @@
 import type { CalendarSpine } from "../../api/calendar";
+import type { ShelfBook } from "../../api/yearShelf";
 import { DAY_NAMES, formatMonthDay, type GridCell } from "../../shelf/date";
 import { cellDepth, weekCells, type DecorSpot } from "../../shelf/bookCase";
 import type { useSpineImages } from "../../hooks/useSpineImages";
-import { DAY_SPINE_HEIGHT, dayBooks, daySpine, type DaySpine } from "../../shelf/dayBooks";
+import { dayBooks, daySpine } from "../../shelf/dayBooks";
 import { fitDecor } from "../../shelf/decor";
-import { spineColorVar } from "../../shelf/spineSize";
 import { CaseCell } from "../CaseCell";
-import { ColorSpine } from "../ColorSpine";
 import { ShelfDecor } from "../ShelfDecor";
-import { SpineImage } from "../SpineImage";
+import { MonthSpine } from "./MonthSpine";
 import styles from "./WeekShelf.module.css";
 
-/** 날짜 칸 + 그날 기록 (이웃 달 칸은 비어 있다) */
-export type DayCell = GridCell & { spines: CalendarSpine[] };
+/** 날짜 칸 + 그날 꽂힌 책: 하루 기록, 그다음 하루 기록 없이 완독해 이 칸에 꽂은 책 (#157). 이웃 달 칸은 비어 있다 */
+export type DayCell = GridCell & { spines: (CalendarSpine | ShelfBook)[] };
+
+/** 하루 기록인지. 아니면 화면이 자리를 정해 꽂은 완독 책이다 */
+const isLog = (book: CalendarSpine | ShelfBook): book is CalendarSpine => "logId" in book;
 
 type SpineImages = ReturnType<typeof useSpineImages>;
 
@@ -69,7 +71,8 @@ export function WeekShelf({ cells, cellWidth, position, decor, images, today, se
           d.spines.map((spine) => ({ spine, ...daySpine(spine.spineUrl, images.stateOf(spine.spineUrl)) })),
           cellWidth,
         );
-        const continued = d.spines.filter((s) => s.continuesFromPrevDay).length;
+        const continued = d.spines.filter((s) => isLog(s) && s.continuesFromPrevDay).length;
+        const undated = d.spines.filter((s) => !isLog(s)).length;
         const isSelected = d.date === selected && d.inMonth;
         return (
           <button
@@ -81,7 +84,7 @@ export function WeekShelf({ cells, cellWidth, position, decor, images, today, se
             disabled={future}
             aria-pressed={d.inMonth && !future ? isSelected : undefined}
             aria-haspopup={future ? undefined : "dialog"}
-            aria-label={`${formatMonthDay(d.date)} ${DAY_NAMES[i]}요일, ${d.spines.length}권${continued > 0 ? `, 이어 읽는 책 ${continued}권` : ""}`}
+            aria-label={`${formatMonthDay(d.date)} ${DAY_NAMES[i]}요일, ${d.spines.length}권${continued > 0 ? `, 이어 읽는 책 ${continued}권` : ""}${undated > 0 ? `, 하루 기록 없이 완독한 책 ${undated}권` : ""}`}
             onClick={() => onSelect(d.date)}
           >
             <span className={`${styles.head} ${!d.inMonth || future ? styles.faded : ""}`}>
@@ -91,8 +94,8 @@ export function WeekShelf({ cells, cellWidth, position, decor, images, today, se
               {hidden > 0 && <span className={styles.more}>+{hidden}</span>}
             </span>
             <span className={styles.books}>
-              {shown.map((book) => (
-                <Book key={`${book.spine.userBookId}-${book.spine.cycleNo}`} book={book} images={images} />
+              {shown.map(({ spine }) => (
+                <Book key={`${spine.userBookId}-${spine.cycleNo}`} spine={spine} images={images} />
               ))}
             </span>
           </button>
@@ -102,30 +105,12 @@ export function WeekShelf({ cells, cellWidth, position, decor, images, today, se
   );
 }
 
-/** 책 한 권. 책 이름은 날짜를 눌러 여는 목록이 알려 주므로 그림은 장식이다 */
-function Book({ book: { spine, kind, width, loading }, images }: { book: DaySpine & { spine: CalendarSpine }; images: SpineImages }) {
-  const { spineUrl, color, title } = spine;
-  const reread = spine.cycleNo >= 2;
+/** 책 한 권과 '이어 읽는 중' 띠 */
+function Book({ spine, images }: { spine: CalendarSpine | ShelfBook; images: SpineImages }) {
   return (
     <span className={styles.book}>
-      {kind === "image" && spineUrl !== null ? (
-        <span
-          className={`${styles.photo} ${reread ? styles.reread : ""}`}
-          // 불러오는 동안의 자리는 책 색으로 채운다
-          style={{ width, height: DAY_SPINE_HEIGHT, backgroundColor: spineColorVar(color) }}
-        >
-          <SpineImage
-            url={spineUrl}
-            fit="contain"
-            hidden={loading}
-            onLoad={(w, h) => images.onLoad(spineUrl, w, h)}
-            onError={() => images.onError(spineUrl)}
-          />
-        </span>
-      ) : (
-        <ColorSpine title={title} color={color} width={width} height={DAY_SPINE_HEIGHT} reread={reread} />
-      )}
-      {spine.continuesFromPrevDay && <span className={`${styles.continued} ${spine.continuesToNextDay ? "" : styles.last}`} />}
+      <MonthSpine book={spine} images={images} />
+      {isLog(spine) && spine.continuesFromPrevDay && <span className={`${styles.continued} ${spine.continuesToNextDay ? "" : styles.last}`} />}
     </span>
   );
 }

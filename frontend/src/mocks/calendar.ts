@@ -129,7 +129,7 @@ export function buildMockMonth(month: string, today: string = todayKst()): Calen
     });
     days.push({ date, spines });
   }
-  return { month, days, attribution: { text: "도서 정보 제공: 예스24", url: "https://www.yes24.com" } };
+  return { month, days, finishedBooks: [], attribution: { text: "도서 정보 제공: 예스24", url: "https://www.yes24.com" } };
 }
 
 /** 선택한 날 카드의 저자 표시용. API를 연결하면 도서 정보 조회 결과로 바꾼다 */
