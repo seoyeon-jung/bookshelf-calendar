@@ -1,7 +1,7 @@
-/* 칸(뒤)과 날짜 버튼(앞)을 같은 격자 줄에 겹쳐 놓는다. 틀 두께 6px = 칸마다 좌우 3px씩 */
+/* 칸(뒤)과 날짜 버튼(앞)을 같은 격자 줄에 겹쳐 놓는다. 틀 두께 6px = 칸마다 좌우 3px씩.
+   줄 높이는 그 주에 쌓은 권수로 정한다 (dayBooks.ts의 weekHeight) */
 .week {
   display: grid;
-  grid-template-rows: 130px;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   /* 줄 아래의 긴 선반 (칸 없는 디자인) */
   box-shadow: 0 6px 0 var(--case-plank);
@@ -17,7 +17,7 @@
   margin-bottom: 4px;
 }
 
-/* 날짜 자리 = 버튼. 390px에서 약 51 × 130px (터치 44px 이상) */
+/* 날짜 자리 = 버튼. 390px에서 약 51 × 93px 이상 (터치 44px 이상) */
 .day {
   position: relative;
   z-index: 1;
@@ -91,11 +91,11 @@
   color: var(--case-num);
 }
 
-/* 아래쪽에 맞춰 세우고 가운데로 모은다. gap은 dayBooks.ts의 GAP과 같아야 한다 */
+/* 첫 책을 바닥에 놓고 위로 쌓는다. 이어 읽는 책이 날마다 같은 높이에 온다. gap은 dayBooks.ts의 GAP과 같아야 한다 */
 .books {
   position: relative;
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 1px;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 5px;
 }

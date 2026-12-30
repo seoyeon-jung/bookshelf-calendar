@@ -21,7 +21,6 @@ import {
   propKind,
   spinesWidth,
   yearFinishedLabel,
-  yearSpine,
   yearStats,
   yearSummary,
 } from "../src/shelf/yearShelf.ts";
@@ -247,16 +246,18 @@ check("칸 채우기: 어떤 권수·두께·화면 폭이든 책 누락 없음,
   }
 });
 
-check("책등 크기: 이미지가 있으면 실제 비율, 불러오기 전·실패·이미지 없음도 칸 높이 안", () => {
-  const book = { spineUrl: "x", lengthMm: 200, thicknessMm: 20 };
-  assert.deepEqual(yearSpine(book, { kind: "loaded", naturalWidth: 40, naturalHeight: 400 }), { kind: "image", width: 14, height: 144, loading: false });
-  assert.deepEqual(yearSpine(book, undefined), { kind: "image", width: 14, height: 144, loading: true });
-  assert.equal(yearSpine(book, { kind: "failed" }).kind, "color");
-  assert.equal(yearSpine(book, { kind: "loaded", naturalWidth: 400, naturalHeight: 400 }).kind, "color", "이미지 준비중 그림");
-  assert.deepEqual(yearSpine({ spineUrl: null, lengthMm: null, thicknessMm: null }, undefined), { kind: "color", width: 20, height: 144, loading: false });
-  for (const lengthMm of [null, 0, 90, 188, 257, 400]) {
-    const { height, width } = yearSpine({ ...book, lengthMm, thicknessMm: 90 }, undefined);
-    assert.ok(height >= 118 && height <= 156 && width <= height * 0.35);
+check("앞표지 칸 채우기(#153): 60px 표지로 0~150권을 꽂아도 누락 없음, 어느 화면 폭이든 줄을 넘지 않음", () => {
+  for (const width of [296, 336, 366, 406]) {
+    for (const n of [0, 1, 12, 40, 80, 150]) {
+      const items = Array.from({ length: n }, (_, i) => i);
+      const groups = Array.from({ length: 12 }, (_, m) => ({ key: m + 1, items: items.filter((i) => i % 12 === m) }));
+      const rows = packCase(groups, () => 60, { ...CASE, itemGap: 4, width });
+      const shown = rows.flat().flatMap((c) => (c.kind === "books" ? c.items : []));
+      assert.deepEqual(shown.sort((a, b) => a - b), items);
+      for (const row of rows) {
+        assert.ok(CASE.gap + row.reduce((sum, c) => sum + c.width + CASE.gap, 0) <= width + 0.001, `${width}px ${n}권`);
+      }
+    }
   }
 });
 
