@@ -108,3 +108,13 @@
   font-size: 14px;
   color: var(--color-ink-muted);
 }
+
+/* 기록 줄을 누르면 고칠 수 있다는 표시 (#159). '완독한 날 고치기'(FinishedDateActions)와 같은 모양 */
+.editLabel {
+  margin-top: 4px;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

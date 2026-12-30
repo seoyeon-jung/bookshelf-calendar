@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { deleteLog, updateLog, type UpdateLogRequest } from "./logs";
+import type { FinishedValue } from "../shelf/finishedEdit";
+import { addFinishedLog, deleteLog, updateLog, type UpdateLogRequest } from "./logs";
+import { changeFinished } from "./myBooks";
 
 /**
  * 기록을 고치거나 지운 뒤 다시 불러올 화면 (#73).
@@ -13,13 +15,20 @@ function invalidateAfterLogEdit(queryClient: QueryClient) {
   ]);
 }
 
-/** 기록 쪽수·메모 고치기. retry 없음: 400·404는 다시 보내도 같다 */
-export function useUpdateLog() {
+/**
+ * 기록 쪽수·메모·날짜 고치기. retry 없음: 400·404는 다시 보내도 같다.
+ * onSaved는 다시 불러오기보다 먼저 부른다: 시트를 바로 닫을 수 있고, 다시 불러오면 날짜를 옮긴 기록이 원래 날짜에서 빠져 고치기 화면이 사라지고,
+ * mutate에 넘긴 onSuccess는 불리지 않는다 (useChangeBookStatus와 같은 이유)
+ */
+export function useUpdateLog(onSaved: (date: string) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ logId, body }: { logId: number; body: UpdateLogRequest }) => updateLog(logId, body),
     retry: false,
-    onSuccess: () => invalidateAfterLogEdit(queryClient),
+    onSuccess: (res) => {
+      onSaved(res.readDate);
+      return invalidateAfterLogEdit(queryClient);
+    },
   });
 }
 
@@ -30,5 +39,33 @@ export function useDeleteLog() {
     mutationFn: (logId: number) => deleteLog(logId),
     retry: false,
     onSuccess: () => invalidateAfterLogEdit(queryClient),
+  });
+}
+
+/** 완독한 날 고치기 (#159). onSaved를 다시 불러오기보다 먼저 부르는 이유는 useUpdateLog와 같다 */
+export function useChangeFinished(onSaved: () => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userBookId, cycleNo, value }: { userBookId: number; cycleNo: number; value: FinishedValue }) =>
+      changeFinished(userBookId, { cycleNo, ...value }),
+    retry: false,
+    onSuccess: () => {
+      onSaved();
+      return invalidateAfterLogEdit(queryClient);
+    },
+  });
+}
+
+/** 완독한 책에 읽은 날 추가 (#159) */
+export function useAddFinishedLog(onSaved: (date: string) => void) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userBookId, cycleNo, readDate }: { userBookId: number; cycleNo: number; readDate: string }) =>
+      addFinishedLog(userBookId, { cycleNo, readDate }),
+    retry: false,
+    onSuccess: (res) => {
+      onSaved(res.readDate);
+      return invalidateAfterLogEdit(queryClient);
+    },
   });
 }

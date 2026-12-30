@@ -130,7 +130,7 @@ class MyIdorApiTest {
 
 	/**
 	 * @param path 매핑 패턴 그대로 (경로 변수 {userBookId}·{logId}는 실제 id로 바꾼다). 가드가 이 패턴으로 실제 매핑과 비교한다
-	 * @param fields JSON 본문의 필드 부분 (없으면 null). {id}·{yesterday}·{loggedDate}를 바꾸고 "userId" 위조 필드를 덧붙인다
+	 * @param fields JSON 본문의 필드 부분 (없으면 null). {id}·{yesterday}·{finishedDate}(DONE 책의 완독일)·{loggedDate}를 바꾸고 "userId" 위조 필드를 덧붙인다
 	 * @param ownerStatus 주인이 같은 요청을 보냈을 때의 상태 코드 (대조군)
 	 * @param note 같은 엔드포인트의 다른 경우를 구분하는 설명 (없으면 null)
 	 */
@@ -152,6 +152,8 @@ class MyIdorApiTest {
 		return Stream.of(
 				new Endpoint(HttpMethod.PATCH, "/api/me/books/{userBookId}", "\"status\":\"PAUSED\"", Target.READING_BOOK, 200, null),
 				new Endpoint(HttpMethod.POST, "/api/me/books/{userBookId}/reread", null, Target.DONE_BOOK, 200, null),
+				new Endpoint(HttpMethod.PATCH, "/api/me/books/{userBookId}/finished", "\"cycleNo\":1,\"finishedDate\":\"{yesterday}\"", Target.DONE_BOOK, 200, null),
+				new Endpoint(HttpMethod.POST, "/api/me/books/{userBookId}/finished-logs", "\"cycleNo\":1,\"readDate\":\"{finishedDate}\"", Target.DONE_BOOK, 201, null),
 				new Endpoint(HttpMethod.GET, "/api/me/books/{userBookId}/delete-preview", null, Target.READING_BOOK, 200, null),
 				new Endpoint(HttpMethod.DELETE, "/api/me/books/{userBookId}", null, Target.READING_BOOK, 204, null),
 				new Endpoint(HttpMethod.POST, "/api/me/logs", "\"userBookId\":{id},\"readDate\":\"{yesterday}\"", Target.READING_BOOK, 201, "본문 userBookId"),
@@ -164,6 +166,8 @@ class MyIdorApiTest {
 		return Stream.of(
 				new Endpoint(HttpMethod.PATCH, "/api/me/books/{userBookId}", "\"status\":\"READING\"", Target.READING_BOOK, 409, "같은 상태로 전이"),
 				new Endpoint(HttpMethod.POST, "/api/me/books/{userBookId}/reread", null, Target.READING_BOOK, 409, "DONE 아닌 책 재독"),
+				new Endpoint(HttpMethod.PATCH, "/api/me/books/{userBookId}/finished", "\"cycleNo\":1,\"finishedDate\":\"{yesterday}\"", Target.READING_BOOK, 409, "읽는 중인 책의 완독일"),
+				new Endpoint(HttpMethod.POST, "/api/me/books/{userBookId}/finished-logs", "\"cycleNo\":1,\"readDate\":\"{yesterday}\"", Target.DONE_BOOK, 409, "완독 뒤 날짜"),
 				new Endpoint(HttpMethod.POST, "/api/me/logs", "\"userBookId\":{id},\"readDate\":\"{yesterday}\"", Target.DONE_BOOK, 409, "DONE 책에 기록"),
 				new Endpoint(HttpMethod.POST, "/api/me/logs", "\"userBookId\":{id},\"readDate\":\"{loggedDate}\"", Target.READING_BOOK, 409, "이미 기록한 날짜"));
 	}
@@ -275,6 +279,7 @@ class MyIdorApiTest {
 			String fields = endpoint.fields()
 				.replace("{id}", String.valueOf(id))
 				.replace("{yesterday}", today().minusDays(1).toString())
+				.replace("{finishedDate}", today().minusDays(40).toString())
 				.replace("{loggedDate}", f.loggedDate().toString());
 			builder.contentType(MediaType.APPLICATION_JSON).content("{" + fields + ",\"userId\":" + spoofUserId + "}");
 		}

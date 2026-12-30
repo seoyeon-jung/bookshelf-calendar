@@ -124,7 +124,7 @@ export function LibraryPage() {
       )}
 
       <BottomSheet open={openBook !== null} onClose={() => setOpenId(null)} title={openBook ? libraryBookTitle(openBook) : ""}>
-        {openBook && <LibraryBookSheet book={openBook} onRemoved={() => setOpenId(null)} />}
+        {openBook && <LibraryBookSheet book={openBook} onSaved={() => setOpenId(null)} onRemoved={() => setOpenId(null)} />}
       </BottomSheet>
 
       <BottomSheet open={finding} onClose={() => setFinding(false)} title="읽고 싶은 책 찾기">

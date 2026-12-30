@@ -64,6 +64,11 @@ public class ReadingLog {
 		return log;
 	}
 
+	/** 읽은 날짜를 옮긴다 (#159). 날짜 규칙은 서비스가 먼저 확인한다 */
+	public void moveTo(LocalDate readDate) {
+		this.readDate = readDate;
+	}
+
 	/** 쪽수·메모 전체 교체 (null이면 지움). 날짜와 회독은 바꾸지 않는다 */
 	public void update(Integer startPage, Integer endPage, String memo) {
 		this.startPage = startPage;

@@ -1,3 +1,4 @@
+import { dateEditErrorText } from "../shelf/finishedEdit";
 import { bookPickErrorText, logEditErrorText } from "../shelf/logForm";
 import { NICKNAME_RULE } from "../shelf/profile";
 import { ApiError } from "./client";
@@ -100,7 +101,15 @@ export function isAlreadyInShelf(error: unknown): boolean {
 /** 기록 고치기·지우기 실패 문구 (#73, 합니다체). 이 화면 코드는 logEditErrorText, 나머지는 quickDoneErrorMessage로 넘긴다 */
 export function logEditErrorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : undefined;
-  return logEditErrorText(code) ?? quickDoneErrorMessage(error);
+  return dateEditErrorText(code) ?? logEditErrorText(code) ?? quickDoneErrorMessage(error);
+}
+
+/** 완독한 날 고치기·읽은 날 추가 실패 문구 (#159, 합니다체) */
+export function finishedEditErrorMessage(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : undefined;
+  if (code === "NOT_FOUND") return "서재에서 찾을 수 없는 책입니다. 새로고침해 주세요.";
+  if (code === "INVALID_REQUEST") return "날짜를 확인해 주세요.";
+  return dateEditErrorText(code) ?? quickDoneErrorMessage(error);
 }
 
 /** 서재에서 빼기 실패 문구 (#128). 다른 기기에서 이미 뺀 책이면 404다 */

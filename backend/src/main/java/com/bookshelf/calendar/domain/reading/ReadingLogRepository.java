@@ -18,6 +18,10 @@ public interface ReadingLogRepository extends JpaRepository<ReadingLog, Long> {
 	@Query("select max(l.readDate) from ReadingLog l where l.cycle.id = :cycleId")
 	Optional<LocalDate> findLastReadDate(@Param("cycleId") Long cycleId);
 
+	/** 이 기록을 뺀 회독의 마지막 기록 날짜 (#159, 완독한 날의 기록을 옮길 때). 다른 기록이 없으면 empty */
+	@Query("select max(l.readDate) from ReadingLog l where l.cycle.id = :cycleId and l.id <> :logId")
+	Optional<LocalDate> findLastReadDateExcept(@Param("cycleId") Long cycleId, @Param("logId") Long logId);
+
 	/**
 	 * 로그인 사용자의 기록을 회독과 함께 읽는다 (응답의 cycleNo·userBookId용). 없는 id와 남의 id를 구분하지 않는다 (둘 다 empty → 404)
 	 */

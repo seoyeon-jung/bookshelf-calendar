@@ -32,11 +32,12 @@ public class MyLogController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(LogResponse.from(saved));
 	}
 
-	/** 쪽수·메모 수정 (전체 교체). 날짜와 책은 바꾸지 않는다 */
+	/** 쪽수·메모 수정 (전체 교체) + 읽은 날짜 옮기기 (#159, 보냈을 때만). 책은 바꾸지 않는다 */
 	@PatchMapping("/api/me/logs/{logId}")
 	public LogResponse update(@AuthenticationPrincipal LoginMember loginMember, @PathVariable Long logId,
 			@Valid @RequestBody UpdateLogRequest request) {
-		return LogResponse.from(readingLogService.update(loginMember.memberId(), logId, request.content()));
+		return LogResponse.from(readingLogService.update(loginMember.memberId(), logId,
+				request.readDate(), request.content()));
 	}
 
 	@DeleteMapping("/api/me/logs/{logId}")

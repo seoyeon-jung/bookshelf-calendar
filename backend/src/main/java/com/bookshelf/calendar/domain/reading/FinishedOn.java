@@ -27,6 +27,18 @@ public record FinishedOn(LocalDate date, FinishedPrecision precision) {
 		return new FinishedOn(LocalDate.of(year, 1, 1), FinishedPrecision.YEAR);
 	}
 
+	/**
+	 * 완독했을 수 있는 가장 늦은 날 (#159). 달만 알면 그 달 말일, 해만 알면 12월 31일이다.
+	 * 가장 이른 날은 date다 (MONTH는 1일, YEAR는 1월 1일로 저장하므로)
+	 */
+	public LocalDate latest() {
+		return switch (precision) {
+			case DAY -> date;
+			case MONTH -> YearMonth.from(date).atEndOfMonth();
+			case YEAR -> LocalDate.of(date.getYear(), 12, 31);
+		};
+	}
+
 	/** 그날 완독: DAY */
 	public static FinishedOn ofDay(LocalDate date) {
 		return new FinishedOn(date, FinishedPrecision.DAY);
