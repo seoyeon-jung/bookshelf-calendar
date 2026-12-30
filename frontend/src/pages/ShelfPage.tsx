@@ -6,6 +6,7 @@ import { useCalendarMonth } from "../api/useCalendarMonth";
 import type { MyBookItem } from "../api/myBooks";
 import { useMyBooks } from "../api/useMyBooks";
 import { useElementWidth } from "../hooks/useElementWidth";
+import { useSpineImages } from "../hooks/useSpineImages";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { RecordForm } from "../components/log/RecordForm";
@@ -87,9 +88,10 @@ export function ShelfPage() {
   // 소품은 기록을 불러온 뒤에 놓는다 (불러오는 동안 빈 책장에 나왔다가 사라지지 않게)
   const decor = useMemo(() => (data ? decorSpots(weeks, month) : []), [data, weeks, month]);
 
-  // 책 두께를 날짜 칸에 맞추려고 책장 안쪽 너비를 잰다 (칸 사이 틀 6px을 뺀다)
+  // 꽂을 권수를 날짜 칸에 맞추려고 책장 안쪽 너비를 잰다 (칸 사이 틀 6px을 뺀다)
   const [weeksRef, measured] = useElementWidth<HTMLDivElement>();
   const cellWidth = (measured || DEFAULT_SHELF_WIDTH) / 7 - 6;
+  const images = useSpineImages();
 
   const selected = picked?.month === month ? picked.date : defaultSelected(month, today, data);
   // 하단 + 버튼(App)이 고른 날로 기록을 시작하도록 지난 날이면 주소의 ?date=에 남긴다 (#105). 오늘·미래면 지운다.
@@ -195,6 +197,7 @@ export function ShelfPage() {
             cellWidth={cellWidth}
             position={(w + 0.5) / weeks.length}
             decor={decor.filter((d) => d.week === w)}
+            images={images}
             today={today}
             selected={selected}
             onSelect={(date) => {
