@@ -16,11 +16,6 @@ export function dayTitle(date: string): string {
   return `${formatMonthDay(date)} (${DAY_NAMES[dayOfWeek(date)]})`;
 }
 
-/** 월간 책장의 '이달에 완독한 책' 시트 제목 (#157): "3월에 완독한 책" */
-export function finishedSheetTitle(month: string): string {
-  return `${Number(month.slice(5))}월에 완독한 책`;
-}
-
 /** 연간 책장 선반 시트 제목: 달은 "3월", 달 모름 선반은 "2026 완독" */
 export function yearSheetTitle(key: YearShelfKey, year: number): string {
   return key === "someday" ? `${year} 완독` : `${key}월`;

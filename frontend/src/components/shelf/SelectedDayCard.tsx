@@ -2,9 +2,11 @@ import { useState } from "react";
 import type { BookSearchAttribution } from "../../api/books";
 import type { CalendarSpine } from "../../api/calendar";
 import type { UserBookStatus } from "../../api/myBooks";
+import type { ShelfBook } from "../../api/yearShelf";
 import { Attribution } from "../Attribution";
 import { BookCover } from "../BookCover";
 import { BookStatusActions, StatusNotice, type StatusNoticeValue } from "../BookStatusActions";
+import { YearBookCard } from "../yearShelf/YearBookCard";
 import styles from "./SelectedDayCard.module.css";
 
 type SelectedDayCardProps = {
@@ -13,6 +15,8 @@ type SelectedDayCardProps = {
   /** 오늘 이후 날짜 (미래 달로 넘겼을 때) */
   future?: boolean;
   spines: CalendarSpine[];
+  /** 하루 기록 없이 완독해 이 날짜 칸에 꽂은 책 (#157). 하루 기록이 아니라서 고치기 버튼이 없다 */
+  finished?: ShelfBook[];
   /** 출처 표기 (캘린더 응답). 책이 있는 날에만 카드 하단에 보여 준다 */
   attribution?: BookSearchAttribution;
   /** 기록 하나를 누르면 쪽수·메모 고치기·지우기 (#73) */
@@ -28,7 +32,7 @@ type SelectedDayCardProps = {
  * 날짜를 누르면 열리는 바텀 시트(#61)의 내용: 그날 펼친 책 목록, 기록이 없으면 안내 문구.
  * 날짜 제목("12월 5일 (토)")은 시트 머리에 있다. 기록 줄은 버튼이고, 예스24 링크는 버튼 밖에 둔다 (버튼 안 링크 금지)
  */
-export function SelectedDayCard({ loading = false, future = false, spines, attribution, onEdit, statusOf }: SelectedDayCardProps) {
+export function SelectedDayCard({ loading = false, future = false, spines, finished = [], attribution, onEdit, statusOf }: SelectedDayCardProps) {
   // 상태를 바꾸면 그 줄의 버튼이 사라지므로(읽는 중이 아니게 됨) 결과 문구는 목록 밖(여기)에 둔다 (#93)
   const [notice, setNotice] = useState<StatusNoticeValue | null>(null);
   if (loading) return <p className={styles.empty}>불러오는 중입니다.</p>;
@@ -38,9 +42,10 @@ export function SelectedDayCard({ loading = false, future = false, spines, attri
       {spines.length > 0 && (
         <p className={styles.count}>{spines.length}권을 펼쳤습니다. 누르면 쪽수·메모를 고칠 수 있습니다.</p>
       )}
-      {spines.length === 0 ? (
+      {spines.length === 0 && finished.length === 0 && (
         <p className={styles.empty}>{future ? "아직 오지 않은 날입니다." : "이날은 기록이 없습니다."}</p>
-      ) : (
+      )}
+      {spines.length > 0 && (
         <ul className={styles.list}>
           {spines.map((s) => {
             const status = statusOf?.(s) ?? null;
@@ -76,7 +81,16 @@ export function SelectedDayCard({ loading = false, future = false, spines, attri
           })}
         </ul>
       )}
-      {spines.length > 0 && attribution && <Attribution attribution={attribution} />}
+      {finished.length > 0 && (
+        <section className={spines.length > 0 ? styles.finished : undefined}>
+          <h3 className={styles.finishedTitle}>하루 기록 없이 완독한 책</h3>
+          {finished.some((b) => b.finishedPrecision !== "DAY") && (
+            <p className={styles.finishedNote}>읽은 날짜를 몰라 이달 책장의 한 자리에 꽂아 두었습니다.</p>
+          )}
+          <YearBookCard books={finished} />
+        </section>
+      )}
+      {(spines.length > 0 || finished.length > 0) && attribution && <Attribution attribution={attribution} />}
     </div>
   );
 }

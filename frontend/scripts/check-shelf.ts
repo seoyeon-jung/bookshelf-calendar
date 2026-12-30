@@ -15,6 +15,7 @@ import { heightLevelOf, spineColorVar, spineHeight, spineInkVar } from "../src/s
 import { cellDepth, decorSpots, weekCells } from "../src/shelf/bookCase.ts";
 import { isCharacter } from "../src/shelf/decor.ts";
 import { DAY_SPINE_HEIGHT, dayBooks, daySpine, titleBox, titleColumns } from "../src/shelf/dayBooks.ts";
+import { scatterBooks } from "../src/shelf/scatter.ts";
 import { LINE_HEIGHT, spineTitle, titleRoom } from "../src/shelf/colorSpine.ts";
 import { buildMockMonth } from "../src/mocks/calendar.ts";
 import { miniSpineColor, monthSummary, readingPreview, summaryLine } from "../src/shelf/monthShelf.ts";
@@ -289,6 +290,47 @@ check("요약 문구: 이번 달·지난 달·기록 없음·다음 달 (합니�
     kind: "text",
     text: "아직 오지 않은 달입니다.",
   });
+});
+
+// ---- 하루 기록 없이 완독한 책 흩어 꽂기 (#157) ----
+const march = Array.from({ length: 31 }, (_, i) => `2026-03-${String(i + 1).padStart(2, "0")}`);
+const finishedIn = (ids: number[]) => ids.map((userBookId) => ({ userBookId, finishedAt: "2026-03-01", finishedPrecision: "MONTH" as const }));
+const placeOf = (placed: Map<string, { userBookId: number }[]>) =>
+  new Map([...placed].flatMap(([date, books]) => books.map((b) => [b.userBookId, date] as const)));
+
+check("흩어 꽂기: 몇 권이든 빠지거나 겹치지 않고, 정해 준 날짜(오늘까지)에만 꽂는다", () => {
+  for (const until of [1, 10, 31]) {
+    for (const n of [0, 1, 5, 31, 80, 150]) {
+      const dates = march.slice(0, until);
+      const placed = scatterBooks(dates, new Map(), finishedIn(Array.from({ length: n }, (_, i) => i + 1)));
+      assert.deepEqual([...placed.values()].flat().map((b) => b.userBookId).sort((a, b) => a - b), Array.from({ length: n }, (_, i) => i + 1));
+      assert.ok([...placed.keys()].every((d) => dates.includes(d)));
+      const counts = dates.map((d) => placed.get(d)?.length ?? 0);
+      assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, "고르게");
+    }
+  }
+  assert.equal(scatterBooks([], new Map(), finishedIn([1])).size, 0, "꽂을 날짜가 없는 달");
+});
+
+check("흩어 꽂기: 하루 기록이 있는 날을 피해 빈 날부터, 1일에 몰리지 않는다", () => {
+  const logged = new Map(march.slice(0, 20).map((d) => [d, 1]));
+  const placed = scatterBooks(march, logged, finishedIn([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]));
+  assert.ok([...placed.keys()].every((d) => !logged.has(d)));
+  const alone = new Set(Array.from({ length: 100 }, (_, i) => [...scatterBooks(march, new Map(), finishedIn([i + 1])).keys()][0]));
+  assert.ok(alone.size >= 20, `책마다 다른 날에 (${alone.size}가지)`);
+});
+
+check("흩어 꽂기: 다시 열어도 같은 자리, 새 책을 등록해도 먼저 꽂힌 책은 그대로, 받은 순서와 상관없다", () => {
+  const before = placeOf(scatterBooks(march, new Map(), finishedIn([3, 7, 12])));
+  assert.deepEqual(placeOf(scatterBooks(march, new Map(), finishedIn([12, 3, 7]))), before);
+  const after = placeOf(scatterBooks(march, new Map(), finishedIn([3, 7, 12, 40, 41])));
+  for (const [id, date] of before) assert.equal(after.get(id), date);
+});
+
+check("흩어 꽂기: 완독한 날짜를 아는 책은 기록이 있는 날이어도 그날에", () => {
+  const known = { userBookId: 99, finishedAt: "2026-03-14", finishedPrecision: "DAY" as const };
+  const placed = scatterBooks(march, new Map([["2026-03-14", 2]]), [...finishedIn([1, 2]), known]);
+  assert.deepEqual(placed.get("2026-03-14"), [known]);
 });
 
 check("요약 문구(#157): 하루 기록 없이 완독만 있는 달은 완독 권수, 하루 기록이 있으면 그대로", () => {

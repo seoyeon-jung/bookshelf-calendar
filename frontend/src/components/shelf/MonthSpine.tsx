@@ -12,7 +12,7 @@ type MonthSpineProps = {
 };
 
 /**
- * 월간 책장의 책 한 권 (#153, #157): 날짜 칸과 '이달에 완독한 책'이 같은 크기로 쓴다.
+ * 월간 책장의 책 한 권 (#153): 하루 기록과 하루 기록 없이 완독한 책(#157)을 같은 크기로 그린다.
  * 책 이름은 감싼 버튼을 눌러 여는 목록이 알려 주므로 그림은 장식이다
  */
 export function MonthSpine({ book: { spineUrl, title, color, cycleNo }, images }: MonthSpineProps) {

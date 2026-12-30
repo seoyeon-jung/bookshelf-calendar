@@ -4,7 +4,7 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다.
  */
 import assert from "node:assert/strict";
-import { dayTitle, finishedSheetTitle, isBackdropTap,
+import { dayTitle, isBackdropTap,
   keyboardInset, readingNowLine, yearSheetTitle } from "../src/shelf/sheet.ts";
 
 let passed = 0;
@@ -37,11 +37,6 @@ check("연간 선반 시트 제목: 달은 'N월', 달 모름은 '2026 완독'",
   assert.equal(yearSheetTitle(12, 2026), "12월");
   assert.equal(yearSheetTitle("someday", 2026), "2026 완독");
   assert.equal(yearSheetTitle("someday", 2027), "2027 완독");
-});
-
-check("이달에 완독한 책 시트 제목(#157): 앞의 0 없이 '3월에 완독한 책'", () => {
-  assert.equal(finishedSheetTitle("2026-03"), "3월에 완독한 책");
-  assert.equal(finishedSheetTitle("2026-12"), "12월에 완독한 책");
 });
 
 check("배경 탭: 누른 곳과 뗀 곳이 모두 배경 레이어일 때만 닫는다", () => {
