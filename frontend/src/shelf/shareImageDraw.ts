@@ -1,13 +1,15 @@
 /**
- * 공유 이미지 그리기 (#54, #104, #141). shareImageLayout의 배치 결과를 Canvas 2D로 칠한다.
+ * 공유 이미지 그리기 (#54, #104, #141, #161). shareImageLayout의 배치 결과를 Canvas 2D로 칠한다.
  * - 색·폰트는 tokens.css 변수를 실행 시점에 getComputedStyle로 읽는다 (하드코딩하지 않는다)
  * - 웹폰트는 document.fonts.ready + 실제로 그릴 글자로 load한 뒤 그린다. 실패하거나 늦으면 대체 글꼴로 그린다
  * - 캔버스 크기는 devicePixelRatio와 상관없이 1080 기준 고정
+ * - 책등 이미지는 crossOrigin으로 불러온다. 빼먹으면 브라우저가 캔버스를 파일로 바꾸지 못하게 막는다 (SecurityError)
  * 이미지는 브라우저 메모리에서만 만들고 서버로 보내지 않는다. 도서 제목·닉네임은 로그에 남기지 않는다.
  */
 import logoMark from "../assets/logo-mark.svg";
 import { decorUrl } from "../components/decorImages";
 import type { Depth } from "./bookCase";
+import { PUBLISHER } from "./colorSpine";
 import type { DecorKind } from "./decor";
 import {
   CANVAS_SIZE,
@@ -22,9 +24,12 @@ import {
   type SharePage,
   type TextBox,
 } from "./shareImageLayout";
+import { isPlaceholderSpine } from "./spineImage";
 
 /** 웹폰트를 기다리는 최대 시간(ms). 넘으면 대체 글꼴로 그린다 */
 const FONT_TIMEOUT_MS = 3000;
+/** 책등 이미지를 기다리는 최대 시간(ms). 넘은 책은 색 책으로 그린다 */
+const SPINE_TIMEOUT_MS = 6000;
 
 const TOKEN_NAMES = {
   frame: "--case-bg",
@@ -36,13 +41,8 @@ const TOKEN_NAMES = {
   floor: "--case-floor",
   caseLabel: "--case-label",
   spineReread: "--spine-reread",
-  stitch: "--book-stitch",
-  weave: "--book-weave",
-  paper: "--book-label",
-  paperInk: "--book-label-ink",
   ribbon: "--book-ribbon",
   shade: "--book-shade",
-  shine: "--book-shine",
   shareBg: "--color-share-bg",
   shareInk: "--color-share-ink",
   shareHighlight: "--color-share-highlight",
@@ -56,6 +56,8 @@ const TOKEN_NAMES = {
 export type ShareTokens = Record<keyof typeof TOKEN_NAMES, string> & {
   /** --spine-1 ~ --spine-6 (index 0 = spine-1) */
   spines: string[];
+  /** --spine-1-ink ~ --spine-6-ink: 색 책 위 글자색 */
+  spineInks: string[];
 };
 
 /** tokens.css 변수를 읽는다. 하나라도 비어 있으면 오류 (색을 지어내지 않는다) */
@@ -70,6 +72,7 @@ export function readTokens(el: Element = document.documentElement): ShareTokens 
   return {
     ...(Object.fromEntries(entries) as Record<keyof typeof TOKEN_NAMES, string>),
     spines: [1, 2, 3, 4, 5, 6].map((n) => read(`--spine-${n}`)),
+    spineInks: [1, 2, 3, 4, 5, 6].map((n) => read(`--spine-${n}-ink`)),
   };
 }
 
@@ -132,9 +135,37 @@ async function loadImage(url: string): Promise<HTMLImageElement | null> {
   }
 }
 
-type Images = { logo: HTMLImageElement | null; decor: Map<DecorKind, HTMLImageElement | null> };
+/**
+ * 예스24 책등 이미지를 모두 불러온다 (주소 → 이미지, 저장하지 않는다).
+ * 실패·시간 초과·"이미지 준비중" 그림은 결과에서 빠져 색 책으로 그려진다. 한 권 때문에 전체가 실패하지 않는다
+ */
+async function loadSpines(data: ShareInput): Promise<Map<string, HTMLImageElement>> {
+  const books = [...data.months.flatMap((m) => m.books), ...data.someday, ...data.reading];
+  const urls = [...new Set(books.flatMap((b) => (b.spineUrl === null ? [] : [b.spineUrl])))];
+  const spines = new Map<string, HTMLImageElement>();
+  let late = false;
+  const loads = Promise.allSettled(
+    urls.map(async (url) => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      image.src = url;
+      await image.decode();
+      // 시간이 지난 뒤 도착한 것은 넣지 않는다 (배치 계산과 그리기가 어긋나지 않게)
+      if (!late && !isPlaceholderSpine(image.naturalWidth, image.naturalHeight)) spines.set(url, image);
+    }),
+  );
+  await Promise.race([loads, new Promise((resolve) => setTimeout(resolve, SPINE_TIMEOUT_MS))]);
+  late = true;
+  return spines;
+}
 
-async function loadImages(pages: SharePage[]): Promise<Images> {
+type Images = {
+  logo: HTMLImageElement | null;
+  decor: Map<DecorKind, HTMLImageElement | null>;
+  spines: ReadonlyMap<string, HTMLImageElement>;
+};
+
+async function loadImages(pages: SharePage[]): Promise<Omit<Images, "spines">> {
   const kinds = new Set(
     pages.flatMap((p) => [...p.decors.map((d) => d.decor.kind), ...p.shelves.flatMap((s) => (s.keeper ? [s.keeper.kind] : []))]),
   );
@@ -180,66 +211,55 @@ function drawDecor(ctx: CanvasRenderingContext2D, { kind, rect }: DecorBox, imag
   if (image) ctx.drawImage(image, rect.x, rect.y, rect.w, rect.h);
 }
 
-/** 세워 꽂은 옛 책 (화면의 OldBook과 같은 모양): 천 표지 + 실 네 줄 + 제목 종이 + 둥근 책등의 빛 */
-function drawBook(ctx: CanvasRenderingContext2D, book: BookBox, t: ShareTokens) {
+/** 세워 꽂은 책 (#161): 예스24 책등 이미지, 없으면 화면의 ColorSpine과 같은 색 책 */
+function drawBook(ctx: CanvasRenderingContext2D, book: BookBox, t: ShareTokens, images: Images) {
   const { x, y, w, h } = book;
+  const spine = book.spineUrl === null ? undefined : images.spines.get(book.spineUrl);
   ctx.save();
   ctx.shadowColor = t.shade;
   ctx.shadowBlur = 8;
   ctx.shadowOffsetX = 5;
-  roundRect(ctx, book, [5, 5, 3, 3], t.spines[book.colorIndex - 1]);
+  if (spine) ctx.drawImage(spine, x, y, w, h);
+  else roundRect(ctx, book, [3], t.spines[book.colorIndex - 1]);
   ctx.restore();
 
-  // 비단 책의 마름모 무늬 (무명 책은 투명)
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  ctx.strokeStyle = t.weave;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let d = -h; d < w; d += 20) {
-    ctx.moveTo(x + d, y);
-    ctx.lineTo(x + d + h, y + h);
-    ctx.moveTo(x + d, y + h);
-    ctx.lineTo(x + d + h, y);
+  if (!spine) drawColorSpine(ctx, book, t.spineInks[book.colorIndex - 1], t);
+  if (book.reread) {
+    ctx.fillStyle = t.spineReread;
+    ctx.fillRect(x, y, w, 11);
   }
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.fillStyle = t.stitch;
-  for (const at of [0.04, 0.34, 0.66, 0.96]) ctx.fillRect(x, y + h * at, w, 3);
-  if (book.reread) roundRect(ctx, { x, y, w, h: 11 }, [5, 5, 0, 0], t.spineReread);
-
-  if (book.title) {
-    const { paper, fontPx, chars } = book.title;
-    ctx.fillStyle = t.paper;
-    ctx.fillRect(paper.x, paper.y, paper.w, paper.h);
-    ctx.fillStyle = t.paperInk;
-    ctx.font = fontCss(fontPx, t, "body", 800);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    for (const { char, x: cx, y: cy, rotate } of chars) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      if (rotate) ctx.rotate(Math.PI / 2);
-      ctx.fillText(char, 0, fontPx * 0.36);
-      ctx.restore();
-    }
-  }
-
-  const light = ctx.createLinearGradient(x, 0, x + w, 0);
-  light.addColorStop(0, t.shade);
-  light.addColorStop(0.22, t.shine);
-  light.addColorStop(0.45, "transparent");
-  light.addColorStop(0.7, "transparent");
-  light.addColorStop(1, t.shade);
-  ctx.fillStyle = light;
-  ctx.fillRect(x, y, w, h);
 
   if (book.bookmark) {
     const b = book.bookmark;
     polygon(ctx, [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x + b.w / 2, b.y + b.h - 10], [b.x, b.y + b.h]], t.ribbon);
+  }
+}
+
+/** 색 책 위에 아래쪽 출판사 자리와 세로 제목을 그린다 */
+function drawColorSpine(ctx: CanvasRenderingContext2D, { x, y, w, h, title }: BookBox, ink: string, t: ShareTokens) {
+  const band = h * PUBLISHER;
+  ctx.save();
+  ctx.fillStyle = ink;
+  ctx.globalAlpha = 0.18;
+  ctx.fillRect(x, y + h - band, w, band);
+  ctx.globalAlpha = 0.85;
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + h - band / 2, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  if (!title) return;
+  const { fontPx, chars } = title;
+  ctx.fillStyle = ink;
+  ctx.font = fontCss(fontPx, t, "body", 800);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  for (const { char, x: cx, y: cy, rotate } of chars) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (rotate) ctx.rotate(Math.PI / 2);
+    ctx.fillText(char, 0, fontPx * 0.36);
+    ctx.restore();
   }
 }
 
@@ -278,7 +298,7 @@ export function drawSharePage(ctx: CanvasRenderingContext2D, page: SharePage, t:
   for (const shelf of page.shelves) {
     drawCell(ctx, shelf.body, shelf.depth, t);
     if (shelf.keeper) drawDecor(ctx, shelf.keeper, images);
-    for (const book of shelf.books) drawBook(ctx, book, t);
+    for (const book of shelf.books) drawBook(ctx, book, t, images);
     drawText(ctx, shelf.label, t, t.caseLabel);
   }
 
@@ -293,13 +313,14 @@ export function drawSharePage(ctx: CanvasRenderingContext2D, page: SharePage, t:
  */
 export async function renderShareImages(data: ShareInput, nickname: string | null): Promise<File[]> {
   const tokens = readTokens();
-  await loadFonts(data, nickname, tokens);
+  const [spines] = await Promise.all([loadSpines(data), loadFonts(data, nickname, tokens)]);
 
   const canvas = document.createElement("canvas");
   canvas.width = CANVAS_SIZE.width;
   canvas.height = CANVAS_SIZE.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("이 브라우저에서는 이미지를 만들 수 없습니다");
+  ctx.imageSmoothingQuality = "high";
 
   const { pages } = layoutShareImage(
     data,
@@ -308,8 +329,9 @@ export async function renderShareImages(data: ShareInput, nickname: string | nul
       return ctx.measureText(text).width;
     },
     nickname,
+    new Map([...spines].map(([url, image]) => [url, { width: image.naturalWidth, height: image.naturalHeight }])),
   );
-  const images = await loadImages(pages);
+  const images = { ...(await loadImages(pages)), spines };
   const files: File[] = [];
   for (const [i, page] of pages.entries()) {
     drawSharePage(ctx, page, tokens, images);

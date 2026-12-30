@@ -22,6 +22,7 @@ import {
   type ShareInput,
   type ShareLayout,
   type SharePage,
+  type SpineSizes,
   type TextBox,
 } from "../src/shelf/shareImageLayout.ts";
 
@@ -117,6 +118,8 @@ function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
   ].map((b) => b.userBookId);
   assert.deepEqual(allBooks(l).map((b) => b.userBookId), expected, `${name}: 책 누락·중복·순서`);
 
+  assert.ok(new Set(allBooks(l).map((b) => b.h)).size <= 1, `${name}: 책 높이가 모두 같다`);
+
   l.pages.forEach((p, i) => {
     const at = `${name} ${i + 1}장`;
     assert.equal(p.head !== null, i === 0, `${at}: 큰 머리말은 첫 장만`);
@@ -150,12 +153,13 @@ function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
         if (b.bookmark) assert.ok(inside(b.bookmark, s.body), `${at} ${s.key}: 책갈피가 칸 밖`);
         if (n > 0) assert.ok(b.x >= right(s.books[n - 1]), `${at} ${s.key}: 책끼리 겹침`);
         if (b.title) {
-          const { paper, fontPx, chars } = b.title;
+          const { box, fontPx, chars } = b.title;
           assert.ok(fontPx >= TITLE_MIN, `${at} ${s.key}: 글자가 하한 아래`);
-          assert.ok(inside(paper, b), `${at} ${s.key}: 제목 종이가 책 밖`);
+          if (b.bookmark) assert.ok(!overlaps(b.bookmark, box), `${at} ${s.key}: 책갈피가 제목을 가림`);
+          assert.ok(inside(box, b), `${at} ${s.key}: 제목 자리가 책 밖`);
           for (const c of chars) {
             const glyph = { x: c.x - fontPx / 2, y: c.y - fontPx * 0.49, w: fontPx, h: fontPx * 0.98 };
-            assert.ok(inside(glyph, paper), `${at} ${s.key}: 글자가 종이 밖`);
+            assert.ok(inside(glyph, box), `${at} ${s.key}: 글자가 제목 자리 밖`);
           }
         }
       });
@@ -173,7 +177,17 @@ function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
   });
 }
 
-const layout = (data: ShareInput, nickname?: string | null) => layoutShareImage(data, measure, nickname);
+const layout = (data: ShareInput, nickname?: string | null, spines?: SpineSizes) => layoutShareImage(data, measure, nickname, spines);
+
+/** 책마다 책등 이미지 주소를 붙인다. skip번째마다 이미지를 못 불러온 책으로 둔다 (비율은 실제 책등처럼 0.06~0.19) */
+function withSpines(data: ShareInput, skip: number): SpineSizes {
+  const sizes = new Map<string, { width: number; height: number }>();
+  [...data.months.flatMap((m) => m.books), ...data.someday, ...data.reading].forEach((b, i) => {
+    b.spineUrl = `spine:${b.userBookId}`;
+    if (i % skip !== skip - 1) sizes.set(b.spineUrl, { width: 25 + ((i * 7) % 50), height: 400 });
+  });
+  return sizes;
+}
 
 check("장 수: 30권 1장, 60권 2장, 100권 3장 안. 규칙도 모두 지킴", () => {
   for (const [n, pages] of [[12, 1], [30, 1], [60, 2], [100, 3]]) {
@@ -190,6 +204,23 @@ check("0~200권 + 달 모름 + 읽는 중: 책 누락·중복·1권 분할 없�
     for (const [someday, reading] of [[0, 0], [1, 10], [n % 40, n % 11]]) {
       const data = input({ perMonth: spread(n), someday, reading, title: n % 2 ? LONG_TITLE : "가짜 제목" });
       assertLayout(data, layout(data, NICK_50), `${n}+${someday}+${reading}`);
+    }
+  }
+});
+
+check("책등 이미지(#161): 비율대로 폭을 정하고, 못 불러온 책만 색 책 + 제목. 0~200권 모두 규칙을 지킴", () => {
+  for (let n = 0; n <= 200; n++) {
+    for (const [someday, reading] of [[0, 0], [n % 40, n % 11]]) {
+      const data = input({ perMonth: spread(n), someday, reading, title: n % 2 ? LONG_TITLE : "가짜 제목" });
+      const spines = withSpines(data, 3);
+      const l = layout(data, NICK_50, spines);
+      assertLayout(data, l, `책등 ${n}+${someday}+${reading}`);
+      for (const b of allBooks(l)) {
+        const size = spines.get(`spine:${b.userBookId}`);
+        assert.equal(b.spineUrl !== null, size !== undefined);
+        assert.equal(b.title !== null, size === undefined, "책등 이미지 위에는 제목을 쓰지 않는다");
+        if (size) assert.ok(Math.abs(b.w - (b.h * size.width) / size.height) <= 0.5, "비율");
+      }
     }
   }
 });

@@ -1,15 +1,17 @@
 /**
- * 공유 이미지 배치 계산 (#54, #104, #141, 기획서 4.8). 좌표·크기·문구만 계산하고 DOM·canvas는 쓰지 않는다.
+ * 공유 이미지 배치 계산 (#54, #104, #141, #161, 기획서 4.8). 좌표·크기·문구만 계산하고 DOM·canvas는 쓰지 않는다.
  * 그리기는 shareImageDraw.ts가 이 결과를 그대로 칠한다. 확인 스크립트(Node)에서도 import한다.
  *
- * 인스타 스토리(9:16) 전용. 올해 책장 화면처럼 한 달이 한 칸이고, 책을 세워 제목을 세로로 쓴다.
- * - 제목 글자는 하한 아래로 줄이지 않는다. 책이 많으면 다음 줄 → 다음 장으로 잇는다 ("+N" 없음)
+ * 인스타 스토리(9:16) 전용. 올해 책장 화면처럼 한 달이 한 칸이고, 책은 모두 같은 높이로 세운다.
+ * - 예스24 책등 이미지를 불러온 책은 그 비율대로, 없는 책은 색 책에 제목을 세로로 쓴다 (#161)
+ * - 색 책의 제목 글자는 하한 아래로 줄이지 않는다. 책이 많으면 다음 줄 → 다음 장으로 잇는다 ("+N" 없음)
  * - 책이 적으면 두 줄로 크게 그려 책장을 채운다
  * - 1~12월 다음에 달을 모르는 책을 "언젠가" 칸으로 그린다 (숫자와 그림의 권수가 같다)
  * - 책이 없는 달은 그 달의 띠 동물이 지키고, 지금 읽는 책은 12월에 책갈피를 꽂아 둔다
  * - 스토리 화면에서 가려지는 위·아래(SAFE_TOP·SAFE_BOTTOM)에는 아무것도 두지 않는다
  */
 import type { YearShelf } from "../api/yearShelf.ts";
+import { PUBLISHER } from "./colorSpine.ts";
 import { cellDepth, packCase, type BookGroup, type CaseCell, type Depth } from "./bookCase.ts";
 import { fitDecor, YEAR_DECOR, zodiacOf, type DecorKind } from "./decor.ts";
 import { yearStats, type StatsInput } from "./yearShelf.ts";
@@ -47,9 +49,9 @@ export type TextBox = {
   weight: number;
 };
 
-/** 세로 제목: 종이(제첨)와 그 위의 글자들. 줄은 오른쪽에서 왼쪽으로 */
+/** 색 책의 세로 제목: 글자가 놓이는 자리와 글자들. 줄은 오른쪽에서 왼쪽으로 */
 export type TitleLabel = {
-  paper: Rect;
+  box: Rect;
   fontPx: number;
   /** 글자 하나씩. x는 글자 가운데, y는 글자 칸의 가운데. rotate면 옆으로 눕혀 쓴다 (…, 괄호) */
   chars: { char: string; x: number; y: number; rotate: boolean }[];
@@ -63,9 +65,14 @@ export type BookBox = Rect & {
   reread: boolean;
   /** 지금 읽는 책의 책갈피. 다 읽은 책이면 null */
   bookmark: Rect | null;
-  /** 제목을 모르면 null (색만) */
+  /** 그릴 책등 이미지 주소. null이면 색 책 */
+  spineUrl: string | null;
+  /** 색 책의 제목. 책등 이미지가 있거나 제목을 모르면 null */
   title: TitleLabel | null;
 };
+
+/** 불러온 책등 이미지의 크기 (주소 → 원본 px). 여기 없는 책은 색 책으로 그린다 */
+export type SpineSizes = ReadonlyMap<string, { width: number; height: number }>;
 
 export type ShelfKey = number | "someday";
 
@@ -207,15 +214,14 @@ export function fitStatValue(
 
 type Book = ShareInput["reading"][number] & { isReading: boolean };
 
-/** 책 폭(px): 세로 제목 한 줄, 두 줄 (배율 1일 때) */
-const BOOK_WIDTH = { one: 44, two: 72 };
-/** 제목 종이와 책 가장자리 사이, 종이 안쪽 위아래 여백 */
-const PAPER_INSET = 5;
-const PAPER_PAD = 9;
-/** 책 위아래로 보이는 천의 높이 */
-const CLOTH = 16;
-/** 분량이 큰 책일수록 높다 */
-const HEIGHT_RATIO: Record<number, number> = { 1: 0.91, 2: 0.94, 3: 0.97, 4: 1 };
+/** 색 책의 폭(px): 세로 제목 한 줄, 두 줄 (배율 1일 때) */
+const BOOK_WIDTH = { one: 40, two: 64 };
+/** 색 책의 제목 위 여백, 출판사 자리와의 간격 */
+const TITLE_TOP = 18;
+const TITLE_GAP = 8;
+/** 책갈피: 책 위로 나온 높이와 전체 크기. 색 책의 제목은 책갈피 아래에서 시작한다 */
+const BOOKMARK = { up: 14, w: 13, h: 58 };
+const titleTop = (book: Book) => (book.isReading ? BOOKMARK.h - BOOKMARK.up + TITLE_GAP : TITLE_TOP);
 
 /** 세로로 쓸 때 옆으로 눕히는 글자 (말줄임표, 줄표, 괄호) */
 const ROTATED = /[…\-–—~()[\]{}<>:;]/;
@@ -247,41 +253,38 @@ export function titleColumns(title: string, room: number, fontPx: number, maxCol
   return columns;
 }
 
-type Size = { scale: number; bookHeight: number };
+type Size = { scale: number; bookHeight: number; spines: SpineSizes };
 
 function measureBook(book: Book, size: Size) {
-  const height = Math.round(size.bookHeight * (HEIGHT_RATIO[book.heightLevel] ?? HEIGHT_RATIO[2]));
+  const height = Math.round(size.bookHeight);
+  const spine = book.spineUrl === null ? undefined : size.spines.get(book.spineUrl);
+  if (spine) return { height, fontPx: 0, columns: [], width: Math.max(1, Math.round((spine.width / spine.height) * height)), spineUrl: book.spineUrl };
   const fontPx = Math.round(TITLE_MIN * size.scale);
   const text = book.title?.trim() ?? "";
-  const columns = text === "" ? [] : titleColumns(text, height - 2 * CLOTH - 2 * PAPER_PAD, fontPx, 2);
+  const columns = text === "" ? [] : titleColumns(text, height * (1 - PUBLISHER) - titleTop(book) - TITLE_GAP, fontPx, 2);
   const width = Math.round((columns.length === 2 ? BOOK_WIDTH.two : BOOK_WIDTH.one) * size.scale);
-  return { height, fontPx, columns, width };
+  return { height, fontPx, columns, width, spineUrl: null };
 }
 
 function layoutBook(book: Book, x: number, floor: number, size: Size): BookBox {
-  const { height, fontPx, columns, width } = measureBook(book, size);
+  const { height, fontPx, columns, width, spineUrl } = measureBook(book, size);
   const y = floor - height;
   let title: TitleLabel | null = null;
   if (columns.length > 0) {
     const columnHeight = (c: string[]) => c.reduce((sum, ch) => sum + advance(ch, fontPx), 0);
-    const paper = {
-      x: x + PAPER_INSET,
-      y: y + CLOTH,
-      w: width - 2 * PAPER_INSET,
-      h: Math.max(...columns.map(columnHeight)) + 2 * PAPER_PAD,
-    };
+    const box = { x, y: y + titleTop(book), w: width, h: Math.max(...columns.map(columnHeight)) };
     const step = fontPx * 1.08;
     const chars = columns.flatMap((column, c) => {
-      const cx = paper.x + paper.w / 2 + ((columns.length - 1) / 2 - c) * step;
-      let cy = paper.y + PAPER_PAD;
+      const cx = box.x + box.w / 2 + ((columns.length - 1) / 2 - c) * step;
+      let cy = box.y;
       return column.map((char) => {
         const h = advance(char, fontPx);
-        const box = { char, x: cx, y: cy + h / 2, rotate: ROTATED.test(char) };
+        const at = { char, x: cx, y: cy + h / 2, rotate: ROTATED.test(char) };
         cy += h;
-        return box;
+        return at;
       });
     });
-    title = { paper, fontPx, chars: chars.filter((c) => c.char !== " ") };
+    title = { box, fontPx, chars: chars.filter((c) => c.char !== " ") };
   }
   return {
     x,
@@ -291,7 +294,8 @@ function layoutBook(book: Book, x: number, floor: number, size: Size): BookBox {
     userBookId: book.userBookId,
     colorIndex: spineColorIndex(book.color),
     reread: book.cycleNo >= 2,
-    bookmark: book.isReading ? { x: x + width - 20, y: y - 14, w: 13, h: 58 } : null,
+    bookmark: book.isReading ? { x: x + Math.max((width - BOOKMARK.w) / 2, width - 20), y: y - BOOKMARK.up, w: BOOKMARK.w, h: BOOKMARK.h } : null,
+    spineUrl,
     title,
   };
 }
@@ -318,14 +322,14 @@ function pack(groups: BookGroup<ShelfKey, Book>[], size: Size): Row[] {
 }
 
 /** 한 장에 들어가면 가장 크게, 안 들어가면 첫 장 3줄 + 다음 장부터 4줄 */
-function planPages(groups: BookGroup<ShelfKey, Book>[]): Plan {
+function planPages(groups: BookGroup<ShelfKey, Book>[], spines: SpineSizes): Plan {
   for (const [count, scale] of SINGLE_PAGE) {
     const rowHeight = cellHeight(FRAME_TOP_FIRST, count);
-    const size = { scale, bookHeight: bookHeightIn(rowHeight) };
+    const size = { scale, bookHeight: bookHeightIn(rowHeight), spines };
     const rows = pack(groups, size);
     if (rows.length <= count) return { pages: [{ rows, rowHeight }], size };
   }
-  const size = { scale: 1, bookHeight: bookHeightIn(cellHeight(FRAME_TOP_REST, ROWS_REST)) };
+  const size = { scale: 1, bookHeight: bookHeightIn(cellHeight(FRAME_TOP_REST, ROWS_REST)), spines };
   const rows = pack(groups, size);
   const pages = [{ rows: rows.slice(0, ROWS_FIRST), rowHeight: cellHeight(FRAME_TOP_FIRST, ROWS_FIRST) }];
   for (let i = ROWS_FIRST; i < rows.length; i += ROWS_REST) {
@@ -394,8 +398,13 @@ function layoutDecor(body: Rect, depth: Depth, nextKind: () => DecorKind): Decor
   }).flat();
 }
 
-/** 공유 이미지 배치. nickname이 없으면(실패 포함) "나의 2026 책장" */
-export function layoutShareImage(data: ShareInput, measure: Measure, nickname?: string | null): ShareLayout {
+/** 공유 이미지 배치. nickname이 없으면(실패 포함) "나의 2026 책장". spines에 없는 책은 색 책 */
+export function layoutShareImage(
+  data: ShareInput,
+  measure: Measure,
+  nickname?: string | null,
+  spines: SpineSizes = new Map(),
+): ShareLayout {
   const groups: BookGroup<ShelfKey, Book>[] = data.months.map(({ month, books }) => ({
     key: month,
     items: [
@@ -404,7 +413,7 @@ export function layoutShareImage(data: ShareInput, measure: Measure, nickname?: 
     ],
   }));
   if (data.someday.length > 0) groups.push({ key: "someday", items: data.someday.map((b): Book => ({ ...b, isReading: false })) });
-  const { pages, size } = planPages(groups);
+  const { pages, size } = planPages(groups, spines);
   let decorIndex = 0;
   const nextKind = () => YEAR_DECOR[decorIndex++ % YEAR_DECOR.length];
 

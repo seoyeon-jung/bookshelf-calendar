@@ -17,7 +17,7 @@ type Made = { images: { file: File; url: string }[]; data: YearShelf };
  * 마우스 휠로는 옆으로 넘길 수 없어 이전·다음 버튼을 둔다 (#142).
  * "이미지 저장"은 항상 PNG 다운로드, "공유하기"는 파일 공유를 지원할 때만 보인다 (#87).
  * 공유하기를 누르면 다른 작업을 기다리지 않고 바로 공유 시트를 연다 (iOS Safari의 사용자 제스처 제약).
- * 데이터는 이미 받은 연간 책장 응답과 닉네임(GET /api/me)만 쓰고, 이미지는 서버로 보내지 않는다.
+ * 데이터는 이미 받은 연간 책장 응답과 닉네임(GET /api/me), 예스24 책등 이미지만 쓰고, 이미지는 서버로 보내지 않는다.
  */
 export function ShareImagePanel({ data }: { data: YearShelf }) {
   const queryClient = useQueryClient();
