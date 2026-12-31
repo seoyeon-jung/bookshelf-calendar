@@ -5,6 +5,7 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다. 도서 제목은 출력하지 않는다 (가짜 제목만 쓴다).
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   CANVAS_SIZE,
   SAFE_BOTTOM,
@@ -294,6 +295,29 @@ check("닉네임 줄: 길면 말줄임 + 의, 없거나 안 들어가면 '나의
   assert.equal(fitOwnerLine("😀".repeat(10), 120, 30, measure), "😀😀…의", "서로게이트 쌍을 쪼개지 않음");
   assert.equal(fitOwnerLine("   ", 300, 30, measure), "나의");
   assert.equal(fitOwnerLine("책벌레", 60, 30, measure), "나의");
+});
+
+check("예스24 표지·책등은 공유 이미지에 쓰지 않는다 (2026-12-31 답변, #171)", () => {
+  // 배치: 주소가 있어도 없을 때와 결과가 같고, 결과에 주소가 실려 가지 않는다
+  const data = input({ perMonth: () => 2, someday: 2, reading: 2 });
+  const without = layout(data, "책벌레");
+  for (const b of [...data.months.flatMap((m) => m.books), ...data.someday, ...data.reading]) {
+    b.coverUrl = "https://example.com/cover";
+    b.spineUrl = "https://example.com/spine";
+  }
+  const withUrls = layout(data, "책벌레");
+  assert.deepEqual(withUrls, without, "표지·책등 주소가 배치를 바꿈");
+  assert.ok(!JSON.stringify(withUrls).includes("example.com"), "배치 결과에 표지·책등 주소가 있음");
+  // 그리기·저장은 캔버스가 없어 실행할 수 없으므로, 소스에 이름이 없는지 본다 (주석 포함)
+  for (const file of [
+    "shelf/shareImageLayout.ts",
+    "shelf/shareImageDraw.ts",
+    "shelf/saveImage.ts",
+    "components/yearShelf/ShareImagePanel.tsx",
+  ]) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /coverUrl|spineUrl|BookCover|SpineImage/, `${file}: 표지·책등을 쓰면 안 됨`);
+  }
 });
 
 check("책 색 키 → 토큰 번호 (모르는 값은 1), 파일 이름", () => {
