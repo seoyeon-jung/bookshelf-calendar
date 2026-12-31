@@ -102,7 +102,6 @@ export type SharePage = {
   decors: DecorCell[];
   /** 칸 없는 디자인에서 줄·소품 칸 아래에 그리는 긴 선반 */
   planks: Rect[];
-  footer: TextBox;
   attribution: TextBox;
 };
 
@@ -472,7 +471,7 @@ export function layoutShareImage(data: ShareInput, measure: Measure, nickname?: 
           x += cell.width + FRAME;
         }
       });
-      // 마지막 장에 책이 적으면 틀을 내용 높이에 맞추고 하단 문구도 따라 올린다 (빈 틀이 크게 남지 않게)
+      // 마지막 장에 책이 적으면 틀을 내용 높이에 맞추고 출처도 따라 올린다 (빈 틀이 크게 남지 않게)
       const bottom = top + FRAME + rows.length * (rowHeight + LABEL_H);
       const footerY = bottom + FOOTER_BASELINE - FRAME_BOTTOM;
       return {
@@ -483,7 +482,6 @@ export function layoutShareImage(data: ShareInput, measure: Measure, nickname?: 
         shelves,
         decors,
         planks,
-        footer: text(`독서잉에서 나만의 ${data.year} 책장`, PAD_X, footerY, 26, "body"),
         attribution: text(SHARE_ATTRIBUTION, CONTENT_RIGHT, footerY, 26, "body", "right"),
       };
     }),

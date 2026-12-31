@@ -92,7 +92,7 @@ async function loadFonts(data: ShareInput, nickname: string | null, tokens: Shar
   const titles = [...data.months.flatMap((m) => m.books), ...data.someday, ...data.reading].map((b) => b.title ?? "").join("");
   const digits = "0123456789/-…·월권";
   const titleText = `${data.year}${nickname ?? ""}나의 책장이어서언젠가${digits}`;
-  const bodyText = `${titles}${digits}올해꽂은책가장많이읽은달독서잉에서나만의 ${SHARE_ATTRIBUTION}`;
+  const bodyText = `${titles}${digits}올해꽂은책가장많이읽은달 ${SHARE_ATTRIBUTION}`;
   const loads = (async () => {
     await document.fonts.ready;
     await Promise.allSettled([
@@ -282,7 +282,6 @@ export function drawSharePage(ctx: CanvasRenderingContext2D, page: SharePage, t:
     drawText(ctx, shelf.label, t, t.caseLabel);
   }
 
-  drawText(ctx, page.footer, t, t.shareInkMuted);
   drawText(ctx, page.attribution, t, t.shareInkMuted);
 }
 

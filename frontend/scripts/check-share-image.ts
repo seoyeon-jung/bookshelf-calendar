@@ -5,6 +5,7 @@
  * 실패하면 assert 에러로 종료 코드 1이 된다. 도서 제목은 출력하지 않는다 (가짜 제목만 쓴다).
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   CANVAS_SIZE,
   SAFE_BOTTOM,
@@ -123,10 +124,10 @@ function assertLayout(data: ShareInput, l: ShareLayout, name: string) {
     assert.ok(p.shelves.length > 0, `${at}: 빈 장`);
 
     // 가림 영역 밖, 머리말 < 틀 < 하단, 문구끼리 겹치지 않음
-    const texts = [...headTexts(p), p.footer, p.attribution];
+    const texts = [...headTexts(p), p.attribution];
     for (const r of [p.logo.icon, p.frame, ...texts.map(tb)]) assert.ok(inside(r, SAFE), `${at}: 가림 영역 침범`);
     for (const r of [p.logo.icon, ...headTexts(p).map(tb)]) assert.ok(bottom(r) <= p.frame.y, `${at}: 머리말이 틀과 겹침`);
-    for (const t of [p.footer, p.attribution]) assert.ok(tb(t).y >= bottom(p.frame), `${at}: 하단 문구가 틀과 겹침`);
+    assert.ok(tb(p.attribution).y >= bottom(p.frame), `${at}: 출처가 틀과 겹침`);
     const boxes = [p.logo.icon, ...texts.map(tb)];
     boxes.forEach((a, x) => boxes.slice(x + 1).forEach((b, y) => assert.ok(!overlaps(a, b), `${at}: 문구 겹침 ${x}·${x + 1 + y}`)));
 
@@ -280,7 +281,7 @@ check("문구: 닉네임·출처·지난 해(#119)", () => {
   assert.deepEqual(page.head!.owner.map((t) => t.text), ["책벌레의", "책장"]);
   assert.deepEqual(page.head!.stats.map((s) => s.label.text), ["올해 꽂은 책", "가장 많이 읽은 달"]);
   assert.equal(page.logo.text.text, "독서잉");
-  assert.equal(page.footer.text, "독서잉에서 나만의 2026 책장");
+  assert.ok(!JSON.stringify(l).includes("나만의"), "하단에는 출처만 둔다");
   assert.equal(page.attribution.text, "도서 정보: 예스24");
   assert.equal(layout({ ...data, pastYear: true }).pages[0].head!.stats[0].label.text, "꽂은 책");
   for (const empty of [null, undefined, "", "  "]) assert.equal(layout(data, empty).titleText, "나의 2026 책장");
@@ -294,6 +295,29 @@ check("닉네임 줄: 길면 말줄임 + 의, 없거나 안 들어가면 '나의
   assert.equal(fitOwnerLine("😀".repeat(10), 120, 30, measure), "😀😀…의", "서로게이트 쌍을 쪼개지 않음");
   assert.equal(fitOwnerLine("   ", 300, 30, measure), "나의");
   assert.equal(fitOwnerLine("책벌레", 60, 30, measure), "나의");
+});
+
+check("예스24 표지·책등은 공유 이미지에 쓰지 않는다 (2026-12-31 답변, #171)", () => {
+  // 배치: 주소가 있어도 없을 때와 결과가 같고, 결과에 주소가 실려 가지 않는다
+  const data = input({ perMonth: () => 2, someday: 2, reading: 2 });
+  const without = layout(data, "책벌레");
+  for (const b of [...data.months.flatMap((m) => m.books), ...data.someday, ...data.reading]) {
+    b.coverUrl = "https://example.com/cover";
+    b.spineUrl = "https://example.com/spine";
+  }
+  const withUrls = layout(data, "책벌레");
+  assert.deepEqual(withUrls, without, "표지·책등 주소가 배치를 바꿈");
+  assert.ok(!JSON.stringify(withUrls).includes("example.com"), "배치 결과에 표지·책등 주소가 있음");
+  // 그리기·저장은 캔버스가 없어 실행할 수 없으므로, 소스에 이름이 없는지 본다 (주석 포함)
+  for (const file of [
+    "shelf/shareImageLayout.ts",
+    "shelf/shareImageDraw.ts",
+    "shelf/saveImage.ts",
+    "components/yearShelf/ShareImagePanel.tsx",
+  ]) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /coverUrl|spineUrl|BookCover|SpineImage/, `${file}: 표지·책등을 쓰면 안 됨`);
+  }
 });
 
 check("책 색 키 → 토큰 번호 (모르는 값은 1), 파일 이름", () => {
