@@ -68,6 +68,15 @@ Table users {
   }
 }
 
+// 앱 로그인 토큰 (#174). 원문은 앱(Android Keystore)에만 있다. 탈퇴 때 users보다 먼저 지운다
+Table app_token {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  token_hash varchar(64) [not null, unique, note: 'SHA-256 16진수. 원문은 저장하지 않는다']
+  expires_at datetime [not null, note: '마지막 사용 후 90일']
+  created_at datetime [not null]
+}
+
 Table book {
   id bigint [pk, increment]
   source book_source [not null]
