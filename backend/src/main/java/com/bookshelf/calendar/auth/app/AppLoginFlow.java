@@ -67,8 +67,12 @@ public class AppLoginFlow {
 
 	/** 형식이 틀린 challenge는 로그인을 시작하지 않는다 (null이면 일반 요청으로 취급되어 거부된다) */
 	private static OAuth2AuthorizationRequest attach(HttpServletRequest request, OAuth2AuthorizationRequest resolved) {
+		// 로그인 시작이 아닌 요청의 파라미터는 읽지 않는다. 인코딩이 깨진 검색어는 컨트롤러가 400으로 처리해야 한다
+		if (resolved == null) {
+			return null;
+		}
 		String challenge = request.getParameter(CHALLENGE_PARAM);
-		if (resolved == null || challenge == null) {
+		if (challenge == null) {
 			return resolved;
 		}
 		if (!CHALLENGE.matcher(challenge).matches()) {
