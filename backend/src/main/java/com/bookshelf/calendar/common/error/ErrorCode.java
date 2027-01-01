@@ -15,6 +15,8 @@ public enum ErrorCode {
 	ACCESS_DENIED(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "접근 권한이 없습니다."),
 	/** CSRF 토큰이 없거나 맞지 않음. 권한 부족(ACCESS_DENIED)과 달리 새로고침(토큰 재발급) 후 재시도로 풀린다 */
 	INVALID_CSRF_TOKEN(HttpStatus.FORBIDDEN, "INVALID_CSRF_TOKEN", "요청이 만료되었습니다. 새로고침 후 다시 시도해 주세요."),
+	/** 앱 로그인 코드가 없거나 만료·재사용됐거나 verifier가 틀림 (#174). 어느 것인지는 알리지 않는다 */
+	INVALID_APP_LOGIN(HttpStatus.BAD_REQUEST, "INVALID_APP_LOGIN", "로그인하지 못했습니다. 다시 시도해 주세요."),
 	/** 파라미터 누락·형식 오류·범위 밖 값. 어떤 값이 틀렸는지는 응답에 넣지 않는다 */
 	INVALID_REQUEST(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "요청 값이 올바르지 않습니다."),
 	NOT_FOUND(HttpStatus.NOT_FOUND, "NOT_FOUND", "요청한 리소스를 찾을 수 없습니다."),

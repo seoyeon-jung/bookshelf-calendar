@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { BookSearchAttribution, BookSearchItem } from "../api/books";
-import { errorMessage, isUnauthorized, LOGIN_URL, quickDoneErrorMessage } from "../api/errorMessage";
+import { errorMessage, isUnauthorized, quickDoneErrorMessage } from "../api/errorMessage";
 import type { QuickDoneRequest } from "../api/myBooks";
 import { useBookSearch } from "../api/useBookSearch";
 import { useQuickDone } from "../api/useQuickDone";
 import { Attribution } from "../components/Attribution";
 import { AddedSheet, type AddedShelfBook } from "../components/quickAdd/AddedSheet";
+import { LoginLink } from "../components/LoginLink";
 import { QuickAddResult } from "../components/quickAdd/QuickAddResult";
 import { useDebouncedValue } from "../hooks/useDebouncedValue";
 import { todayKst } from "../shelf/date";
@@ -52,9 +53,9 @@ function QuickDoneError({ error }: { error: unknown }) {
     <div className={styles.error} role="alert">
       <p>{quickDoneErrorMessage(error)}</p>
       {isUnauthorized(error) && (
-        <a className={styles.button} href={LOGIN_URL}>
+        <LoginLink className={styles.button}>
           로그인하기
-        </a>
+        </LoginLink>
       )}
     </div>
   );
@@ -319,9 +320,9 @@ export function YearAddPage() {
             <div className={styles.message} role="alert">
               <p>{errorMessage(search.error)}</p>
               {isUnauthorized(search.error) && (
-                <a className={styles.button} href={LOGIN_URL}>
+                <LoginLink className={styles.button}>
                   로그인하기
-                </a>
+                </LoginLink>
               )}
             </div>
           ) : search.isPending ? (

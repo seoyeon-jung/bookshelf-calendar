@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import type { CalendarMonth, CalendarSpine } from "../api/calendar";
-import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
+import { errorMessage, isUnauthorized } from "../api/errorMessage";
 import { useCalendarMonth } from "../api/useCalendarMonth";
 import { useMyBooks } from "../api/useMyBooks";
 import { useElementWidth } from "../hooks/useElementWidth";
@@ -12,6 +12,7 @@ import { FindBookLink } from "../components/log/RecordPicker";
 import { ReadingNowCard } from "../components/shelf/ReadingNowCard";
 import { ReadingNowStrip } from "../components/shelf/ReadingNowStrip";
 import { LogEditForm } from "../components/shelf/LogEditForm";
+import { LoginLink } from "../components/LoginLink";
 import { SelectedDayCard } from "../components/shelf/SelectedDayCard";
 import { WeekShelf, type DayCell } from "../components/shelf/WeekShelf";
 import { decorSpots } from "../shelf/bookCase";
@@ -168,7 +169,7 @@ export function ShelfPage() {
           {isError ? (
             isUnauthorized(error) ? (
               <>
-                로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
+                로그인하면 내 책장을 볼 수 있습니다. <LoginLink>로그인하기</LoginLink>
               </>
             ) : (
               errorMessage(error)

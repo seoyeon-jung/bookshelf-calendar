@@ -1,0 +1,6 @@
+{
+  "appId": "app.doksoing",
+  "appName": "독서잉",
+  "webDir": "dist-app",
+  "loggingBehavior": "none"
+}

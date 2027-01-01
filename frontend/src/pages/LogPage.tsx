@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { errorMessage, isUnauthorized, LOGIN_URL, logErrorMessage } from "../api/errorMessage";
+import { errorMessage, isUnauthorized, logErrorMessage } from "../api/errorMessage";
 import type { CreateLogRequest } from "../api/logs";
 import type { MyBookItem } from "../api/myBooks";
 import { useCreateLogs } from "../api/useCreateLogs";
@@ -11,6 +11,7 @@ import { BottomSheet } from "../components/BottomSheet";
 import { BookFinder } from "../components/log/BookFinder";
 import { LogDateRow } from "../components/log/LogDateRow";
 import { LogFields } from "../components/log/LogFields";
+import { LoginLink } from "../components/LoginLink";
 import { formatMonthDay, todayKst } from "../shelf/date";
 import {
   draftSummary,
@@ -382,9 +383,9 @@ export function LogPage() {
                 {isUnauthorized(listError) ? (
                   <>
                     <p>로그인하면 기록할 수 있습니다.</p>
-                    <a className={styles.button} href={LOGIN_URL}>
+                    <LoginLink className={styles.button}>
                       로그인하기
-                    </a>
+                    </LoginLink>
                   </>
                 ) : (
                   <p>{errorMessage(listError)}</p>

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
+import { errorMessage, isUnauthorized } from "../api/errorMessage";
 import { meQueryOptions } from "../api/useMe";
 import { useMyBooks } from "../api/useMyBooks";
 import { useYearShelf } from "../api/useYearShelf";
@@ -10,6 +10,7 @@ import { BottomSheet } from "../components/BottomSheet";
 import { LegalLinks } from "../components/LegalLinks";
 import { LogoutButton } from "../components/LogoutButton";
 import { AvatarForm } from "../components/profile/AvatarForm";
+import { LoginLink } from "../components/LoginLink";
 import { NicknameForm } from "../components/profile/NicknameForm";
 import { ShelfThemeForm } from "../components/profile/ShelfThemeForm";
 import { WithdrawForm } from "../components/profile/WithdrawForm";
@@ -37,9 +38,9 @@ export function ProfilePage() {
           {isUnauthorized(me.error) ? (
             <>
               <p>로그인하면 내 프로필을 볼 수 있습니다.</p>
-              <a className={styles.loginButton} href={LOGIN_URL}>
+              <LoginLink className={styles.loginButton}>
                 로그인하기
-              </a>
+              </LoginLink>
             </>
           ) : (
             <p>{errorMessage(me.error)}</p>

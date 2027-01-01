@@ -8,6 +8,7 @@ import { Logo } from "./components/Logo";
 import { RecordSheet } from "./components/log/RecordSheet";
 import { StartScreen } from "./components/StartScreen";
 import { useShelfTheme } from "./hooks/useShelfTheme";
+import { AppReturnPage } from "./pages/AppReturnPage";
 import { DeleteAccountPage } from "./pages/DeleteAccountPage";
 import { LibraryPage } from "./pages/LibraryPage";
 import { LogPage } from "./pages/LogPage";
@@ -17,6 +18,7 @@ import { ShelfPage } from "./pages/ShelfPage";
 import { TermsPage } from "./pages/TermsPage";
 import { YearAddPage } from "./pages/YearAddPage";
 import { YearShelfPage } from "./pages/YearShelfPage";
+import { RETURN_PATH } from "./native/appLogin";
 import { todayKst } from "./shelf/date";
 import { parseReadDateParam } from "./shelf/logForm";
 import { avatarKind, DEFAULT_SHELF_THEME } from "./shelf/theme";
@@ -74,6 +76,8 @@ export default function App() {
   const signedOut = isUnauthorized(me.error);
   useShelfTheme((!signedOut && me.data?.shelfTheme) || DEFAULT_SHELF_THEME);
 
+  // 앱 로그인 뒤 브라우저에 잠깐 보이는 페이지 (#174). 브라우저의 웹 로그인 여부와 관계없다
+  if (matchPath(RETURN_PATH, pathname)) return <AppReturnPage />;
   // 문서 화면은 로그인하지 않아도, 확인하는 중이거나 서버가 멈춰도 읽을 수 있어야 한다. 하단 탭은 로그인한 사람에게만 뜻이 있다
   if (LEGAL_PATHS.some((path) => matchPath(path, pathname)) && (signedOut || !me.data)) {
     return (

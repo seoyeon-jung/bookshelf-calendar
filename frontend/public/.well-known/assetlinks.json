@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.doksoing",
+      "sha256_cert_fingerprints": [
+        "9E:15:6B:F4:EB:AB:AA:C0:52:FF:45:86:DB:7A:B3:B8:9C:12:8D:55:53:AA:33:63:D7:A6:92:5E:98:92:71:F4"
+      ]
+    }
+  }
+]

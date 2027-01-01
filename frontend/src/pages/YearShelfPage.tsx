@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
+import { errorMessage, isUnauthorized } from "../api/errorMessage";
 import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useYearShelf } from "../api/useYearShelf";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
+import { LoginLink } from "../components/LoginLink";
 import { ShareImagePanel } from "../components/yearShelf/ShareImagePanel";
 import { YearBookCard } from "../components/yearShelf/YearBookCard";
 import { YearCase } from "../components/yearShelf/YearCase";
@@ -77,7 +78,7 @@ export function YearShelfPage() {
         <p className={styles.summary}>
           {isUnauthorized(error) ? (
             <>
-              로그인하면 내 책장을 볼 수 있습니다. <a href={LOGIN_URL}>로그인하기</a>
+              로그인하면 내 책장을 볼 수 있습니다. <LoginLink>로그인하기</LoginLink>
             </>
           ) : (
             errorMessage(error)

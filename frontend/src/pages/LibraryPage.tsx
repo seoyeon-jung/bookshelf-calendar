@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDeferredBookInfo } from "../api/useDeferredBookInfo";
 import { useMyBooks } from "../api/useMyBooks";
-import { errorMessage, isUnauthorized, LOGIN_URL } from "../api/errorMessage";
+import { errorMessage, isUnauthorized } from "../api/errorMessage";
 import { Attribution } from "../components/Attribution";
 import { BottomSheet } from "../components/BottomSheet";
 import { LibraryBookSheet } from "../components/library/LibraryBookSheet";
 import { LibraryShelf } from "../components/library/LibraryShelf";
+import { LoginLink } from "../components/LoginLink";
 import { ShelfCard } from "../components/library/ShelfCard";
 import { WishFinder } from "../components/library/WishFinder";
 import { fillListItem, pendingIds } from "../shelf/deferredInfo";
@@ -59,9 +60,9 @@ export function LibraryPage() {
           {isUnauthorized(error) ? (
             <>
               <p>로그인하면 내 서재를 볼 수 있습니다.</p>
-              <a className={styles.loginButton} href={LOGIN_URL}>
+              <LoginLink className={styles.loginButton}>
                 로그인하기
-              </a>
+              </LoginLink>
             </>
           ) : (
             <p>{errorMessage(error)}</p>

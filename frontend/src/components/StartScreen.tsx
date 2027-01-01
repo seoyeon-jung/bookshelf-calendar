@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { LOGIN_URL } from "../api/errorMessage";
 import { todayKst } from "../shelf/date";
 import { cellDepth } from "../shelf/bookCase";
 import { fitDecor, type DecorKind } from "../shelf/decor";
 import { CaseCell } from "./CaseCell";
 import { LegalLinks } from "./LegalLinks";
+import { LoginLink } from "./LoginLink";
 import { Logo } from "./Logo";
 import { OldBook } from "./OldBook";
 import { ShelfDecor } from "./ShelfDecor";
@@ -89,12 +89,12 @@ export function StartScreen() {
             로그인하지 못했습니다. 다시 시도해 주세요.
           </p>
         )}
-        <a className={styles.kakao} href={LOGIN_URL}>
+        <LoginLink className={styles.kakao}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 4C6.8 4 3 7.2 3 11.2c0 2.6 1.6 4.8 4.1 6.1l-.8 3.2 3.7-2.4c.6.1 1.3.1 2 .1 5.2 0 9-3.1 9-7S17.2 4 12 4z" />
           </svg>
           카카오로 시작하기
-        </a>
+        </LoginLink>
         <p className={styles.age}>만 14세 이상만 가입할 수 있습니다.</p>
         <LegalLinks />
       </div>
