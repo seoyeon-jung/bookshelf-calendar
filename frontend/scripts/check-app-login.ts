@@ -173,6 +173,8 @@ await check("앱으로 돌아가기 주소: 우리 앱만 열고, 코드 말고�
 await check("앱 ID가 설정 파일들과 같고, 로그인 링크는 LoginLink 한곳에만 있다", () => {
   const root = new URL("../", import.meta.url);
   assert.equal(JSON.parse(readFileSync(new URL("capacitor.config.json", root), "utf8")).appId, APP_ID);
+  // 기본값이면 개발용 앱이 저장소 호출 내용(토큰)을 로그에 남긴다
+  assert.equal(JSON.parse(readFileSync(new URL("capacitor.config.json", root), "utf8")).loggingBehavior, "none");
   assert.match(readFileSync(new URL("android/app/build.gradle", root), "utf8"), /applicationId ["=\s]*"app\.doksoing"/);
   const src = new URL("src/", root);
   const users = readdirSync(src, { recursive: true, encoding: "utf8" })
