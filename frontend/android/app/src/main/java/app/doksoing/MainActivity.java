@@ -12,7 +12,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        // 예스24 표지를 휴대폰에 남기지 않는다: 캐시에서 읽지 않고, 쌓인 것은 켤 때와 화면을 떠날 때 지운다 (#174)
+        // 예스24 표지를 휴대폰에 남기지 않는다 (#174). 남는 캐시(글꼴 등)도 켤 때와 화면을 떠날 때 지운다
+        getBridge().setWebViewClient(new CoverWebViewClient(getBridge()));
         webView().getSettings().setCacheMode(WebSettings.LOAD_NO_CACHE);
         webView().clearCache(true);
     }
