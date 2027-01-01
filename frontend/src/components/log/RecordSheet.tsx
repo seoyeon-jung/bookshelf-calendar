@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { errorMessage, isUnauthorized, LOGIN_URL } from "../../api/errorMessage";
+import { errorMessage, isUnauthorized } from "../../api/errorMessage";
 import type { MyBookItem } from "../../api/myBooks";
 import { useCalendarMonth } from "../../api/useCalendarMonth";
 import { useMyBooks } from "../../api/useMyBooks";
@@ -7,6 +7,7 @@ import { monthOf, todayKst } from "../../shelf/date";
 import { parseReadDateParam } from "../../shelf/logForm";
 import { Attribution } from "../Attribution";
 import { BottomSheet } from "../BottomSheet";
+import { LoginLink } from "../LoginLink";
 import { LogDateRow } from "./LogDateRow";
 import { RecordForm } from "./RecordForm";
 import { RecordPicker } from "./RecordPicker";
@@ -48,9 +49,9 @@ export function RecordSheet({ initialDate, onClose, onSaved }: RecordSheetProps)
           {isUnauthorized(reading.error) ? (
             <>
               <p>로그인하면 기록할 수 있습니다.</p>
-              <a className={styles.login} href={LOGIN_URL}>
+              <LoginLink className={styles.login}>
                 로그인하기
-              </a>
+              </LoginLink>
             </>
           ) : (
             <p>{errorMessage(reading.error)}</p>

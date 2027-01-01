@@ -1,3 +1,5 @@
+import { appConnection } from "../native/connection.ts";
+
 export class ApiError extends Error {
   status: number;
   /** 서버 ErrorResponse의 code (예: BOOK_SEARCH_RATE_LIMITED). 화면은 status가 아니라 code로 분기한다 */
@@ -56,11 +58,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   // init을 먼저 펼치고 credentials·headers를 뒤에 둬서, init.headers가 합친 헤더를 덮어쓰지 않게 한다
-  const res = await fetch(`/api${path}`, {
-    ...init,
-    credentials: "include",
-    headers,
-  });
+  const request: RequestInit = { ...init, credentials: "include", headers };
+  const app = appConnection();
+  const res = await (app ? app.fetch(`/api${path}`, request) : fetch(`/api${path}`, request));
   if (!res.ok) throw await toApiError(res);
   return res.status === 204 ? (undefined as T) : res.json();
 }
@@ -70,6 +70,12 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
  * 같은 CSRF 쿠키 → 헤더 규칙으로 직접 보낸다. 성공은 204, 실패하면 ApiError를 던진다.
  */
 export async function logout(): Promise<void> {
+  const app = appConnection();
+  if (app) {
+    const res = await app.logout();
+    if (!res.ok) throw await toApiError(res);
+    return;
+  }
   const headers = new Headers();
   const token = readCookie(CSRF_COOKIE);
   if (token) headers.set(CSRF_HEADER, token);

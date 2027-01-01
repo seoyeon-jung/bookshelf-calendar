@@ -1,0 +1,48 @@
+.page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-title);
+  font-size: var(--text-title);
+}
+
+.text {
+  margin: 0;
+  color: var(--color-ink-sub);
+}
+
+.button,
+.web {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  border-radius: var(--radius-button);
+}
+
+.button {
+  min-height: 56px;
+  font-weight: 800;
+  color: var(--color-on-accent);
+  text-decoration: none;
+  background: var(--color-accent);
+}
+
+.web {
+  color: var(--color-ink-sub);
+}
+
+.button:focus-visible,
+.web:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
